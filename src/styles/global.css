@@ -1,0 +1,276 @@
+/* Design tokens. Calm, low-stimulation: one accent for safety, everything else quiet. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f5fb;
+  --surface: #ffffff;
+  --ink: #1b1e3a;
+  --muted: #555a78;
+  --line: #dcdcea;
+  --primary: #1b1e3a;
+  --on-primary: #ffffff;
+  --help: #b93a1d;
+  --on-help: #ffffff;
+  --focus: #3d6bff;
+  --error: #a1261b;
+  --radius: 14px;
+  --space: clamp(16px, 4vw, 28px);
+  font:
+    17px/1.55 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Noto Sans',
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12131c;
+    --surface: #1c1e2c;
+    --ink: #eceef8;
+    --muted: #a9adc8;
+    --line: #2f3247;
+    --primary: #eceef8;
+    --on-primary: #12131c;
+    --help: #ff9a7f;
+    --on-help: #1b1e3a;
+    --focus: #8fa8ff;
+    --error: #ff9b91;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  -webkit-text-size-adjust: 100%;
+}
+
+#app,
+.app {
+  min-height: 100%;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(var(--space), env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(var(--space), env(safe-area-inset-left));
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.brand {
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+main {
+  flex: 1;
+  display: flex;
+}
+
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 12px 24px;
+}
+
+h1 {
+  font-size: clamp(28px, 6vw, 40px);
+  line-height: 1.1;
+  margin: 8px 0 0;
+}
+
+h1:focus {
+  outline: none;
+}
+
+h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+.hint,
+.fine {
+  color: var(--muted);
+}
+
+.fine {
+  font-size: 15px;
+}
+
+.dump {
+  flex: 1;
+  min-height: 40vh;
+  width: 100%;
+  resize: vertical;
+  padding: 16px;
+  font: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.interim {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.error {
+  color: var(--error);
+  font-weight: 500;
+}
+
+.actions,
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions .primary {
+  flex: 1;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn[aria-pressed='true'] {
+  border-color: var(--focus);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.help-btn {
+  background: var(--help);
+  color: var(--on-help);
+  border-color: var(--help);
+  min-height: 44px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.notice {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.closed {
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.calm {
+  font-size: 20px;
+}
+
+.urgent {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.urgent a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.line {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.call {
+  justify-self: start;
+}
+
+.primary-call {
+  background: var(--help);
+  color: var(--on-help);
+  border-color: var(--help);
+}
+
+.line a:not(.btn) {
+  color: inherit;
+}
+
+.help > .btn {
+  align-self: flex-start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

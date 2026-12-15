@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { loadDraft, saveDraft } from '../../data/drafts';
+import { saveDump } from '../../data/dumps';
+import { hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
+import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain/dump';
+import { appendDictated, type DictationError } from '../../lib/speech';
+import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useDictation } from './useDictation';
+import { VoiceNotice } from './VoiceNotice';
+
+const DRAFT_SAVE_DELAY_MS = 400;
+
+const DICTATION_ERRORS: Record<DictationError, string> = {
+  'not-allowed': 'Microphone access is off. You can turn it on in your browser settings, or type.',
+  network: 'Voice needs an internet connection. You can keep typing.',
+  unavailable: 'Voice isn’t working right now. You can keep typing.',
+};
+
+interface Props {
+  onSaved: () => void;
+}
+
+export function UnloadScreen({ onSaved }: Props) {
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const hintId = useId();
+  const [text, setText] = useState('');
+  const [typed, setTyped] = useState(false);
+  const [usedVoice, setUsedVoice] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [showVoiceNotice, setShowVoiceNotice] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const onFinal = useCallback((dictated: string) => {
+    setText((prev) => appendDictated(prev, dictated).slice(0, MAX_DUMP_LENGTH));
+    setUsedVoice(true);
+  }, []);
+  const dictation = useDictation(onFinal);
+
+  // Restore an unsent draft once.
+  useEffect(() => {
+    let cancelled = false;
+    loadDraft()
+      .then((draft) => {
+        if (cancelled || !draft) return;
+        setText((current) => (current ? current : draft.text));
+        setUsedVoice(draft.usedVoice);
+      })
+      .catch(() => {
+        // Storage unavailable (e.g. private mode): carry on without the draft.
+      })
+      .finally(() => {
+        if (!cancelled) setDraftLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Keep the draft on the device so nothing is lost if the app closes.
+  useEffect(() => {
+    if (!draftLoaded) return;
+    const timer = setTimeout(() => {
+      saveDraft(text, usedVoice).catch(() => undefined);
+    }, DRAFT_SAVE_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [text, usedVoice, draftLoaded]);
+
+  // Write the draft immediately when this screen closes or the app is hidden,
+  // so the debounce above can never lose the last few words.
+  const latest = useRef({ text, usedVoice, draftLoaded, submitted: false });
+  useEffect(() => {
+    latest.current = { ...latest.current, text, usedVoice, draftLoaded };
+  }, [text, usedVoice, draftLoaded]);
+
+  useEffect(() => {
+    const flush = () => {
+      const { text: t, usedVoice: v, draftLoaded: loaded, submitted } = latest.current;
+      if (loaded && !submitted) saveDraft(t, v).catch(() => undefined);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  const startVoice = useCallback(async () => {
+    const consented = await hasVoiceConsent().catch(() => false);
+    if (consented) dictation.start();
+    else setShowVoiceNotice(true);
+  }, [dictation]);
+
+  const acceptVoice = async () => {
+    setShowVoiceNotice(false);
+    await recordVoiceConsent().catch(() => undefined);
+    dictation.start();
+  };
+
+  const source: DumpSource = usedVoice ? (typed ? 'mixed' : 'voice') : 'typed';
+  const canSave = validateDumpText(text).ok && !saving;
+  const nearLimit = text.length > MAX_DUMP_LENGTH * 0.9;
+
+  const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!canSave) return;
+    dictation.stop();
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await saveDump(text, source);
+      latest.current.submitted = true;
+      onSaved();
+    } catch {
+      setSaveError('Couldn’t save just now. Your words are still here; please try again.');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="screen unload" onSubmit={(e) => void submit(e)} aria-labelledby="unload-title">
+      <h1 id="unload-title" ref={headingRef} tabIndex={-1}>
+        What&rsquo;s on your mind?
+      </h1>
+      <p id={hintId} className="hint">
+        Put it all down. It doesn&rsquo;t need to make sense.
+      </p>
+
+      <textarea
+        id="dump-text"
+        className="dump"
+        value={text}
+        maxLength={MAX_DUMP_LENGTH}
+        aria-labelledby="unload-title"
+        aria-describedby={hintId}
+        placeholder="Start anywhere…"
+        autoComplete="off"
+        spellCheck
+        onChange={(e) => {
+          setText(e.target.value);
+          setTyped(true);
+        }}
+      />
+
+      {dictation.listening && (
+        <p className="interim" aria-live="polite">
+          {dictation.interim ? `Hearing: ${dictation.interim}` : 'Listening…'}
+        </p>
+      )}
+      {nearLimit && (
+        <p className="hint" aria-live="polite">
+          {MAX_DUMP_LENGTH - text.length} characters left in this one.
+        </p>
+      )}
+      {dictation.error && (
+        <p className="error" role="alert">
+          {DICTATION_ERRORS[dictation.error]}
+        </p>
+      )}
+      {saveError && (
+        <p className="error" role="alert">
+          {saveError}
+        </p>
+      )}
+
+      {showVoiceNotice && (
+        <VoiceNotice
+          onAccept={() => void acceptVoice()}
+          onDecline={() => {
+            setShowVoiceNotice(false);
+          }}
+        />
+      )}
+
+      <div className="actions">
+        {dictation.supported && !showVoiceNotice && (
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={dictation.listening}
+            onClick={() => {
+              if (dictation.listening) dictation.stop();
+              else void startVoice();
+            }}
+          >
+            {dictation.listening ? 'Stop voice' : 'Speak'}
+          </button>
+        )}
+        <button type="submit" className="btn primary" disabled={!canSave}>
+          {saving ? 'Saving…' : 'Put it down'}
+        </button>
+      </div>
+      <p className="fine">Saved only on this device.</p>
+    </form>
+  );
+}
