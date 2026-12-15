@@ -1,0 +1,66 @@
+import react from '@vitejs/plugin-react';
+import { defineConfig, type Plugin } from 'vitest/config';
+
+/**
+ * Content Security Policy for the built app.
+ *
+ * Mindspace makes no network requests of its own and loads nothing from other sites,
+ * so everything is locked to 'self'. GitHub Pages cannot send HTTP headers, so the
+ * policy ships as a <meta> tag; directives that only work as headers
+ * (frame-ancestors, report-to) are listed in docs/security/threat-model.md as a
+ * gap to close when hosting moves to a platform with header support.
+ *
+ * It is added at build time only: the dev server needs inline scripts for hot reload.
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "object-src 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'mindspace-csp',
+    apply: 'build',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: CONTENT_SECURITY_POLICY },
+          injectTo: 'head-prepend',
+        },
+      ];
+    },
+  };
+}
+
+export default defineConfig({
+  // GitHub Pages serves the project at /mindspace/; dev and preview use the same path.
+  base: '/mindspace/',
+  plugins: [react(), contentSecurityPolicy()],
+  build: {
+    sourcemap: false,
+    target: 'es2022',
+  },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    restoreMocks: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx'],
+      thresholds: { lines: 80, functions: 80, branches: 75, statements: 80 },
+    },
+  },
+});
