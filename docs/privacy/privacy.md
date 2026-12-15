@@ -1,0 +1,36 @@
+# Privacy
+
+## Data inventory (version 1)
+
+| Data                          | Purpose                    | Stored     | Leaves the device?                                                      | Kept                                               |
+| ----------------------------- | -------------------------- | ---------- | ----------------------------------------------------------------------- | -------------------------------------------------- |
+| Dump text                     | The core feature           | IndexedDB  | No                                                                      | Until the person deletes it (delete arrives in M4) |
+| Draft text                    | Not losing words           | IndexedDB  | No                                                                      | Until saved or cleared                             |
+| Voice audio                   | Speech to text             | Not stored | Yes, to the browser's speech service (Google/Apple), only after consent | Per that vendor's policy                           |
+| Voice consent (version, time) | Record of informed consent | IndexedDB  | No                                                                      | Until site data is cleared                         |
+
+Mindspace has no server, accounts, analytics, cookies or advertising.
+
+## Legal position (not legal advice)
+
+- **India, DPDP Act 2023 and DPDP Rules 2025.** The rules were notified in November 2025 with most
+  obligations phasing in over 18 months. In version 1 the developer collects no personal data:
+  everything stays on the person's device. The moment any feature sends personal data to a server
+  we control (sync, AI, feedback), Mindspace becomes a data fiduciary and needs: a clear notice,
+  specific consent, purpose limits, security safeguards, breach reporting, a grievance contact,
+  and verifiable parental consent for under-18s. Record that change in an ADR first.
+- **Mental health data** is especially sensitive under the older SPDI Rules (2011) as well; treat
+  any future server-side processing as high risk and do a data protection impact assessment.
+
+## Privacy notice (draft, for the in-app About screen)
+
+> **What Mindspace keeps, and where.** Everything you write stays in this browser on this device.
+> We don't have a server, accounts, analytics or ads, so we can't see what you write.
+>
+> **Voice.** If you choose to speak, your browser turns your voice into text using its own online
+> service (Google in Chrome, Apple in Safari). Mindspace never receives the audio.
+>
+> **Who else could see it.** Anyone who can use this device and browser, and browser extensions you
+> have installed. An app lock is coming.
+>
+> **Deleting.** Clearing this site's data in your browser settings deletes everything.

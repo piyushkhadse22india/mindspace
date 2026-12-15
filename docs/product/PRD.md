@@ -1,0 +1,79 @@
+# Mindspace product requirements
+
+Status: living document · Owner: product · Last updated: 2026-12-15
+
+## Problem
+
+Overthinkers replay the same worries, often late at night. Writing things down helps only when it
+leads somewhere: unstructured venting has inconsistent effects, and continuing to worry can make
+problem-solving worse. Existing apps either track mood, offer long exercise libraries, or provide an
+open-ended AI chat that can turn into another place to loop.
+
+## Who it is for
+
+**Primary: the late-night looper.** 18–35, student or early-career, in India first. Their mind
+races at bedtime about work, relationships and the future. They want relief in minutes, not a
+therapy programme, and they are wary of who reads what they write.
+
+Not for: people in crisis (we route them to humans), or people looking for diagnosis or treatment.
+
+## Job to be done
+
+> When my head is full of looping thoughts, help me get them out, decide what each one needs, and
+> put them down, so I can stop carrying them.
+
+## Product principles
+
+Each is grounded in the research summarised in the plan; changes need a reason of the same weight.
+
+1. **A short exit, not a destination.** Target 2–4 minutes from open to close. We never optimise
+   for time in app, streaks or daily active use.
+2. **One thing at a time.** One thought and one main action per screen.
+3. **Every thought gets an outcome.** Act, Plan, Soothe or Release, always changeable by the person.
+4. **Deliberate closure.** Sessions end on "Saved. You don't need to hold this right now."
+5. **Private by default.** Data stays on the device. No accounts, analytics or trackers.
+6. **Safety beats features.** Help now is one tap from every screen and stops all analysis.
+7. **Honest claims.** Mindspace helps organise thoughts. It does not diagnose, treat or prevent.
+
+## Scope: version 1 (milestones M1–M6, see roadmap)
+
+| ID  | Requirement          | Acceptance criteria                                                                            | Milestone |
+| --- | -------------------- | ---------------------------------------------------------------------------------------------- | --------- |
+| R1  | Unload by typing     | Text box takes up to 20,000 characters; empty or whitespace-only can't be saved                | M1 ✅     |
+| R2  | Unload by voice      | Browser speech recognition after an informed-consent notice; declining leaves typing intact    | M1 ✅     |
+| R3  | Never lose words     | Draft saved locally within 400 ms, and immediately when the app is hidden or the screen closes | M1 ✅     |
+| R4  | Deliberate close     | After saving, a closing screen with no further suggestions                                     | M1 ✅     |
+| R5  | Help now             | Reachable from every screen and by `#help` link; Tele-MANAS and 112 as tel: links and text     | M1 ✅     |
+| R6  | Thought cards        | A dump splits into one card per thought; merge and split by tap                                | M2        |
+| R7  | One at a time        | One card on screen with one primary action                                                     | M2        |
+| R8  | Two-tap routing      | Influence (yes/partly/no) × timing (now/later) suggests an outcome; editable                   | M2        |
+| R9  | Outcome screens      | Act, Plan (with time), Soothe (feeling word + 60 s breathing), Release (decentering)           | M3        |
+| R10 | History              | Find past thoughts by word; plain list                                                         | M4        |
+| R11 | Backup               | Export and import an encrypted backup file                                                     | M4        |
+| R12 | Night mode           | Dim, capture-only; sorting waits until morning                                                 | M4        |
+| R13 | Safety plan          | Trusted contact and three things that help, shown in Help now                                  | M5        |
+| R14 | Installable, offline | Web app manifest and service worker; works with no network                                     | M5        |
+| R15 | App lock             | Passcode, data encrypted at rest with a key derived from it                                    | M5        |
+
+## Non-goals for version 1
+
+AI chat companion; streaks, points or badges; push notifications by default; risk scores; large
+exercise library; cloud sync; accounts; health-data integrations; any claim to treat a condition.
+
+## How we will know it works
+
+No analytics leave the device, so evidence comes from moderated testing and opt-in, on-device signals.
+
+| Signal (HEART) | Measure                                                                                  | Target for M6 test |
+| -------------- | ---------------------------------------------------------------------------------------- | ------------------ |
+| Happiness      | One-tap "Lighter than before?" after closing (stored locally, shared only by the tester) | ≥ 60% yes          |
+| Task success   | Sessions that reach the closing screen                                                   | ≥ 80%              |
+| Task success   | Median time from open to close                                                           | 2–4 minutes        |
+| Adoption       | Testers who return unprompted within 7 days                                              | ≥ 3 of 5           |
+| Safety         | Testers who can find Help now within 10 seconds                                          | 5 of 5             |
+
+## Open questions
+
+- Which clinician will review crisis wording and the hazard log before public launch?
+- Licence for the code (open source or not)?
+- Languages after English: Hindi first?
