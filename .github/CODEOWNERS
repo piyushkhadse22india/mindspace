@@ -2,3 +2,5 @@
 /src/features/help/ @piyushkhadse22india
 /src/components/AppHeader.tsx @piyushkhadse22india
 /docs/safety/ @piyushkhadse22india
+/src/features/safety/ @piyushkhadse22india
+/src/domain/safety.ts @piyushkhadse22india

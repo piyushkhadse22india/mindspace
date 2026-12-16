@@ -11,3 +11,4 @@ edited after acceptance; a new record supersedes an old one.
 | [0004](0004-no-third-party-runtime.md)      | No third-party code or requests at runtime; strict CSP   | Accepted |
 | [0005](0005-hosting-github-pages.md)        | Host on GitHub Pages for now                             | Accepted |
 | [0006](0006-browser-speech-with-consent.md) | Browser speech recognition behind informed consent       | Accepted |
+| [0007](0007-deterministic-routing.md)       | Deterministic, explainable routing before any AI         | Accepted |

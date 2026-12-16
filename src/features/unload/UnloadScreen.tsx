@@ -17,10 +17,12 @@ const DICTATION_ERRORS: Record<DictationError, string> = {
 };
 
 interface Props {
-  onSaved: () => void;
+  onSaved: (dumpId: number, text: string) => void;
+  /** Present when an earlier dump is waiting to be sorted. */
+  onResume?: () => void;
 }
 
-export function UnloadScreen({ onSaved }: Props) {
+export function UnloadScreen({ onSaved, onResume }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const hintId = useId();
   const [text, setText] = useState('');
@@ -115,9 +117,9 @@ export function UnloadScreen({ onSaved }: Props) {
     setSaving(true);
     setSaveError(null);
     try {
-      await saveDump(text, source);
+      const dumpId = await saveDump(text, source);
       latest.current.submitted = true;
-      onSaved();
+      onSaved(dumpId, text);
     } catch {
       setSaveError('Couldn’t save just now. Your words are still here; please try again.');
       setSaving(false);
@@ -198,6 +200,11 @@ export function UnloadScreen({ onSaved }: Props) {
         </button>
       </div>
       <p className="fine">Saved only on this device.</p>
+      {onResume && (
+        <button type="button" className="btn link" onClick={onResume}>
+          Sort what you put down earlier
+        </button>
+      )}
     </form>
   );
 }
