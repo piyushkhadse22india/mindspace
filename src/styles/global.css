@@ -1,39 +1,52 @@
 /*
- * Mindspace design system. Tokens are documented in docs/design/design-system.md.
- * Principle: calm and quiet. One accent (Help now) for safety; outcome colours only where
- * they carry meaning; everything else neutral, warm and low-stimulation.
+ * Mindspace design system: Direction D, "Night companion".
+ * Tokens are documented in docs/design/direction-d.md and docs/design/design-system.md.
+ * One dark theme: a deep night ground, raised surfaces with a chunky "ledge" underneath,
+ * warm amber for the main moment, soft outcome colours, and Help now in coral.
  *
  * Token names are stable: other features append CSS that uses them.
  */
 
-/* ---------- Tokens: light (default) ---------- */
+/* ---------- Tokens: Direction D (the only theme) ---------- */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  /* Colour: semantic */
-  --bg: #f6f4f1;
-  --surface: #ffffff;
-  --surface-sunken: #efece7;
-  --ink: #1c1f33;
-  --muted: #595c70;
-  --line: #e2ded7;
-  --primary: #1c1f33;
-  --on-primary: #ffffff;
-  --help: #b93a1d;
-  --on-help: #ffffff;
-  --focus: #3a63e8;
-  --error: #a1261b;
-  --on-error: #ffffff;
+  /* Colour: ground and surfaces */
+  --bg: #0f2233; /* night */
+  --surface: #18304a; /* raised cards, tiles, quiet buttons */
+  --surface-sunken: #13283c; /* disabled and inset areas */
+  --bubble: #1c3349; /* companion speech bubble */
+  --ledge: #0a1826; /* the chunky shadow under raised things */
+  --line: #2b4762;
 
-  /* Colour: outcomes (text colour, and a tint for backgrounds) */
-  --act: #7a4f00;
-  --act-tint: #fbf0d9;
-  --plan: #3443a8;
-  --plan-tint: #eceefc;
-  --soothe: #0d6a62;
-  --soothe-tint: #e1f2ef;
-  --release: #5e45b5;
-  --release-tint: #efeafb;
+  /* Colour: text */
+  --ink: #eef3f7;
+  --ink-soft: #b7c7d4;
+  --muted: #a9bccb;
+
+  /* Colour: actions */
+  --primary: #eef3f7; /* light button on night */
+  --on-primary: #0f2233;
+  --primary-ledge: #8fa5b8;
+  --amber: #ffd48a; /* the warm main moment: mic, selected answers, progress */
+  --on-amber: #1a1420;
+  --amber-ledge: #b88f4e;
+  --help: #ff8f73;
+  --on-help: #1a1420;
+  --focus: #a9c4ff;
+  --error: #ff9b91;
+  --on-error: #1a1420;
+
+  /* Colour: outcomes. Solid fills carry dark text; the same colours read as text on night. */
+  --act: #ffd48a;
+  --plan: #9cbcff;
+  --soothe: #8fe0c9;
+  --release: #cbbcff;
+  --act-tint: #333d40;
+  --plan-tint: #243952;
+  --soothe-tint: #223f4a;
+  --release-tint: #2b3952;
+  --on-outcome: #1a1420;
 
   /* Spacing scale (4 px base) */
   --space-1: 4px;
@@ -44,103 +57,72 @@
   --space-6: 32px;
   --space-7: 48px;
   /* Page gutter (legacy name kept for compatibility) */
-  --space: clamp(16px, 4vw, 28px);
+  --space: clamp(18px, 5vw, 28px);
 
-  /* Type scale */
+  /* Type: Nunito, self-hosted (ADR 0011); system fonts cover Devanagari and anything else */
   --font-sans:
-    system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+    'Nunito Variable', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
+    'Noto Sans Devanagari', sans-serif;
   --text-sm: 15px;
   --text-base: 17px;
   --text-lg: 20px;
   --text-xl: 24px;
-  --text-2xl: clamp(28px, 6vw, 40px);
+  --text-2xl: clamp(28px, 7vw, 34px);
   --leading-tight: 1.15;
-  --leading-body: 1.55;
-  --weight-regular: 400;
-  --weight-medium: 500;
-  --weight-strong: 600;
-  --weight-heading: 650;
+  --leading-body: 1.5;
+  --weight-regular: 500;
+  --weight-medium: 600;
+  --weight-strong: 700;
+  --weight-heading: 800;
 
   /* Shape */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
   --radius-pill: 999px;
   --radius: var(--radius-md); /* legacy alias */
 
-  /* Elevation */
-  --shadow-1: 0 1px 2px rgb(28 31 51 / 6%), 0 1px 1px rgb(28 31 51 / 4%);
-  --shadow-2: 0 4px 16px rgb(28 31 51 / 8%), 0 1px 3px rgb(28 31 51 / 6%);
+  /* Elevation: a solid ledge, not a blur, so things feel pressable */
+  --ledge-size: 5px;
+  --shadow-1: 0 var(--ledge-size) 0 var(--ledge);
+  --shadow-2: 0 6px 0 var(--ledge);
 
-  /* Motion */
+  /* Motion (see src/lib/motion.ts) */
   --duration-fast: 120ms;
-  --duration-base: 200ms;
+  --duration-base: 220ms;
+  --duration-slow: 450ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
 
   /* Touch */
   --target-min: 44px;
-  --target-comfy: 48px;
+  --target-comfy: 52px;
 
-  font: var(--text-base) / var(--leading-body) var(--font-sans);
+  font: var(--weight-regular) var(--text-base) / var(--leading-body) var(--font-sans);
 }
 
-/* ---------- Tokens: dark ---------- */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12131c;
-    --surface: #1c1e2c;
-    --surface-sunken: #171824;
-    --ink: #eceef8;
-    --muted: #a9adc8;
-    --line: #2f3247;
-    --primary: #eceef8;
-    --on-primary: #12131c;
-    --help: #ff9a7f;
-    --on-help: #1b1e3a;
-    --focus: #8fa8ff;
-    --error: #ff9b91;
-    --on-error: #12131c;
-
-    --act: #f3c46e;
-    --act-tint: #2c2416;
-    --plan: #aab6ff;
-    --plan-tint: #1f2440;
-    --soothe: #7fd6cb;
-    --soothe-tint: #14302c;
-    --release: #c9bbff;
-    --release-tint: #282140;
-
-    --shadow-1: none;
-    --shadow-2: 0 4px 16px rgb(0 0 0 / 35%);
-  }
-}
-
-/* ---------- Tokens: night (10 pm to 6 am). Warm, dim, still AA (hazard H-17). ---------- */
+/* ---------- Tokens: night (10 pm to 6 am). Dimmer and warmer, still AA (hazard H-17). ---------- */
 html.night {
-  color-scheme: dark;
-  --bg: #15110e;
-  --surface: #211a16;
-  --surface-sunken: #1a1411;
-  --ink: #e9ddcf;
-  --muted: #b9a998;
-  --line: #3b3029;
-  --primary: #e9ddcf;
-  --on-primary: #15110e;
-  --help: #ff9a7f;
-  --on-help: #1b1e3a;
-  --focus: #c9b2ff;
-  --error: #ff9b91;
-  --on-error: #15110e;
-  --act: #f3c46e;
-  --act-tint: #2e2418;
-  --plan: #aab6ff;
-  --plan-tint: #221f2c;
-  --soothe: #7fd6cb;
-  --soothe-tint: #18262a;
-  --release: #c9bbff;
-  --release-tint: #27202d;
-  --shadow-1: none;
-  --shadow-2: none;
+  --bg: #0b1823;
+  --surface: #142838;
+  --surface-sunken: #102131;
+  --bubble: #172c3e;
+  --ledge: #060f17;
+  --line: #233c52;
+  --ink: #ebe4d9;
+  --ink-soft: #c4bcb0;
+  --muted: #b3aca2;
+  --primary: #ebe4d9;
+  --on-primary: #0b1823;
+  --primary-ledge: #9a9286;
+  --amber: #f2c57e;
+  --amber-ledge: #a98446;
+  --act: #f2c57e;
+  --act-tint: #2a3233;
+  --plan-tint: #1d3146;
+  --soothe-tint: #1b3440;
+  --release-tint: #233146;
 }
 
 /* ---------- Base ---------- */
@@ -253,6 +235,8 @@ p {
 
 /* ---------- Header ---------- */
 .app-header {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -260,38 +244,22 @@ p {
   min-height: 56px;
 }
 
+/* The wordmark: lower case, rounded, no logo tile (the app icon carries the mark). */
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
   min-height: var(--target-min);
   padding: var(--space-2) var(--space-1);
   font: inherit;
+  font-size: 19px;
   font-weight: var(--weight-heading);
-  letter-spacing: 0.01em;
+  text-transform: lowercase;
+  letter-spacing: 0.005em;
   color: var(--ink);
   background: none;
   border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  flex: none;
-}
-
-/* On very narrow phones keep the mark and hide the word (it stays the button's name). */
-@media (max-width: 374px) {
-  .brand-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 
 .nav {
@@ -344,7 +312,7 @@ p {
   gap: var(--space-3);
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Buttons: chunky, with a ledge that the press sinks into ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -353,55 +321,75 @@ p {
   min-height: var(--target-comfy);
   padding: 0 var(--space-5);
   font: inherit;
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-heading);
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: 0 var(--ledge-size) 0 var(--ledge);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition:
+    transform var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease),
     background-color var(--duration-fast) var(--ease),
-    border-color var(--duration-fast) var(--ease),
-    transform var(--duration-fast) var(--ease);
+    filter var(--duration-fast) var(--ease);
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--muted);
+  filter: brightness(1.08);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ledge);
 }
 
 .btn.primary {
   background: var(--primary);
   color: var(--on-primary);
-  border-color: var(--primary);
+  box-shadow: 0 var(--ledge-size) 0 var(--primary-ledge);
+}
+
+.btn.primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--primary-ledge);
+}
+
+.btn.accent {
+  background: var(--amber);
+  color: var(--on-amber);
+  box-shadow: 0 var(--ledge-size) 0 var(--amber-ledge);
+}
+
+.btn.accent:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--amber-ledge);
 }
 
 /* Disabled: clearly unavailable, without looking like an error. */
 .btn:disabled,
-.btn.primary:disabled {
+.btn.primary:disabled,
+.btn.accent:disabled {
   background: var(--surface-sunken);
   color: var(--muted);
-  border-color: var(--line);
   box-shadow: none;
   cursor: not-allowed;
 }
 
 .btn[aria-pressed='true'] {
-  border-color: var(--focus);
-  box-shadow: inset 0 0 0 2px var(--focus);
+  background: var(--amber);
+  color: var(--on-amber);
+  box-shadow: 0 var(--ledge-size) 0 var(--amber-ledge);
 }
 
 .btn.small {
   min-height: var(--target-min);
   padding: 0 var(--space-4);
   font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-strong);
+  border-radius: var(--radius-sm);
+  --ledge-size: 3px;
 }
 
 .btn.link {
@@ -413,42 +401,54 @@ p {
   background: none;
   border: 0;
   box-shadow: none;
-  font-weight: var(--weight-medium);
-  color: var(--muted);
+  font-weight: var(--weight-strong);
+  color: var(--ink-soft);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .btn.link:hover {
   color: var(--ink);
+  filter: none;
+}
+
+.btn.link:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
 }
 
 .btn.danger {
   background: var(--error);
   color: var(--on-error);
-  border-color: var(--error);
+  box-shadow: 0 var(--ledge-size) 0 #b8655d;
 }
 
+/* Help now: a flat coral pill, never a ledge or animation, so it reads as steady and serious. */
 .help-btn {
   min-height: var(--target-min);
   padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
   background: var(--help);
   color: var(--on-help);
-  border-color: var(--help);
+  box-shadow: none;
 }
 
-.help-btn:hover:not(:disabled) {
-  border-color: var(--help);
-  filter: brightness(1.06);
+.help-btn:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
 }
 
 .nav-btn {
   min-height: var(--target-min);
   padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-weight: var(--weight-strong);
+  --ledge-size: 3px;
 }
 
 .nav-btn[aria-current='page'] {
-  border-color: var(--ink);
+  background: var(--bubble);
+  box-shadow: inset 0 0 0 2px var(--ink-soft);
 }
 
 /* ---------- Fields ---------- */
@@ -459,26 +459,28 @@ p {
   font: inherit;
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 2px solid transparent;
   transition: border-color var(--duration-fast) var(--ease);
 }
 
 .dump:hover,
 .text-input:hover,
 .card textarea:hover {
-  border-color: var(--muted);
+  border-color: var(--line);
 }
 
 .dump {
   flex: 1;
   width: 100%;
   min-height: 40vh;
-  padding: var(--space-4);
-  font-size: 18px;
+  padding: var(--space-5);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
   line-height: 1.5;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
   resize: vertical;
+  caret-color: var(--amber);
 }
 
 .dump::placeholder,
@@ -492,6 +494,7 @@ p {
   min-height: var(--target-comfy);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
+  box-shadow: inset 0 2px 0 var(--ledge);
 }
 
 .file-input {
@@ -508,8 +511,9 @@ p {
   font-weight: var(--weight-strong);
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  border: 0;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 3px 0 var(--ledge);
   cursor: pointer;
 }
 
@@ -524,7 +528,7 @@ p {
   width: 22px;
   height: 22px;
   flex: none;
-  accent-color: var(--primary);
+  accent-color: var(--amber);
 }
 
 .interim {
@@ -532,78 +536,94 @@ p {
   font-style: italic;
 }
 
-/* ---------- Choice pills (one-tap questions) ---------- */
+/* ---------- Choice tiles (one-tap questions): chunky, amber when chosen ---------- */
 .choice {
   display: grid;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
   border: 0;
+  min-width: 0;
 }
 
 .choice legend {
   padding: 0;
-  margin-bottom: var(--space-2);
-  font-weight: var(--weight-strong);
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
 }
 
 .choice-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(var(--choice-columns, 3), minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-bottom: var(--ledge-size);
 }
 
 .pill {
   position: relative;
-  display: inline-flex;
+  display: flex;
+  min-width: 0;
 }
 
 .pill input {
   position: absolute;
   inset: 0;
+  z-index: 1; /* stays on top even when the tile's hover filter creates a stacking context */
   margin: 0;
   opacity: 0;
   cursor: pointer;
 }
 
 .pill span {
-  display: inline-flex;
+  display: flex;
+  flex: 1;
   align-items: center;
-  min-height: var(--target-comfy);
-  padding: 0 var(--space-5);
-  font-weight: var(--weight-strong);
+  justify-content: center;
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  text-align: center;
+  font-weight: var(--weight-heading);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-1);
-  /* Selection changes instantly: a fading answer reads as hesitation. */
-  transition: border-color var(--duration-fast) var(--ease);
+  border-radius: var(--radius-md);
+  box-shadow: 0 var(--ledge-size) 0 var(--ledge);
+  transition:
+    transform var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
 }
 
 .pill:hover span {
-  border-color: var(--muted);
+  filter: brightness(1.08);
 }
 
+.pill:active span {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ledge);
+}
+
+/* Selection changes instantly: a fading answer reads as hesitation. */
 .pill input:checked + span {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: var(--primary);
+  background: var(--amber);
+  color: var(--on-amber);
+  box-shadow: 0 var(--ledge-size) 0 var(--amber-ledge);
 }
 
 .pill input:focus-visible + span {
   outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-/* ---------- Surfaces ---------- */
+/* ---------- Surfaces: raised, borderless, sitting on a ledge ---------- */
 .notice,
 .card,
 .line,
 .entry {
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
 }
 
 .notice {
@@ -614,11 +634,13 @@ p {
 
 .thought {
   margin: 0;
-  padding: var(--space-4) var(--space-5);
-  font-size: var(--text-lg);
-  line-height: 1.4;
-  background: var(--surface-sunken);
-  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
   overflow-wrap: anywhere;
 }
 
@@ -628,8 +650,108 @@ p {
 }
 
 /* ---------- Unload ---------- */
-.unload .hint {
-  margin-top: calc(-1 * var(--space-1));
+.companion-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.companion-row .bubble {
+  flex: 1;
+}
+
+.unload-bubble h1 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+
+.unload-bubble .hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink-soft);
+}
+
+.dump-card {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+}
+
+.dump-card .dump {
+  padding-bottom: 64px;
+}
+
+.dump-chips {
+  position: absolute;
+  left: var(--space-5);
+  right: var(--space-5);
+  bottom: var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-heading);
+  color: var(--ink-soft);
+  background: var(--bg);
+  border-radius: var(--radius-pill);
+}
+
+.unload-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-bottom: var(--ledge-size);
+}
+
+.unload-actions .primary {
+  flex: 1;
+  min-height: 64px;
+  font-size: 18px;
+}
+
+.mic-btn {
+  flex: none;
+  width: 64px;
+  min-height: 64px;
+  padding: 0;
+  border-radius: 22px;
+}
+
+.mic-btn svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* A slow, soft ring while listening. Never on Help now; off with reduced motion. */
+.mic-btn[aria-pressed='true'] {
+  animation: mic-ring 2.4s var(--ease-out) infinite;
+}
+
+@keyframes mic-ring {
+  from {
+    box-shadow:
+      0 var(--ledge-size) 0 var(--amber-ledge),
+      0 0 0 0 rgb(255 212 138 / 45%);
+  }
+  to {
+    box-shadow:
+      0 var(--ledge-size) 0 var(--amber-ledge),
+      0 0 0 16px rgb(255 212 138 / 0%);
+  }
 }
 
 /* ---------- Separate ---------- */
@@ -800,10 +922,18 @@ p {
   gap: var(--space-4);
 }
 
-.closed-mark {
-  width: 64px;
-  height: 64px;
-  color: var(--soothe);
+.closed .companion {
+  width: 108px;
+  height: 104px;
+}
+
+.lighter-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 360px;
+  padding-bottom: 3px;
 }
 
 /* ---------- Welcome ---------- */
@@ -812,9 +942,8 @@ p {
   gap: var(--space-5);
 }
 
-.welcome-mark {
-  width: 72px;
-  height: 72px;
+.welcome .companion-row {
+  margin-top: 0;
 }
 
 .welcome-points {
@@ -822,7 +951,7 @@ p {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .welcome-points li {
@@ -830,6 +959,10 @@ p {
   grid-template-columns: 12px minmax(0, 1fr);
   gap: var(--space-3);
   align-items: baseline;
+  padding: var(--space-4);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-1);
 }
 
 .welcome-points li::before {
@@ -842,7 +975,7 @@ p {
 }
 
 .welcome-points li:nth-child(1)::before {
-  background: var(--plan);
+  background: var(--amber);
 }
 
 .welcome-points li:nth-child(2)::before {
@@ -855,6 +988,21 @@ p {
 
 .welcome-points strong {
   display: block;
+  font-weight: var(--weight-heading);
+}
+
+.welcome-points span {
+  color: var(--ink-soft);
+}
+
+.welcome-points strong {
+  color: var(--ink);
+}
+
+.welcome .actions .primary {
+  flex: 1;
+  min-height: 60px;
+  font-size: 18px;
 }
 
 /* ---------- Help now (safety-critical layout: do not reduce prominence) ---------- */
@@ -1076,9 +1224,217 @@ p {
 /* Lighter than before? (PRD R16) */
 .lighter {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  width: 100%;
 }
 
 .lighter-q {
-  font-weight: 600;
+  font-weight: var(--weight-heading);
+}
+
+/* ==========================================================================
+   Direction D components (src/components). See docs/design/direction-d.md.
+   ========================================================================== */
+
+/* Companion: the pebble. Decorative; bob and blink only when motion is allowed. */
+.companion {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+
+.companion.animated .companion-body {
+  animation: companion-bob 2.8s ease-in-out infinite alternate;
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+}
+
+.companion.animated .companion-eye {
+  animation: companion-blink 4.5s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.companion.animated .companion-halo {
+  animation: companion-glow 3s ease-in-out infinite alternate;
+}
+
+@keyframes companion-bob {
+  from {
+    transform: translateY(0) rotate(-2deg);
+  }
+  to {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+
+@keyframes companion-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes companion-glow {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Speech bubble: points down-left towards the companion. */
+.bubble {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+  line-height: 1.35;
+  color: var(--ink);
+  background: var(--bubble);
+  border-radius: 22px 22px 22px 6px;
+  box-shadow: 0 4px 0 var(--ledge);
+}
+
+/* Card: the raised surface. */
+.d-card {
+  padding: var(--space-5);
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+}
+
+/* Progress: a soft track with an amber fill. */
+.progress {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--bubble);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--amber);
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+/* Glow backdrop: one soft light source, top right. Behind everything, never interactive. */
+.glow-backdrop {
+  position: fixed;
+  top: -200px;
+  right: -250px;
+  width: 560px;
+  height: 560px;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.glow-backdrop.lilac {
+  left: -110px;
+  right: auto;
+  top: -330px;
+  width: 600px;
+  height: 600px;
+}
+
+/* ---------- Motion utilities ---------- */
+/* Movement only: text is never semi-transparent, so it always meets its contrast ratio. */
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translateY(20px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.rise {
+  animation: rise var(--duration-slow) var(--ease-out) both;
+}
+
+.pop {
+  animation: pop 550ms var(--ease-spring) both;
+}
+
+.fade-in {
+  animation: fade-in var(--duration-base) var(--ease) both;
+}
+
+/* Screen transitions (View Transitions API, started from src/lib/motion.ts). */
+::view-transition-old(root) {
+  animation: 160ms var(--ease) both vt-out;
+}
+
+::view-transition-new(root) {
+  animation: 260ms var(--ease-out) both vt-in;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Reduced motion: everything lands where it ends, with no movement at all. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
+.bubble-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+
+/* The writing card shows focus with its own amber edge instead of the generic ring (WCAG 2.4.7). */
+.dump:focus-visible {
+  outline: none;
+  border-color: var(--amber);
 }

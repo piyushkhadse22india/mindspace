@@ -15,3 +15,4 @@ edited after acceptance; a new record supersedes an old one.
 | [0008](0008-encrypted-backup.md)            | Encrypted backup files with Web Crypto (PBKDF2 + AES-GCM) | Accepted |
 | [0009](0009-app-lock-encryption-at-rest.md) | App lock with encryption at rest                          | Accepted |
 | [0010](0010-offline-service-worker.md)      | A small generated service worker for install and offline  | Accepted |
+| [0011](0011-self-hosted-font.md)            | Self-hosted Nunito for Direction D                        | Accepted |

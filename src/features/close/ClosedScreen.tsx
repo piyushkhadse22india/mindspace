@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { OutcomeSummary } from '../../data/thoughts';
+import { Companion } from '../../components/Companion';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 
 interface Props {
@@ -31,17 +32,7 @@ export function ClosedScreen({ summary, onAgain, onSortNow, onLighter }: Props) 
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <section className="screen closed" aria-labelledby="closed-title">
-      <svg className="closed-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-        <circle cx="32" cy="32" r="30" fill="currentColor" opacity="0.14" />
-        <path
-          d="M20 33.5l8 8 16-17"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <Companion mood={onSortNow ? 'sleepy' : 'happy'} animated className="pop" />
       <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
         Saved.
       </h1>
@@ -90,7 +81,7 @@ function LighterCheck({ onAnswer }: { onAnswer: (lighter: boolean) => Promise<vo
       <p id="lighter-q" className="lighter-q">
         Lighter than before?
       </p>
-      <div className="row">
+      <div className="lighter-options">
         <button
           type="button"
           className="btn small"

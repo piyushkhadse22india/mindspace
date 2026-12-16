@@ -1,3 +1,7 @@
+> **Superseded in part by [Direction D](direction-d.md)** (2026-12-16): one dark theme, Nunito,
+> chunky "ledge" components and the companion. The token names below are unchanged; their values
+> and the new tokens are listed in `direction-d.md`, which wins where the two differ.
+
 # Mindspace design system
 
 Source of truth: `src/styles/global.css`. Token names are **stable**. Other features use them, so
