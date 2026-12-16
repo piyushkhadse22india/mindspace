@@ -56,7 +56,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
     return (
       <section className="screen" aria-labelledby="separate-title" aria-busy="true">
         <h1 id="separate-title" ref={headingRef} tabIndex={-1}>
-          Here&rsquo;s what I heard
+          Here&rsquo;s what you put down
         </h1>
         {error && (
           <p className="error" role="alert">
@@ -126,11 +126,10 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
   return (
     <section className="screen separate" aria-labelledby="separate-title">
       <h1 id="separate-title" ref={headingRef} tabIndex={-1}>
-        Here&rsquo;s what I heard
+        Here&rsquo;s what you put down
       </h1>
       <p className="hint">
-        One card for each thought. Fix anything that&rsquo;s wrong: edit, split where your cursor
-        is, or join cards.
+        Edit any card, or split and join them until each one holds a single thought.
       </p>
       <ol className="cards">
         {cards.map((card, i) => (

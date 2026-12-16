@@ -235,7 +235,9 @@ describe('Night mode', () => {
     expect(await screen.findByText('It’ll be here in the morning.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Help now' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sort it now instead' }));
-    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Here’s what you put down' }),
+    ).toBeInTheDocument();
     expect(document.documentElement).not.toHaveClass('night');
   });
 
@@ -257,6 +259,8 @@ describe('Night mode', () => {
     render(<App />);
     await user.type(await screen.findByRole('textbox'), 'Thinking about work.');
     await user.click(screen.getByRole('button', { name: 'Put it down' }));
-    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Here’s what you put down' }),
+    ).toBeInTheDocument();
   });
 });

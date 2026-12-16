@@ -29,7 +29,7 @@ describe('App: unload flow', () => {
     await user.click(save);
 
     // Separate
-    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Here’s what you put down' })).toHaveFocus();
     expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
       'Presentation on Monday and no slides yet.',
     );
@@ -227,13 +227,17 @@ describe('App: safety check (hazard H-10)', () => {
     const user = userEvent.setup();
     await unload(user, 'I said I want to die of embarrassment, but I am fine.');
     await user.click(await screen.findByRole('button', { name: 'No, I’m safe right now' }));
-    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Here’s what you put down' }),
+    ).toBeInTheDocument();
   });
 
   it('does not appear for everyday worries', async () => {
     const user = userEvent.setup();
     await unload(user, 'Rent is due on Friday.');
-    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Here’s what you put down' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Can I check something?' })).toBeNull();
   });
 });
