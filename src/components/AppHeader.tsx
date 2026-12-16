@@ -1,5 +1,5 @@
 import type { Route } from '../app/useRoute';
-import { BrandMark } from '../features/welcome/BrandMark';
+import { GlowBackdrop } from './GlowBackdrop';
 
 interface Props {
   route: Route;
@@ -10,6 +10,8 @@ interface Props {
 export function AppHeader({ route, onNavigate }: Props) {
   return (
     <header className="app-header">
+      {/* One soft light source behind everything; dimmed on Help now so it stays plain. */}
+      {route !== 'help' && <GlowBackdrop />}
       <button
         type="button"
         className="brand"
@@ -18,8 +20,7 @@ export function AppHeader({ route, onNavigate }: Props) {
         }}
         aria-current={route === 'flow' ? 'page' : undefined}
       >
-        <BrandMark className="brand-mark" />
-        <span className="brand-text">Mindspace</span>
+        Mindspace
       </button>
       <nav className="nav" aria-label="Main">
         <button

@@ -19,14 +19,29 @@ import { hasBeenWelcomed, markWelcomed } from '../features/welcome/welcomed';
 import { initLock } from '../data/appLock';
 import { LockScreen } from '../features/lock/LockScreen';
 import { useAutoLock, useLockStatus } from '../features/lock/useLockStatus';
-import { flowReducer, initialFlow } from './flow';
-import { useRoute } from './useRoute';
+import { withViewTransition } from '../lib/motion';
+import { flowReducer, initialFlow, type FlowEvent } from './flow';
+import { useRoute, type Route } from './useRoute';
 
 const CLOCK_TICK_MS = 60_000;
 
 export function App() {
-  const [flow, dispatch] = useReducer(flowReducer, initialFlow);
-  const { route, navigate } = useRoute();
+  const [flow, rawDispatch] = useReducer(flowReducer, initialFlow);
+  const { route, navigate: rawNavigate } = useRoute();
+  // Screen changes animate through View Transitions where allowed (src/lib/motion.ts).
+  const dispatch = useCallback((event: FlowEvent) => {
+    withViewTransition(() => {
+      rawDispatch(event);
+    });
+  }, []);
+  const navigate = useCallback(
+    (next: Route) => {
+      withViewTransition(() => {
+        rawNavigate(next);
+      });
+    },
+    [rawNavigate],
+  );
   const [unsorted, setUnsorted] = useState<{ dumpId: number; separated: boolean } | null>(null);
   const nightSetting = useLiveQuery(getNightSetting, []);
   const welcomed = useLiveQuery(hasBeenWelcomed, []);
@@ -70,9 +85,12 @@ export function App() {
     };
   }, [flow.screen, route]);
 
-  const onSorted = useCallback((summary: OutcomeSummary) => {
-    dispatch({ type: 'sorted', summary });
-  }, []);
+  const onSorted = useCallback(
+    (summary: OutcomeSummary) => {
+      dispatch({ type: 'sorted', summary });
+    },
+    [dispatch],
+  );
 
   // App lock (ADR 0009): nothing private renders until we know the lock state; Help now never waits.
   const gated = route !== 'help' && lockStatus !== 'disabled' && lockStatus !== 'unlocked';

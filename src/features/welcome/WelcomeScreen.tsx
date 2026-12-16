@@ -1,5 +1,6 @@
+import { Companion } from '../../components/Companion';
+import { SpeechBubble } from '../../components/SpeechBubble';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
-import { BrandMark } from './BrandMark';
 
 interface Props {
   onStart: () => void;
@@ -13,10 +14,14 @@ export function WelcomeScreen({ onStart }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <section className="screen welcome" aria-labelledby="welcome-title">
-      <BrandMark className="welcome-mark" />
-      <h1 id="welcome-title" ref={headingRef} tabIndex={-1}>
-        Welcome to Mindspace
-      </h1>
+      <div className="companion-row rise">
+        <Companion mood="happy" animated />
+        <SpeechBubble>
+          <h1 id="welcome-title" ref={headingRef} tabIndex={-1} className="bubble-title">
+            Welcome to Mindspace
+          </h1>
+        </SpeechBubble>
+      </div>
       <ul className="welcome-points">
         <li>
           <span>

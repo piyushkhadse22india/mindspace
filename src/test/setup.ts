@@ -1,9 +1,12 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
+
+// Slow or busy machines (CI with coverage) can take over a second for a flow of IndexedDB writes.
+configure({ asyncUtilTimeout: 3000 });
 
 beforeEach(async () => {
   resetLockState('unknown');

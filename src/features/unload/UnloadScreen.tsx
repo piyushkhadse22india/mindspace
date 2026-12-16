@@ -4,6 +4,8 @@ import { saveDump } from '../../data/dumps';
 import { hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
 import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain/dump';
 import { appendDictated, type DictationError } from '../../lib/speech';
+import { Companion } from '../../components/Companion';
+import { SpeechBubble } from '../../components/SpeechBubble';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { useDictation } from './useDictation';
 import { VoiceNotice } from './VoiceNotice';
@@ -130,30 +132,40 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
 
   return (
     <form className="screen unload" onSubmit={(e) => void submit(e)} aria-labelledby="unload-title">
-      <h1 id="unload-title" ref={headingRef} tabIndex={-1}>
-        What&rsquo;s on your mind?
-      </h1>
-      <p id={hintId} className="hint">
-        {night
-          ? 'It’s late. Put it down, and leave the sorting for the morning.'
-          : 'Put it all down. It doesn’t need to make sense.'}
-      </p>
+      <div className="companion-row rise">
+        <Companion mood={night ? 'calm' : 'idle'} animated />
+        <SpeechBubble className="unload-bubble">
+          <h1 id="unload-title" ref={headingRef} tabIndex={-1}>
+            {night ? 'Still up? What’s on your mind?' : 'What’s on your mind?'}
+          </h1>
+          <p id={hintId} className="hint">
+            {night
+              ? 'It’s late. Put it down, and leave the sorting for the morning.'
+              : 'Put it all down. It doesn’t need to make sense.'}
+          </p>
+        </SpeechBubble>
+      </div>
 
-      <textarea
-        id="dump-text"
-        className="dump"
-        value={text}
-        maxLength={MAX_DUMP_LENGTH}
-        aria-labelledby="unload-title"
-        aria-describedby={hintId}
-        placeholder="Start anywhere…"
-        autoComplete="off"
-        spellCheck
-        onChange={(e) => {
-          setText(e.target.value);
-          setTyped(true);
-        }}
-      />
+      <div className="dump-card">
+        <textarea
+          id="dump-text"
+          className="dump"
+          value={text}
+          maxLength={MAX_DUMP_LENGTH}
+          aria-labelledby="unload-title"
+          aria-describedby={hintId}
+          placeholder="Start anywhere…"
+          autoComplete="off"
+          spellCheck
+          onChange={(e) => {
+            setText(e.target.value);
+            setTyped(true);
+          }}
+        />
+        <div className="dump-chips">
+          <span className="chip">Saved only on this device</span>
+        </div>
+      </div>
 
       {dictation.listening && (
         <p className="interim" aria-live="polite">
@@ -185,25 +197,42 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
         />
       )}
 
-      <div className="actions">
+      <div className="unload-actions">
         {dictation.supported && !showVoiceNotice && (
           <button
             type="button"
-            className="btn"
+            className="btn accent mic-btn"
             aria-pressed={dictation.listening}
+            aria-label={dictation.listening ? 'Stop voice' : 'Speak'}
             onClick={() => {
               if (dictation.listening) dictation.stop();
               else void startVoice();
             }}
           >
-            {dictation.listening ? 'Stop voice' : 'Speak'}
+            {dictation.listening ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            )}
           </button>
         )}
         <button type="submit" className="btn primary" disabled={!canSave}>
           {saving ? 'Saving…' : 'Put it down'}
         </button>
       </div>
-      <p className="fine">Saved only on this device.</p>
       {onResume && !night && (
         <button type="button" className="btn link" onClick={onResume}>
           Sort what you put down earlier

@@ -99,7 +99,10 @@ describe('History', () => {
     await waitFor(async () => {
       expect(await db.dumps.count()).toBe(1);
     });
-    expect(screen.queryByText('Keep this one')).toBeNull(); // the newest was deleted
+    // The newest was deleted; the live query refreshes the list a moment after the write.
+    await waitFor(() => {
+      expect(screen.queryByText('Keep this one')).toBeNull();
+    });
   });
 
   it('starts sorting an unsorted unload from History', async () => {

@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
+import { tap } from '../lib/haptics';
 
 interface Option<T extends string> {
   value: T;
@@ -10,15 +11,33 @@ interface Props<T extends string> {
   options: readonly Option<T>[];
   value: T | null;
   onChange: (value: T) => void;
+  /** Tiles per row. Defaults: up to 3 in one row; 4 as 2 × 2; more in rows of 3. */
+  columns?: number;
 }
 
-/** A question answered with one tap: a native radio group styled as large pills. */
-export function ChoiceGroup<T extends string>({ legend, options, value, onChange }: Props<T>) {
+export function defaultColumns(count: number): number {
+  if (count <= 3) return Math.max(1, count);
+  if (count === 4) return 2;
+  return 3;
+}
+
+/**
+ * A question answered with one tap: a native radio group drawn as chunky Direction D tiles.
+ * Native radios keep keyboard and screen-reader behaviour exactly as before.
+ */
+export function ChoiceGroup<T extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+  columns,
+}: Props<T>) {
   const name = useId();
+  const style = { '--choice-columns': columns ?? defaultColumns(options.length) } as CSSProperties;
   return (
     <fieldset className="choice">
       <legend>{legend}</legend>
-      <div className="choice-options">
+      <div className="choice-options" style={style}>
         {options.map((o) => (
           <label key={o.value} className="pill">
             <input
@@ -27,6 +46,7 @@ export function ChoiceGroup<T extends string>({ legend, options, value, onChange
               value={o.value}
               checked={value === o.value}
               onChange={() => {
+                tap();
                 onChange(o.value);
               }}
             />
