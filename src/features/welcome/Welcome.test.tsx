@@ -19,7 +19,11 @@ describe('first-run welcome', () => {
   it('shows once, then Start opens the unload screen and is remembered', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Welcome to Mindspace' })).toHaveFocus();
+    const heading = await screen.findByRole('heading', { name: 'Welcome to Mindspace' });
+    // With the app lock gate in front, the welcome mounts a render later; focus follows its mount.
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
 
     await user.click(screen.getByRole('button', { name: 'Start' }));

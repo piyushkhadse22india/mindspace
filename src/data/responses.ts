@@ -1,6 +1,7 @@
 import { normaliseDumpText } from '../domain/dump';
 import { isFeeling, MAX_STEP_LENGTH, type Feeling } from '../domain/feelings';
 import { isValidPlannedTime } from '../domain/plan';
+import { sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
 export type Response =
@@ -49,6 +50,9 @@ export async function saveResponse(
 ): Promise<void> {
   const t = now();
   const patch = toPatch(response, t);
+  if (typeof patch.step === 'string') {
+    patch.step = await sealField(database, 'thoughts.step', patch.step);
+  }
   const updated = await database.thoughts.update(thoughtId, {
     ...patch,
     respondedAt: t,
