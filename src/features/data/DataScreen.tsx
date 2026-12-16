@@ -11,6 +11,7 @@ import { downloadTextFile } from '../../lib/download';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { HapticsSetting } from '../../components/HapticsSetting';
 import { AppLockSettings } from '../lock/AppLockSettings';
+import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
   { value: 'auto', label: 'Automatic, 10 pm to 6 am' },
@@ -267,10 +268,10 @@ function DeleteSection() {
   };
 
   return (
-    <section className="group" aria-labelledby="delete-title">
+    <section className="group danger-zone" aria-labelledby="delete-title">
       <h2 id="delete-title">Delete everything</h2>
       {confirming ? (
-        <div className="confirm" role="group" aria-label="Confirm delete everything">
+        <div className="confirm confirm-panel" role="group" aria-label="Confirm delete everything">
           <p>
             This deletes every unload, thought, plan and setting on this device. It can&rsquo;t be
             undone. Make a backup first if you might want them.

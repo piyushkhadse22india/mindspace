@@ -1,0 +1,44 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// Midday, past the first-run welcome: these tests are about the utility screens.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+});
+
+async function expectAccessible(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+test('History empty state shows the companion with readable text', async ({ page }) => {
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(
+    page.getByText('Nothing here yet. What you put down will show up here.'),
+  ).toBeVisible();
+  await expect(page.locator('.history-empty .companion')).toHaveCount(1);
+  await expectAccessible(page);
+});
+
+test('Help now and the safety check never show the companion (direction D rule)', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Help now' }).click();
+  await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
+  await expect(page.locator('main .companion')).toHaveCount(0);
+  // The Tele-MANAS call is the coral primary action and does not animate.
+  const call = page.getByRole('link', { name: 'Call 14416' });
+  await expect(call).toHaveCSS('background-color', 'rgb(255, 143, 115)');
+  await expect(call).toHaveCSS('transition-duration', '0s');
+
+  await page.getByRole('button', { name: 'Back to Mindspace' }).click();
+  await page.getByRole('textbox').fill('I keep thinking about suicide.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await expect(page.getByRole('heading', { name: 'Can I check something?' })).toBeVisible();
+  await expect(page.locator('main .companion')).toHaveCount(0);
+  await expectAccessible(page);
+});

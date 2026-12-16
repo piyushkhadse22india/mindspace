@@ -206,7 +206,7 @@ export function SafetyPlanEditor({
       )}
 
       {confirmingRemove ? (
-        <div className="confirm" role="group" aria-label="Confirm remove plan">
+        <div className="confirm confirm-panel" role="group" aria-label="Confirm remove plan">
           <p>Remove your plan from this device?</p>
           <div className="actions">
             <button

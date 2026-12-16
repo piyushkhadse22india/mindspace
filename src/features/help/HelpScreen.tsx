@@ -4,6 +4,7 @@ import { getSafetyPlan } from '../../data/safetyPlan';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { INDIA, telHref, type CrisisLine } from './crisisResources';
 import { SafetyPlanCard, SafetyPlanEditor } from './SafetyPlan';
+import '../../styles/utility.css';
 
 interface Props {
   onBack: () => void;
