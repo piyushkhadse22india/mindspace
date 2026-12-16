@@ -12,8 +12,13 @@ function watchForErrors(page: Page): string[] {
 }
 
 // Midday by default, so tests never fall into night mode whatever the CI clock says.
-test.beforeEach(async ({ page }) => {
+// Past the first-run welcome too, except in the welcome's own tests.
+test.beforeEach(async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
+  if (testInfo.title.startsWith('welcome')) return;
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
 });
 
 async function expectAccessible(page: Page) {
@@ -41,7 +46,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
     .fill('Presentation Monday and no slides yet. Friend seemed upset.');
   await page.getByRole('button', { name: 'Put it down' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Here’s what I heard' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Here’s what you put down' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Thought 2' })).toHaveValue(
     'Friend seemed upset.',
   );
@@ -225,5 +230,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Put it down' }).click();
     await expect(page.getByText('It’ll be here in the morning.')).toBeVisible();
     await expectAccessible(page);
+  });
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`welcome: first run is accessible, keeps Help now, and shows once (${colorScheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('./');
+    await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Help now' })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toHaveCount(0);
   });
 }

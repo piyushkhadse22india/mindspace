@@ -7,6 +7,8 @@ import { db } from '../data/db';
 beforeEach(async () => {
   await db.delete();
   await db.open();
+  // Tests start past the first-run welcome; its own tests clear this flag.
+  await db.settings.put({ key: 'welcomed', value: true });
 });
 
 afterEach(() => {

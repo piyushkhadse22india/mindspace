@@ -13,6 +13,8 @@ import { SafetyCheckScreen } from '../features/safety/SafetyCheckScreen';
 import { SeparateScreen } from '../features/separate/SeparateScreen';
 import { SortScreen } from '../features/sort/SortScreen';
 import { UnloadScreen } from '../features/unload/UnloadScreen';
+import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
+import { hasBeenWelcomed, markWelcomed } from '../features/welcome/welcomed';
 import { flowReducer, initialFlow } from './flow';
 import { useRoute } from './useRoute';
 
@@ -23,6 +25,7 @@ export function App() {
   const { route, navigate } = useRoute();
   const [unsorted, setUnsorted] = useState<{ dumpId: number; separated: boolean } | null>(null);
   const nightSetting = useLiveQuery(getNightSetting, []);
+  const welcomed = useLiveQuery(hasBeenWelcomed, []);
   const [clock, setClock] = useState(() => new Date());
 
   // Re-check the time every minute so night mode starts and ends on its own.
@@ -89,6 +92,18 @@ export function App() {
       screen = <DataScreen />;
       break;
     case 'flow':
+      // First open: a short welcome (Help now stays in the header). Nothing while we check.
+      if (welcomed !== true) {
+        screen =
+          welcomed === false ? (
+            <WelcomeScreen
+              onStart={() => {
+                markWelcomed().catch(() => undefined);
+              }}
+            />
+          ) : null;
+        break;
+      }
       switch (flow.screen) {
         case 'unload':
           screen = (

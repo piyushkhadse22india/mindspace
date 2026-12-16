@@ -1,4 +1,5 @@
 import type { Route } from '../app/useRoute';
+import { BrandMark } from '../features/welcome/BrandMark';
 
 interface Props {
   route: Route;
@@ -17,7 +18,8 @@ export function AppHeader({ route, onNavigate }: Props) {
         }}
         aria-current={route === 'flow' ? 'page' : undefined}
       >
-        Mindspace
+        <BrandMark className="brand-mark" />
+        <span className="brand-text">Mindspace</span>
       </button>
       <nav className="nav" aria-label="Main">
         <button

@@ -206,7 +206,11 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onBack }: Card
       )}
 
       {suggestion && !choosingOther && (
-        <section className="suggestion" aria-labelledby="suggestion-title" aria-live="polite">
+        <section
+          className={`suggestion outcome-${suggestion.outcome}`}
+          aria-labelledby="suggestion-title"
+          aria-live="polite"
+        >
           <h2 id="suggestion-title">Try: {OUTCOMES[suggestion.outcome].label}</h2>
           <p>{OUTCOMES[suggestion.outcome].description}</p>
           <p className="hint">{suggestion.reason}</p>
@@ -241,7 +245,7 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onBack }: Card
               <li key={o}>
                 <button
                   type="button"
-                  className="btn outcome"
+                  className={`btn outcome outcome-${o}`}
                   onClick={() => {
                     onChoose(o, o === suggestion.outcome);
                   }}
