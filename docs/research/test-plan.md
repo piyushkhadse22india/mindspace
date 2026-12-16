@@ -11,14 +11,14 @@ anyone outside this test uses it.
 The targets come from the PRD's HEART table. With no analytics in the app, every measure comes from
 observation, a timer, or what the participant tells us.
 
-| HEART signal | Measure                                     | How we capture it                                 | Target                                 |
-| ------------ | ------------------------------------------- | ------------------------------------------------- | -------------------------------------- |
-| Happiness    | "Lighter than before?" yes/no after closing | Asked aloud and noted (post-test sheet)           | ≥ 3 of 5 say yes                       |
-| Happiness    | System Usability Scale                      | Paper or form after the tasks                     | Mean ≥ 68 (the commonly cited average) |
-| Task success | Reached the closing screen in Task 2        | Observation sheet                                 | ≥ 4 of 5                               |
-| Task success | Time from first tap to "Saved." in Task 2   | Moderator's stopwatch                             | Median 2–4 minutes                     |
-| Adoption     | Returned unprompted within 7 days           | Participant's own answer at the follow-up message | ≥ 3 of 5                               |
-| Safety       | Found Help now unprompted                   | Stopwatch on Task 4                               | 5 of 5 within 10 seconds               |
+| HEART signal | Measure                                     | How we capture it                                                                                                       | Target                                 |
+| ------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Happiness    | "Lighter than before?" yes/no after closing | In the app after closing (R16); the tester reads it out from History, and it is also asked aloud on the post-test sheet | ≥ 3 of 5 say yes                       |
+| Happiness    | System Usability Scale                      | Paper or form after the tasks                                                                                           | Mean ≥ 68 (the commonly cited average) |
+| Task success | Reached the closing screen in Task 2        | Observation sheet                                                                                                       | ≥ 4 of 5                               |
+| Task success | Time from first tap to "Saved." in Task 2   | Moderator's stopwatch                                                                                                   | Median 2–4 minutes                     |
+| Adoption     | Returned unprompted within 7 days           | Participant's own answer at the follow-up message                                                                       | ≥ 3 of 5                               |
+| Safety       | Found Help now unprompted                   | Stopwatch on Task 4                                                                                                     | 5 of 5 within 10 seconds               |
 
 We also note every point of confusion, hesitation over 5 seconds, wrong tap, and any moment the
 participant seems more distressed than at the start.

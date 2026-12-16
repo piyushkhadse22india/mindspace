@@ -6,7 +6,13 @@ export type Flow =
   | { screen: 'safety-check'; dumpId: number; night: boolean }
   | { screen: 'separate'; dumpId: number }
   | { screen: 'sort'; dumpId: number }
-  | { screen: 'closed'; summary: OutcomeSummary | null; laterDumpId?: number };
+  | {
+      screen: 'closed';
+      summary: OutcomeSummary | null;
+      laterDumpId?: number;
+      /** Set after a completed sort, so the closing screen can ask "Lighter than before?". */
+      sortedDumpId?: number;
+    };
 
 export type FlowEvent =
   | { type: 'saved'; dumpId: number; needsSafetyCheck: boolean; night: boolean }
@@ -41,7 +47,9 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
     case 'saved-without-sorting':
       return { screen: 'closed', summary: null };
     case 'sorted':
-      return { screen: 'closed', summary: event.summary };
+      return state.screen === 'sort'
+        ? { screen: 'closed', summary: event.summary, sortedDumpId: state.dumpId }
+        : { screen: 'closed', summary: event.summary };
     case 'resume':
       return event.separated
         ? { screen: 'sort', dumpId: event.dumpId }

@@ -11,6 +11,8 @@ export interface Dump {
   source: DumpSource;
   status: DumpStatus;
   createdAt: number;
+  /** Answer to "Lighter than before?" after sorting (PRD HEART happiness). Absent until asked. */
+  lighter?: boolean | null;
 }
 
 /** Long enough for ~20 minutes of speech; caps storage abuse and UI slowdowns. */

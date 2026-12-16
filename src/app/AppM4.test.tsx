@@ -114,6 +114,15 @@ describe('History', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('shows whether a session felt lighter', async () => {
+    const user = userEvent.setup();
+    const id = await seedSorted();
+    await db.dumps.update(id, { lighter: true });
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'History' }));
+    expect(await screen.findByText('Felt lighter afterwards.')).toBeInTheDocument();
+  });
+
   it('shows a calm empty state', async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -134,6 +134,8 @@ function Entry({
           ))}
         </ol>
       )}
+      {dump.lighter === true && <p className="hint">Felt lighter afterwards.</p>}
+      {dump.lighter === false && <p className="hint">Not lighter that time.</p>}
       {error && (
         <p className="error" role="alert">
           {error}

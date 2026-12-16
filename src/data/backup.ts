@@ -72,6 +72,8 @@ const DUMP_FIELDS: Record<keyof Dump, Check> = {
   source: oneOf('typed', 'voice', 'mixed'),
   status: oneOf('unsorted', 'sorted'),
   createdAt: finite,
+  // Optional: backups made before this field existed don't have it.
+  lighter: (v) => v === undefined || v === null || typeof v === 'boolean',
 };
 
 const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
@@ -103,7 +105,7 @@ function pick(
   const out: Record<string, unknown> = {};
   for (const [key, check] of Object.entries(fields)) {
     if (!check(record[key])) throw new BackupContentError(`A ${what} has an invalid ${key}`);
-    out[key] = record[key];
+    if (record[key] !== undefined) out[key] = record[key];
   }
   return out;
 }

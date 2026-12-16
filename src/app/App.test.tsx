@@ -62,6 +62,11 @@ describe('App: unload flow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toHaveFocus();
     expect(screen.getByText('2 thoughts: 1 to act on, 1 planned for later.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(await screen.findByText('Thanks. That stays on this device.')).toBeInTheDocument();
+    await waitFor(async () => {
+      expect((await db.dumps.toArray())[0]?.lighter).toBe(true);
+    });
     const [dump] = await db.dumps.toArray();
     expect(dump).toMatchObject({ status: 'sorted', source: 'typed' });
     expect((await db.thoughts.toArray()).map((t) => [t.outcome, t.tookSuggestion, t.step])).toEqual(
@@ -83,6 +88,8 @@ describe('App: unload flow', () => {
     await user.click(await screen.findByRole('button', { name: 'Just save it' }));
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
     expect(screen.queryByText(/thoughts?:/)).toBeNull();
+    // Only a completed sort asks the question.
+    expect(screen.queryByText('Lighter than before?')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Put something else down' }));
     await user.click(await screen.findByRole('button', { name: 'Sort what you put down earlier' }));

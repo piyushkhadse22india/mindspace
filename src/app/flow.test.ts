@@ -31,7 +31,11 @@ describe('flowReducer', () => {
   it('moves separate → sort → closed with a summary', () => {
     const sort = flowReducer({ screen: 'separate', dumpId: 2 }, { type: 'separated' });
     expect(sort).toEqual({ screen: 'sort', dumpId: 2 });
-    expect(flowReducer(sort, { type: 'sorted', summary })).toEqual({ screen: 'closed', summary });
+    expect(flowReducer(sort, { type: 'sorted', summary })).toEqual({
+      screen: 'closed',
+      summary,
+      sortedDumpId: 2,
+    });
   });
 
   it('resumes at the right step and starts again from unload', () => {
