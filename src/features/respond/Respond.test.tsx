@@ -118,6 +118,8 @@ describe('Soothe', () => {
       vi.advanceTimersByTime(56_000);
     });
     expect(screen.getByText('That’s a minute.')).toBeInTheDocument();
+    // Real timers again, so waitFor can poll while the save completes.
+    vi.useRealTimers();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     await waitFor(() => {
