@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { getPendingUpdate, subscribeToUpdates } from './updates';
+import '../styles/utility.css';
 
 /** A small, polite notice when a new version is ready. Never reloads on its own. */
 export function UpdatePrompt() {
@@ -8,7 +9,7 @@ export function UpdatePrompt() {
   if (!apply || dismissed) return null;
 
   return (
-    <div className="update-prompt" role="status">
+    <div className="update-prompt d-toast" role="status">
       <p>A new version of Mindspace is ready.</p>
       <div className="actions">
         <button

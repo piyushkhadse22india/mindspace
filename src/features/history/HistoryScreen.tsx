@@ -12,6 +12,9 @@ import { describePlannedTime } from '../../domain/plan';
 import { OUTCOME_ORDER, OUTCOMES, type Outcome } from '../../domain/routing';
 import { matchesQuery, queryWords } from '../../domain/search';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { Companion } from '../../components/Companion';
+import { SpeechBubble } from '../../components/SpeechBubble';
+import '../../styles/utility.css';
 
 interface Props {
   onSort: (dumpId: number, separated: boolean) => void;
@@ -54,24 +57,42 @@ export function HistoryScreen({ onSort, onOpenData }: Props) {
       <label htmlFor={searchId} className="field-label">
         Search your thoughts
       </label>
-      <input
-        id={searchId}
-        className="text-input"
-        type="search"
-        value={query}
-        autoComplete="off"
-        onChange={(e) => {
-          setQuery(e.target.value);
-        }}
-      />
+      <div className="search-field">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          id={searchId}
+          className="text-input"
+          type="search"
+          value={query}
+          autoComplete="off"
+          onChange={(e) => {
+            setQuery(e.target.value);
+          }}
+        />
+      </div>
 
       {plans.length > 0 && (
-        <section aria-labelledby="coming-up-title" className="group">
+        <section aria-labelledby="coming-up-title" className="coming-up">
           <h2 id="coming-up-title">Coming up</h2>
           <ul className="plain-list">
             {plans.map((t) => (
               <li key={t.id} className="row-item">
-                <span className="when">{describePlannedTime(t.plannedFor ?? 0, now)}</span>
+                <span className="when time-chip">
+                  {describePlannedTime(t.plannedFor ?? 0, now)}
+                </span>
                 <span>{t.text}</span>
               </li>
             ))}
@@ -84,7 +105,12 @@ export function HistoryScreen({ onSort, onOpenData }: Props) {
         {history === undefined ? (
           <p className="hint">Loading…</p>
         ) : history.length === 0 ? (
-          <p className="hint">Nothing here yet. What you put down will show up here.</p>
+          <div className="history-empty">
+            <Companion mood="idle" size={72} />
+            <SpeechBubble>
+              <p>Nothing here yet. What you put down will show up here.</p>
+            </SpeechBubble>
+          </div>
         ) : entries.length === 0 ? (
           <p className="hint" role="status">
             Nothing matches &ldquo;{query.trim()}&rdquo;.
@@ -134,15 +160,15 @@ function Entry({
           ))}
         </ol>
       )}
-      {dump.lighter === true && <p className="hint">Felt lighter afterwards.</p>}
-      {dump.lighter === false && <p className="hint">Not lighter that time.</p>}
+      {dump.lighter === true && <p className="lighter-chip">Felt lighter afterwards.</p>}
+      {dump.lighter === false && <p className="lighter-chip">Not lighter that time.</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       {confirming ? (
-        <div className="confirm" role="group" aria-label="Confirm delete">
+        <div className="confirm confirm-panel" role="group" aria-label="Confirm delete">
           <p>Delete this? It can&rsquo;t be undone.</p>
           <div className="actions">
             <button
@@ -168,7 +194,7 @@ function Entry({
           </div>
         </div>
       ) : (
-        <div className="card-actions">
+        <div className="entry-actions">
           {dump.status === 'unsorted' && (
             <button
               type="button"
@@ -182,7 +208,7 @@ function Entry({
           )}
           <button
             type="button"
-            className="btn small"
+            className="btn small link"
             aria-label={`Delete from ${when}`}
             onClick={() => {
               setConfirming(true);
@@ -213,6 +239,7 @@ function ThoughtRow({ thought, now }: { thought: Thought; now: Date }) {
         <label htmlFor={selectId}>Way out</label>
         <select
           id={selectId}
+          className={thought.outcome ? `outcome-${thought.outcome}` : undefined}
           value={thought.outcome ?? ''}
           onChange={(e) => {
             if (thought.id === undefined || !e.target.value) return;

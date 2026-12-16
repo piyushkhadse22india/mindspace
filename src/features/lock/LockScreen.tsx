@@ -3,6 +3,8 @@ import { unlock } from '../../data/appLock';
 import { deleteEverything } from '../../data/history';
 import { WrongPasscodeError } from '../../lib/appLockCrypto';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { Companion } from '../../components/Companion';
+import '../../styles/utility.css';
 
 /** No lockout (someone in distress must never be shut out), only a growing pause after 3 misses. */
 export function retryDelayMs(failures: number): number {
@@ -65,10 +67,14 @@ export function LockScreen({ onHelp }: Props) {
 
   return (
     <section className="screen lock" aria-labelledby="lock-title">
-      <h1 id="lock-title" ref={headingRef} tabIndex={-1}>
-        Mindspace is locked
-      </h1>
-      <p className="hint">Enter your passcode to see your thoughts.</p>
+      <div className="lock-head">
+        {/* The only companion mood allowed here: sleepy and still (docs/design/direction-d.md). */}
+        <Companion mood="sleepy" size={84} />
+        <h1 id="lock-title" ref={headingRef} tabIndex={-1}>
+          Mindspace is locked
+        </h1>
+        <p className="hint">Enter your passcode to see your thoughts.</p>
+      </div>
       <form className="lock-form" onSubmit={(e) => void submit(e)}>
         <label htmlFor={inputId} className="field-label">
           Passcode
@@ -95,7 +101,7 @@ export function LockScreen({ onHelp }: Props) {
         </div>
       </form>
 
-      <button type="button" className="btn" onClick={onHelp}>
+      <button type="button" className="btn lock-help" onClick={onHelp}>
         Need help now? You don&rsquo;t need to unlock
       </button>
 
@@ -140,7 +146,11 @@ export function LockScreen({ onHelp }: Props) {
               </button>
             </div>
           ) : (
-            <div className="confirm" role="group" aria-label="Confirm erase everything">
+            <div
+              className="confirm confirm-panel"
+              role="group"
+              aria-label="Confirm erase everything"
+            >
               <p>
                 This deletes every unload, thought, plan and setting on this device. It can&rsquo;t
                 be undone.

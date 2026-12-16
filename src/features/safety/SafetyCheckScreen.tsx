@@ -1,4 +1,5 @@
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import '../../styles/utility.css';
 
 interface Props {
   onNeedsHelp: () => void;
