@@ -255,3 +255,19 @@ score shows. It should be the first "Next" item once native-speaker and clinical
 | Mood scores, risk scores, diagnoses | Clinically unsafe (NICE NG225) and would make us a medical device                                                                                                                                    |
 | Community feeds                     | Comparison and moderation risk; out of scope for a short exit                                                                                                                                        |
 | Health-data integrations            | Native-only, and more personal data than the job needs                                                                                                                                               |
+
+## PM decision (2026-12-16)
+
+Approved for the first release after the Direction D redesign and the release review, in this order:
+
+| #   | Feature                       | Decision notes                                                                                                                                                                                                                                                         |
+| --- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Plan check-in                 | Approved. No server: the check-in appears in the app the first time it is opened after the planned time, plus the existing optional calendar file. One quiet card: Done / New time / Let it rest. Never stacks more than one card at a time; never counts missed ones. |
+| 2   | 5-4-3-2-1 grounding in Soothe | Approved. Offered beside breathing; each step skippable; works fully offline; reduced-motion friendly.                                                                                                                                                                 |
+| 3   | Quick capture                 | Approved. Manifest shortcut "Put something down" and an Android share target (GET, text only) that lands in the draft, never saved without the person pressing Put it down.                                                                                            |
+| 4   | "This came back"              | Approved with care: on-device word overlap only; shown after sorting as one gentle line with what helped last time; never a count, never on crisis screens; off when the thought triggered the safety check.                                                           |
+| 5   | Name your companion           | Approved. Optional name in Your data; used in greetings only, never on Help now, the safety check or the lock screen.                                                                                                                                                  |
+
+Deferred to Next, unchanged: edit or delete one thought (pulled forward if the release review finds it blocks people), gentle look-back, worry time, light theme, Hindi UI (after native-speaker clinical review of crisis wording), therapist summary.
+
+The not-to-build list above is adopted as product policy.
