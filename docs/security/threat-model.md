@@ -4,7 +4,7 @@ Method: STRIDE for security, LINDDUN for privacy. Controls are mapped to the are
 [OWASP ASVS 5.0](https://owasp.org/www-project-application-security-verification-standard/) that
 apply to a client-only app. Review at every milestone and whenever data leaves the device.
 
-Last reviewed: 2026-12-16 (M4)
+Last reviewed: 2026-12-16 (M5, app lock)
 
 ## What we protect
 
@@ -25,20 +25,22 @@ Last reviewed: 2026-12-16 (M4)
 
 ## STRIDE
 
-| Threat                 | Example                                                      | Controls in place                                                                                                                              | Gap / plan                                     |
-| ---------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Spoofing               | Fake copy of the app phishing for thoughts                   | Single official URL in README                                                                                                                  | Custom domain later                            |
-| Tampering              | Altered build deployed                                       | Builds only in GitHub Actions from `main`; pinned dependencies with lockfile; Dependabot; CodeQL                                               | Branch protection and required reviews (G-02)  |
-| Tampering              | Malicious npm package                                        | Exact versions, `npm ci`, `npm audit` in CI, small dependency tree                                                                             | Add SBOM at M5                                 |
-| Repudiation            | n/a: no accounts or shared data                              | —                                                                                                                                              | —                                              |
-| Information disclosure | Someone reads thoughts on an unlocked phone                  | Nothing shown on open beyond the empty box; no notifications                                                                                   | App lock + encryption at rest (M5, G-03)       |
-| Information disclosure | XSS steals stored thoughts                                   | React escapes text; lint bans HTML injection and eval; CSP `script-src 'self'`, `default-src 'none'`                                           | Header CSP (G-01)                              |
-| Information disclosure | Data sent to third parties                                   | No third-party requests (ADR 0004), tested end to end; `no-referrer`                                                                           | —                                              |
-| Information disclosure | Network interception                                         | HTTPS only (GitHub Pages), `upgrade-insecure-requests`                                                                                         | HSTS preload with custom domain                |
-| Tampering              | A stale or poisoned offline cache serves old or altered code | Worker serves only its own origin; the cache is versioned by content hash and old caches are deleted; updates need the person's tap (ADR 0010) | Header CSP for the worker script itself (G-01) |
-| Denial of service      | Huge input freezes the app                                   | 20,000-character limit in UI and data layer                                                                                                    | —                                              |
-| Denial of service      | Browser evicts storage                                       | `navigator.storage.persist()` requested on first save                                                                                          | Encrypted backup (M4)                          |
-| Elevation of privilege | Clickjacking via framing                                     | Low impact (no privileged actions)                                                                                                             | `frame-ancestors 'none'` needs headers (G-01)  |
+| Threat                 | Example                                                               | Controls in place                                                                                                                                          | Gap / plan                                                                                      |
+| ---------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Spoofing               | Fake copy of the app phishing for thoughts                            | Single official URL in README                                                                                                                              | Custom domain later                                                                             |
+| Tampering              | Altered build deployed                                                | Builds only in GitHub Actions from `main`; pinned dependencies with lockfile; Dependabot; CodeQL                                                           | Branch protection and required reviews (G-02)                                                   |
+| Tampering              | Malicious npm package                                                 | Exact versions, `npm ci`, `npm audit` in CI, small dependency tree                                                                                         | Add SBOM at M5                                                                                  |
+| Repudiation            | n/a: no accounts or shared data                                       | —                                                                                                                                                          | —                                                                                               |
+| Information disclosure | Someone reads thoughts on an unlocked phone                           | Optional app lock: passcode on every start and after 5 minutes away; private text encrypted at rest with AES-256-GCM under a PBKDF2-wrapped key (ADR 0009) | People who don't turn it on; data is readable while unlocked                                    |
+| Information disclosure | Someone copies the browser's storage and guesses the passcode offline | PBKDF2-SHA-256 600k with random salt; honest strength guidance; 6-character minimum                                                                        | Short numeric passcodes remain guessable in minutes on a GPU; Argon2id when browsers support it |
+| Denial of service      | Lock screen keeps someone in crisis from help                         | Help now and the safety plan never need the passcode; no lockout, only a capped pause                                                                      | —                                                                                               |
+| Information disclosure | XSS steals stored thoughts                                            | React escapes text; lint bans HTML injection and eval; CSP `script-src 'self'`, `default-src 'none'`                                                       | Header CSP (G-01)                                                                               |
+| Information disclosure | Data sent to third parties                                            | No third-party requests (ADR 0004), tested end to end; `no-referrer`                                                                                       | —                                                                                               |
+| Information disclosure | Network interception                                                  | HTTPS only (GitHub Pages), `upgrade-insecure-requests`                                                                                                     | HSTS preload with custom domain                                                                 |
+| Tampering              | A stale or poisoned offline cache serves old or altered code          | Worker serves only its own origin; the cache is versioned by content hash and old caches are deleted; updates need the person's tap (ADR 0010)             | Header CSP for the worker script itself (G-01)                                                  |
+| Denial of service      | Huge input freezes the app                                            | 20,000-character limit in UI and data layer                                                                                                                | —                                                                                               |
+| Denial of service      | Browser evicts storage                                                | `navigator.storage.persist()` requested on first save                                                                                                      | Encrypted backup (M4)                                                                           |
+| Elevation of privilege | Clickjacking via framing                                              | Low impact (no privileged actions)                                                                                                                         | `frame-ancestors 'none'` needs headers (G-01)                                                   |
 
 ## LINDDUN (privacy)
 
@@ -63,9 +65,9 @@ Last reviewed: 2026-12-16 (M4)
 
 ## Open gaps
 
-| ID   | Gap                                                     | Plan                                                              | Due                  |
-| ---- | ------------------------------------------------------- | ----------------------------------------------------------------- | -------------------- |
-| G-01 | No HTTP security headers on GitHub Pages                | Move hosting to a free host with headers (ADR 0005)               | Before public launch |
-| G-02 | Branch protection not yet enabled                       | Turn on in repo settings; require CI to pass                      | Now (owner action)   |
-| G-03 | Data readable on an unlocked device                     | Passcode lock; AES-GCM with key from PBKDF2/Argon2 via Web Crypto | M5                   |
-| G-04 | Two-factor authentication on the owner's GitHub account | Owner to confirm enabled                                          | Now (owner action)   |
+| ID   | Gap                                                     | Plan                                                                 | Due                  |
+| ---- | ------------------------------------------------------- | -------------------------------------------------------------------- | -------------------- |
+| G-01 | No HTTP security headers on GitHub Pages                | Move hosting to a free host with headers (ADR 0005)                  | Before public launch |
+| G-02 | Branch protection not yet enabled                       | Turn on in repo settings; require CI to pass                         | Now (owner action)   |
+| G-03 | ~~Data readable on an unlocked device~~                 | Closed by the optional app lock (ADR 0009) for people who turn it on | Done (M5)            |
+| G-04 | Two-factor authentication on the owner's GitHub account | Owner to confirm enabled                                             | Now (owner action)   |

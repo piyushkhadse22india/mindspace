@@ -13,4 +13,5 @@ edited after acceptance; a new record supersedes an old one.
 | [0006](0006-browser-speech-with-consent.md) | Browser speech recognition behind informed consent        | Accepted |
 | [0007](0007-deterministic-routing.md)       | Deterministic, explainable routing before any AI          | Accepted |
 | [0008](0008-encrypted-backup.md)            | Encrypted backup files with Web Crypto (PBKDF2 + AES-GCM) | Accepted |
+| [0009](0009-app-lock-encryption-at-rest.md) | App lock with encryption at rest                          | Accepted |
 | [0010](0010-offline-service-worker.md)      | A small generated service worker for install and offline  | Accepted |
