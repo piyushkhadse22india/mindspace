@@ -4,6 +4,8 @@ import { useFocusOnMount } from '../../lib/useFocusOnMount';
 interface Props {
   summary: OutcomeSummary | null;
   onAgain: () => void;
+  /** Night mode: the unload is saved for the morning; offer to sort it now anyway. */
+  onSortNow?: () => void;
 }
 
 const PHRASES: Record<keyof OutcomeSummary, string> = {
@@ -22,18 +24,27 @@ export function describeSummary(summary: OutcomeSummary): string {
 }
 
 /** The deliberate ending: no further suggestions, nothing left to do. */
-export function ClosedScreen({ summary, onAgain }: Props) {
+export function ClosedScreen({ summary, onAgain, onSortNow }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
     <section className="screen closed" aria-labelledby="closed-title">
       <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
         Saved.
       </h1>
-      <p className="calm">You don&rsquo;t need to hold this right now.</p>
+      <p className="calm">
+        {onSortNow ? 'It’ll be here in the morning.' : 'You don’t need to hold this right now.'}
+      </p>
       {summary && <p className="hint">{describeSummary(summary)}</p>}
-      <button type="button" className="btn" onClick={onAgain}>
-        Put something else down
-      </button>
+      <div className="actions">
+        <button type="button" className="btn" onClick={onAgain}>
+          Put something else down
+        </button>
+        {onSortNow && (
+          <button type="button" className="btn" onClick={onSortNow}>
+            Sort it now instead
+          </button>
+        )}
+      </div>
     </section>
   );
 }

@@ -11,6 +11,11 @@ function watchForErrors(page: Page): string[] {
   return errors;
 }
 
+// Midday by default, so tests never fall into night mode whatever the CI clock says.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
+});
+
 async function expectAccessible(page: Page) {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -150,3 +155,75 @@ test.describe('dark mode', () => {
     await expectAccessible(page);
   });
 });
+
+test('History: search, way out, delete; all accessible', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('textbox').fill('Exam results come out on Friday.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Just save it' }).click();
+  await page.getByRole('button', { name: 'Put something else down' }).click();
+  await page.getByRole('textbox').fill('Rent is due next week.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Just save it' }).click();
+
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page).toHaveURL(/#history$/);
+  await expect(page.getByText('Exam results come out on Friday.')).toBeVisible();
+  await expectAccessible(page);
+
+  await page.getByRole('searchbox', { name: 'Search your thoughts' }).fill('rent');
+  await expect(page.getByText('Exam results come out on Friday.')).toBeHidden();
+  await page.getByRole('button', { name: /^Delete from/ }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Nothing matches “rent”.')).toBeVisible();
+});
+
+test('Your data: real encrypted backup download and restore', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('textbox').fill('A thought worth keeping safe.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Just save it' }).click();
+
+  await page.goto('./#data');
+  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByLabel(/^Passphrase/).fill('correct horse battery');
+  await page.getByLabel('Type it again').fill('correct horse battery');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download encrypted backup' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^mindspace-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const path = await download.path();
+  const contents = await (await import('node:fs/promises')).readFile(path, 'utf8');
+  expect(contents).not.toContain('worth keeping');
+
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await page.getByRole('button', { name: 'Yes, delete everything' }).click();
+  await expect(page.getByText('Everything has been deleted.')).toBeVisible();
+
+  await page.getByLabel('Backup file').setInputFiles(path);
+  await page.getByLabel('Its passphrase').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Added 1 unload.')).toBeVisible();
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByText('A thought worth keeping safe.')).toBeVisible();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`night mode is dim, accessible and keeps Help now (${colorScheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.clock.setFixedTime(new Date(2026, 11, 16, 23, 30));
+    await page.goto('./');
+    await expect(
+      page.getByText('It’s late. Put it down, and leave the sorting for the morning.'),
+    ).toBeVisible();
+    await expect(page.locator('html')).toHaveClass(/night/);
+    await expect(page.getByRole('button', { name: 'Help now' })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('textbox').fill('Cannot sleep.');
+    await page.getByRole('button', { name: 'Put it down' }).click();
+    await expect(page.getByText('It’ll be here in the morning.')).toBeVisible();
+    await expectAccessible(page);
+  });
+}

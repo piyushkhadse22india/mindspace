@@ -20,9 +20,11 @@ interface Props {
   onSaved: (dumpId: number, text: string) => void;
   /** Present when an earlier dump is waiting to be sorted. */
   onResume?: () => void;
+  /** Night mode: capture only (spec M4). */
+  night?: boolean;
 }
 
-export function UnloadScreen({ onSaved, onResume }: Props) {
+export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const hintId = useId();
   const [text, setText] = useState('');
@@ -132,7 +134,9 @@ export function UnloadScreen({ onSaved, onResume }: Props) {
         What&rsquo;s on your mind?
       </h1>
       <p id={hintId} className="hint">
-        Put it all down. It doesn&rsquo;t need to make sense.
+        {night
+          ? 'It’s late. Put it down, and leave the sorting for the morning.'
+          : 'Put it all down. It doesn’t need to make sense.'}
       </p>
 
       <textarea
@@ -200,7 +204,7 @@ export function UnloadScreen({ onSaved, onResume }: Props) {
         </button>
       </div>
       <p className="fine">Saved only on this device.</p>
-      {onResume && (
+      {onResume && !night && (
         <button type="button" className="btn link" onClick={onResume}>
           Sort what you put down earlier
         </button>

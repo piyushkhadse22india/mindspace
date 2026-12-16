@@ -1,9 +1,18 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../data/db';
 import { saveDraft } from '../data/drafts';
 import { App } from './App';
+
+// Fix the clock at midday so these tests never run in night mode (night tests set their own time).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 16, 12, 0));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('App: unload flow', () => {
   it('saves a dump, separates it into thoughts, sorts each one and closes', async () => {
