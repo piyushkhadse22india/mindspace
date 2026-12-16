@@ -1,0 +1,31 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { getLockStatus, lockNow, subscribeLock } from '../../data/appLock';
+
+export function useLockStatus() {
+  return useSyncExternalStore(subscribeLock, getLockStatus);
+}
+
+/** Lock again when Mindspace comes back after being hidden for longer than this. */
+export const AUTO_LOCK_AFTER_MS = 5 * 60_000;
+
+/**
+ * Auto-lock: remembers when the app was hidden and locks on return if it was away too long.
+ * Locking happens on return, not on hide, so the draft can still be saved (sealed) as the app hides.
+ */
+export function useAutoLock() {
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt !== null && Date.now() - hiddenAt > AUTO_LOCK_AFTER_MS) lockNow();
+      hiddenAt = null;
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+}

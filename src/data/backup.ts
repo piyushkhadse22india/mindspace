@@ -2,6 +2,7 @@ import { MAX_DUMP_LENGTH, type Dump } from '../domain/dump';
 import { isFeeling, MAX_STEP_LENGTH } from '../domain/feelings';
 import { MAX_THOUGHTS } from '../domain/split';
 import { decryptBackup, encryptBackup, DEFAULT_ITERATIONS } from '../lib/backupCrypto';
+import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
 export const MAX_BACKUP_DUMPS = 20_000;
@@ -27,9 +28,14 @@ export async function exportBackup(
   now: () => number = Date.now,
   iterations: number = DEFAULT_ITERATIONS,
 ): Promise<string> {
-  const [dumps, thoughts] = await Promise.all([
+  // Backups hold plain text inside their own passphrase encryption (ADR 0008).
+  const [sealedDumps, sealedThoughts] = await Promise.all([
     database.dumps.toArray(),
     database.thoughts.toArray(),
+  ]);
+  const [dumps, thoughts] = await Promise.all([
+    Promise.all(sealedDumps.map(openDump)),
+    Promise.all(sealedThoughts.map(openThought)),
   ]);
   const payload: Payload = {
     schemaVersion: SCHEMA_VERSION,
@@ -142,22 +148,40 @@ export async function restoreBackup(
 ): Promise<{ added: number; skipped: number }> {
   const payload = parsePayload(await decryptBackup(fileText, passphrase));
 
+  // Decide what to add and seal it before the write transaction (Web Crypto can't run inside one).
+  const existing = new Set(
+    (await Promise.all((await database.dumps.toArray()).map(openDump))).map(dumpKey),
+  );
+  const toAdd: (Dump & { id: number })[] = [];
+  let skipped = 0;
+  for (const dump of payload.dumps) {
+    if (existing.has(dumpKey(dump))) {
+      skipped++;
+      continue;
+    }
+    existing.add(dumpKey(dump));
+    toAdd.push({ ...dump, text: await sealField(database, 'dumps.text', dump.text) });
+  }
+  const oldIds = new Set(toAdd.map((d) => d.id));
+  const thoughtsToAdd: Thought[] = [];
+  for (const t of payload.thoughts) {
+    if (!oldIds.has(t.dumpId)) continue;
+    thoughtsToAdd.push({
+      ...t,
+      text: await sealField(database, 'thoughts.text', t.text),
+      step: t.step === null ? null : await sealField(database, 'thoughts.step', t.step),
+    });
+  }
+
   return database.transaction('rw', database.dumps, database.thoughts, async () => {
-    const existing = new Set((await database.dumps.toArray()).map(dumpKey));
     const idMap = new Map<number, number>();
-    let skipped = 0;
-    for (const dump of payload.dumps) {
-      if (existing.has(dumpKey(dump))) {
-        skipped++;
-        continue;
-      }
+    for (const dump of toAdd) {
       const { id: oldId, ...rest } = dump;
       const newId = await database.dumps.add(rest);
       if (newId === undefined) throw new Error('Database did not return an id');
       idMap.set(oldId, newId);
-      existing.add(dumpKey(dump));
     }
-    const thoughts = payload.thoughts.flatMap((t) => {
+    const thoughts = thoughtsToAdd.flatMap((t) => {
       const newDumpId = idMap.get(t.dumpId);
       return newDumpId === undefined ? [] : [{ ...t, dumpId: newDumpId }];
     });

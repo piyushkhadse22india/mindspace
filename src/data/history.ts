@@ -1,5 +1,6 @@
 import type { Dump } from '../domain/dump';
 import type { Outcome } from '../domain/routing';
+import { openDump, openThought, resetLockState } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
 export interface HistoryEntry {
@@ -9,9 +10,14 @@ export interface HistoryEntry {
 
 /** Every unload with its thoughts, newest first. */
 export async function getHistory(database: MindspaceDB = db): Promise<HistoryEntry[]> {
-  const [dumps, thoughts] = await Promise.all([
+  // Read everything first, then decrypt: keeps live-query tracking intact.
+  const [sealedDumps, sealedThoughts] = await Promise.all([
     database.dumps.orderBy('createdAt').reverse().toArray(),
     database.thoughts.toArray(),
+  ]);
+  const [dumps, thoughts] = await Promise.all([
+    Promise.all(sealedDumps.map(openDump)),
+    Promise.all(sealedThoughts.map(openThought)),
   ]);
   const byDump = new Map<number, Thought[]>();
   for (const t of thoughts) {
@@ -30,7 +36,11 @@ export async function getHistory(database: MindspaceDB = db): Promise<HistoryEnt
 /** The Later list: planned thoughts from the start of today onwards, soonest first. */
 export async function getComingUp(now: Date, database: MindspaceDB = db): Promise<Thought[]> {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  return database.thoughts.where('plannedFor').aboveOrEqual(startOfToday).sortBy('plannedFor');
+  const planned = await database.thoughts
+    .where('plannedFor')
+    .aboveOrEqual(startOfToday)
+    .sortBy('plannedFor');
+  return Promise.all(planned.map(openThought));
 }
 
 export async function changeOutcome(
@@ -72,4 +82,6 @@ export async function deleteEverything(database: MindspaceDB = db): Promise<void
       ]);
     },
   );
+  // The app lock record is gone with the settings, so forget the key too.
+  resetLockState('disabled');
 }

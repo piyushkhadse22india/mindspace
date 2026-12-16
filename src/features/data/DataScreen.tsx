@@ -9,6 +9,7 @@ import { toDateTimeLocal } from '../../domain/plan';
 import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../lib/backupCrypto';
 import { downloadTextFile } from '../../lib/download';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { AppLockSettings } from '../lock/AppLockSettings';
 
 const NIGHT_OPTIONS = [
   { value: 'auto', label: 'Automatic, 10 pm to 6 am' },
@@ -47,6 +48,7 @@ export function DataScreen() {
         />
       </section>
 
+      <AppLockSettings />
       <BackupSection />
       <RestoreSection />
       <StorageSection />

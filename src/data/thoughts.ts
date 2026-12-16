@@ -1,6 +1,7 @@
 import { normaliseDumpText, MAX_DUMP_LENGTH } from '../domain/dump';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
+import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
 export class ThoughtsValidationError extends Error {
@@ -11,14 +12,16 @@ export class ThoughtsValidationError extends Error {
 }
 
 export async function getDump(dumpId: number, database: MindspaceDB = db) {
-  return database.dumps.get(dumpId);
+  const dump = await database.dumps.get(dumpId);
+  return dump ? openDump(dump) : undefined;
 }
 
 export async function getThoughts(dumpId: number, database: MindspaceDB = db): Promise<Thought[]> {
-  return database.thoughts
+  const thoughts = await database.thoughts
     .where('[dumpId+position]')
     .between([dumpId, -Infinity], [dumpId, Infinity])
     .toArray();
+  return Promise.all(thoughts.map(openThought));
 }
 
 /** Replaces a dump's thoughts with the given texts, in order, in one transaction. */
@@ -36,6 +39,8 @@ export async function saveThoughts(
     throw new ThoughtsValidationError('Every thought needs text within the length limit');
   }
 
+  const sealed = await Promise.all(clean.map((t) => sealField(database, 'thoughts.text', t)));
+
   await database.transaction('rw', database.dumps, database.thoughts, async () => {
     if (!(await database.dumps.get(dumpId))) {
       throw new ThoughtsValidationError(`No dump ${dumpId}`);
@@ -43,7 +48,7 @@ export async function saveThoughts(
     await database.thoughts.where('dumpId').equals(dumpId).delete();
     const t = now();
     await database.thoughts.bulkAdd(
-      clean.map((text, position) => ({
+      sealed.map((text, position) => ({
         dumpId,
         position,
         text,

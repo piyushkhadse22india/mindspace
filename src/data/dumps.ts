@@ -1,4 +1,5 @@
 import { validateDumpText, type DumpSource } from '../domain/dump';
+import { sealField } from './appLock';
 import { db, type MindspaceDB } from './db';
 
 export class DumpValidationError extends Error {
@@ -18,9 +19,11 @@ export async function saveDump(
   const result = validateDumpText(rawText);
   if (!result.ok) throw new DumpValidationError(result.reason);
 
+  // Seal before the transaction: an IndexedDB transaction can't wait on Web Crypto.
+  const text = await sealField(database, 'dumps.text', result.text);
   const id = await database.transaction('rw', database.dumps, database.drafts, async () => {
     const newId = await database.dumps.add({
-      text: result.text,
+      text,
       source,
       status: 'unsorted',
       createdAt: now(),
