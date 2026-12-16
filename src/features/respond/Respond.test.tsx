@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../data/db';
@@ -32,7 +32,9 @@ describe('Act', () => {
     await user.type(screen.getByRole('textbox', { name: /one small step/ }), 'Open the file');
     await user.click(screen.getByRole('checkbox', { name: 'I’ve already done it' }));
     await user.click(save);
-    expect(onDone).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
     expect(await db.thoughts.get(id)).toMatchObject({ step: 'Open the file', stepDone: true });
   });
 
@@ -40,7 +42,9 @@ describe('Act', () => {
     const user = userEvent.setup();
     const { id, onDone } = await setup('act');
     await user.click(screen.getByRole('button', { name: 'Not now' }));
-    expect(onDone).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
     expect((await db.thoughts.get(id))?.respondedAt).toBeNull();
   });
 });
@@ -67,7 +71,9 @@ describe('Plan', () => {
     await user.click(screen.getByRole('checkbox', { name: /add it to my calendar/ }));
     await user.click(screen.getByRole('button', { name: 'Save plan' }));
 
-    expect(onDone).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
     const saved = await db.thoughts.get(id);
     const planned = new Date(saved?.plannedFor ?? 0);
     expect([planned.getHours(), planned.getMinutes()]).toEqual([9, 0]);
@@ -114,7 +120,9 @@ describe('Soothe', () => {
     expect(screen.getByText('That’s a minute.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(onDone).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
     expect(await db.thoughts.get(id)).toMatchObject({ feeling: 'overwhelmed', breathed: true });
   });
 
@@ -123,7 +131,9 @@ describe('Soothe', () => {
     const { id, onDone } = await setup('soothe');
     await user.click(screen.getByRole('button', { name: 'Skip to breathing' }));
     await user.click(screen.getByRole('button', { name: 'Stop' }));
-    expect(onDone).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
     expect(await db.thoughts.get(id)).toMatchObject({ feeling: null, breathed: false });
   });
 });
@@ -135,7 +145,9 @@ describe('Release', () => {
     expect(screen.getByText('I’m noticing the thought that…')).toBeInTheDocument();
     expect(screen.getByText('Slides for Monday')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Let it rest' }));
-    expect(onDone).toHaveBeenCalledOnce();
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
     expect((await db.thoughts.get(id))?.respondedAt).not.toBeNull();
   });
 });
