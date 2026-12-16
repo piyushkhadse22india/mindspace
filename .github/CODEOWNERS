@@ -4,3 +4,6 @@
 /docs/safety/ @piyushkhadse22india
 /src/features/safety/ @piyushkhadse22india
 /src/domain/safety.ts @piyushkhadse22india
+/src/domain/safetyPlan.ts @piyushkhadse22india
+/src/domain/phone.ts @piyushkhadse22india
+/src/data/safetyPlan.ts @piyushkhadse22india
