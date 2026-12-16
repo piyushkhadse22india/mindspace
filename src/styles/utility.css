@@ -430,3 +430,15 @@
 .update-prompt.d-toast p {
   font-weight: var(--weight-strong);
 }
+
+/* The native file picker has a wide intrinsic size; keep it (and its card) within narrow screens. */
+.data .group,
+.data .group > * {
+  min-width: 0;
+}
+
+.data .file-input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
