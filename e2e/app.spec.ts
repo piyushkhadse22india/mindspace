@@ -82,6 +82,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   await expect(page.getByText('2 thoughts: 1 planned for later, 1 to soothe.')).toBeVisible();
+  await expect(page.getByText('Lighter than before?')).toBeVisible();
   await expectAccessible(page);
 
   expect(errors).toEqual([]);

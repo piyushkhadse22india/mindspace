@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
+import { recordLighter } from '../data/dumps';
 import { getNightSetting } from '../data/settings';
 import { findUnsortedDump, type OutcomeSummary } from '../data/thoughts';
 import { isNight } from '../domain/night';
@@ -181,7 +182,7 @@ export function App() {
             screen = <SortScreen dumpId={flow.dumpId} onSorted={onSorted} />;
             break;
           case 'closed': {
-            const laterDumpId = flow.laterDumpId;
+            const { laterDumpId, sortedDumpId } = flow;
             screen = (
               <ClosedScreen
                 summary={flow.summary}
@@ -195,6 +196,9 @@ export function App() {
                         dispatch({ type: 'sort-now', dumpId: laterDumpId });
                       },
                     })}
+                {...(sortedDumpId === undefined
+                  ? {}
+                  : { onLighter: (lighter: boolean) => recordLighter(sortedDumpId, lighter) })}
               />
             );
             break;

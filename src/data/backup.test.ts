@@ -74,6 +74,18 @@ describe('backup and restore', () => {
 describe('parsePayload', () => {
   const dump = { id: 1, text: 'x', source: 'typed', status: 'unsorted', createdAt: 1 };
 
+  it('keeps a valid lighter answer and refuses anything else', () => {
+    const ok = parsePayload(
+      JSON.stringify({ schemaVersion: 3, dumps: [{ ...dump, lighter: true }], thoughts: [] }),
+    );
+    expect(ok.dumps[0]?.lighter).toBe(true);
+    expect(() =>
+      parsePayload(
+        JSON.stringify({ schemaVersion: 3, dumps: [{ ...dump, lighter: 'yes' }], thoughts: [] }),
+      ),
+    ).toThrow('invalid lighter');
+  });
+
   it('drops unknown fields', () => {
     const p = parsePayload(
       JSON.stringify({ schemaVersion: 3, dumps: [{ ...dump, evil: 1 }], thoughts: [] }),

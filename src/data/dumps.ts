@@ -46,3 +46,13 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return false;
   }
 }
+
+/** Records the one-tap "Lighter than before?" answer for a sorted unload. Stays on the device. */
+export async function recordLighter(
+  dumpId: number,
+  lighter: boolean,
+  database: MindspaceDB = db,
+): Promise<void> {
+  const updated = await database.dumps.update(dumpId, { lighter });
+  if (updated === 0) throw new Error(`No dump ${String(dumpId)}`);
+}
