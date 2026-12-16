@@ -1,3 +1,5 @@
+import { DIAL_PATTERN } from '../../domain/phone';
+
 /**
  * Crisis resources shown on the Help now screen.
  *
@@ -48,6 +50,6 @@ export const INDIA: CrisisRegion = {
 };
 
 export function telHref(dial: string): string {
-  if (!/^\d{3,15}$/.test(dial)) throw new Error(`Invalid phone number: ${dial}`);
+  if (!DIAL_PATTERN.test(dial)) throw new Error(`Invalid phone number: ${dial}`);
   return `tel:${dial}`;
 }
