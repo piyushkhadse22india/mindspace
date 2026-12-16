@@ -108,12 +108,17 @@ describe('Soothe', () => {
     await user.click(screen.getByRole('radio', { name: 'Overwhelmed' }));
     await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
 
-    expect(screen.getByRole('heading', { name: 'Breathe with the circle' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Breathe along' })).toHaveFocus();
     expect(screen.getByText('Breathe in')).toBeInTheDocument();
+    // The companion is the guide: it grows on the in-breath and settles on the out-breath.
+    const guide = () => document.querySelector('.breath-companion');
+    expect(guide()).toHaveClass('in');
+    expect(guide()?.querySelector('svg')).toHaveAttribute('data-mood', 'calm');
     act(() => {
       vi.advanceTimersByTime(4_500);
     });
     expect(screen.getByText('Breathe out')).toBeInTheDocument();
+    expect(guide()).toHaveClass('out');
     act(() => {
       vi.advanceTimersByTime(56_000);
     });
@@ -147,10 +152,33 @@ describe('Release', () => {
     expect(screen.getByText('I’m noticing the thought that…')).toBeInTheDocument();
     expect(screen.getByText('Slides for Monday')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Let it rest' }));
-    await waitFor(() => {
-      expect(onDone).toHaveBeenCalledOnce();
-    });
+    // The leaf drifts away, then the flow moves on by itself.
+    expect(await screen.findByText('Off it goes.')).toBeInTheDocument();
+    expect(document.querySelector('.leaf')).toHaveClass('away');
+    await waitFor(
+      () => {
+        expect(onDone).toHaveBeenCalledOnce();
+      },
+      { timeout: 4_000 },
+    );
     expect((await db.thoughts.get(id))?.respondedAt).not.toBeNull();
+  });
+
+  it('Continue moves on at once, and only once', async () => {
+    const user = userEvent.setup();
+    const { onDone } = await setup('release');
+    await user.click(screen.getByRole('button', { name: 'Let it rest' }));
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    expect(onDone).toHaveBeenCalledOnce();
+    await new Promise((r) => setTimeout(r, 2_400));
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('shows the companion calmly on the bank, hidden from screen readers', async () => {
+    await setup('release');
+    const companion = document.querySelector('.stream-bank svg');
+    expect(companion).toHaveAttribute('data-mood', 'calm');
+    expect(companion).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

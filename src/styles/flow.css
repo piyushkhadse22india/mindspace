@@ -1,0 +1,383 @@
+/* ==========================================================================
+   Direction D: the sorting flow (Separate, Sort, Act, Plan, Soothe, Release).
+   Uses only the foundation tokens in global.css. See docs/design/direction-d.md.
+   ========================================================================== */
+
+/* Dark ink for text on outcome fills (all fills are light pastels: AA with this ink). */
+.suggestion.filled,
+.btn.outcome,
+.btn.release-btn {
+  --on-fill: #1a1420;
+}
+
+/* ---------- Separate ---------- */
+.separate .companion-row {
+  margin-top: 0;
+}
+
+.bubble-hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--ink-soft);
+}
+
+/* ---------- Step header (Act, Plan, Soothe, Release) ---------- */
+.step-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.step-titles {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.step-kicker {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-heading);
+}
+
+.kicker-act {
+  color: var(--act);
+}
+
+.kicker-plan {
+  color: var(--plan);
+}
+
+.kicker-soothe {
+  color: var(--soothe);
+}
+
+.kicker-release {
+  color: var(--release);
+}
+
+/* ---------- Sort ---------- */
+.sort .sort-title {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-heading);
+  color: var(--muted);
+}
+
+.suggestion.filled {
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border: 0;
+  color: var(--on-fill);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.suggestion.filled.outcome-act {
+  background: var(--act);
+}
+
+.suggestion.filled.outcome-plan {
+  background: var(--plan);
+}
+
+.suggestion.filled.outcome-soothe {
+  background: var(--soothe);
+}
+
+.suggestion.filled.outcome-release {
+  background: var(--release);
+}
+
+.suggestion.filled h2,
+.suggestion.filled.outcome-act h2,
+.suggestion.filled.outcome-plan h2,
+.suggestion.filled.outcome-soothe h2,
+.suggestion.filled.outcome-release h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1;
+  color: var(--on-fill);
+}
+
+.suggestion-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.suggestion-what {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+
+.suggestion-why {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--on-fill);
+}
+
+/* Buttons that sit on an outcome fill. Focus ring in night ink so it shows on every pastel. */
+.suggestion.filled .btn:focus-visible,
+.btn.outcome:focus-visible,
+.btn.release-btn:focus-visible {
+  outline-color: var(--bg);
+}
+
+.btn.on-fill {
+  background: rgba(15, 34, 51, 0.14);
+  color: var(--on-fill);
+  box-shadow: none;
+}
+
+.btn.on-fill:hover:not(:disabled) {
+  background: rgba(15, 34, 51, 0.22);
+}
+
+.btn.dark-on-fill {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 4px 0 #050d14;
+}
+
+.btn.dark-on-fill:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #050d14;
+}
+
+/* "Which way out fits?": each way out is its own outcome-coloured tile. */
+.suggestion.other {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* Scoped under .suggestion.other so these beat global.css's equal-specificity outcome rules,
+   whatever order the two stylesheets load in. */
+.suggestion.other .btn.outcome {
+  border: 0;
+  color: var(--on-fill);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+}
+
+.suggestion.other .btn.outcome strong,
+.suggestion.other .btn.outcome span {
+  color: var(--on-fill);
+}
+
+.suggestion.other .btn.outcome strong {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
+}
+
+.suggestion.other .btn.outcome span {
+  font-weight: var(--weight-medium);
+}
+
+.suggestion.other .btn.outcome.outcome-act {
+  background: var(--act);
+}
+
+.suggestion.other .btn.outcome.outcome-plan {
+  background: var(--plan);
+}
+
+.suggestion.other .btn.outcome.outcome-soothe {
+  background: var(--soothe);
+}
+
+.suggestion.other .btn.outcome.outcome-release {
+  background: var(--release);
+}
+
+.suggestion.other .btn.outcome:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Soothe: the companion breathes with you ---------- */
+.breath-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(64vw, 300px);
+}
+
+.breath-glow {
+  position: absolute;
+  width: min(60vw, 260px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(143, 224, 201, 0.45) 0%, rgba(143, 224, 201, 0) 70%);
+  transform: scale(0.7);
+}
+
+.breath-companion {
+  position: relative;
+  transform: scale(0.85);
+}
+
+.breath-glow.in,
+.breath-companion.in {
+  transition: transform 4s ease-in-out;
+}
+
+.breath-glow.in {
+  transform: scale(1.15);
+}
+
+.breath-companion.in {
+  transform: scale(1.18);
+}
+
+.breath-glow.out,
+.breath-companion.out {
+  transition: transform 6s ease-in-out;
+}
+
+.breath-glow.out {
+  transform: scale(0.7);
+}
+
+.breath-companion.out {
+  transform: scale(0.85);
+}
+
+.breathing .breath-cue {
+  color: var(--soothe);
+}
+
+/* ---------- Release: a leaf on the night stream ---------- */
+.release .calm {
+  margin: 0;
+}
+
+.stream {
+  position: relative;
+  height: 300px;
+  margin-inline: calc(-1 * var(--space));
+  overflow: hidden;
+}
+
+.stream-water {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stream-bank {
+  position: absolute;
+  right: var(--space-5);
+  top: var(--space-6);
+}
+
+.leaf {
+  position: absolute;
+  left: var(--space-5);
+  top: 92px;
+  width: min(280px, calc(100% - 2 * var(--space-5)));
+  transition:
+    transform 2.2s cubic-bezier(0.45, 0.05, 0.3, 1),
+    opacity 2.2s ease;
+}
+
+.leaf.away {
+  transform: translate(380px, 50px) rotate(16deg);
+  opacity: 0;
+}
+
+.leaf-bob {
+  position: relative;
+  min-height: 150px;
+  animation: leaf-drift 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes leaf-drift {
+  from {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  to {
+    transform: translateY(5px) rotate(1.5deg);
+  }
+}
+
+.leaf-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 150px;
+}
+
+/* The thought rides the leaf; long ones are trimmed here (it was shown in full on the card before). */
+.leaf-text {
+  position: relative;
+  margin: 0;
+  padding: 44px 18% 0 18%;
+  font-size: var(--text-base);
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+  color: #0f2a17;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+
+.released {
+  text-align: center;
+}
+
+.released-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: var(--weight-heading);
+}
+
+.btn.release-btn {
+  flex: 1;
+  background: var(--release);
+  color: var(--on-fill);
+  box-shadow: 0 5px 0 #8a79c4;
+}
+
+.btn.release-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #8a79c4;
+}
+
+/* The suggestion springs in by movement only: its text is never semi-transparent, so contrast
+   always holds, even mid-animation. */
+.suggestion-pop {
+  animation: suggestion-pop 550ms var(--ease-spring) both;
+}
+
+@keyframes suggestion-pop {
+  0% {
+    transform: scale(0.9) translateY(24px);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Soothe feeling tiles: three across, sized so the longest word ("Overwhelmed") never breaks. */
+.soothe-feelings .pill span {
+  padding-inline: var(--space-1);
+  font-size: var(--text-sm);
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+@media (max-width: 359px) {
+  .soothe-feelings .choice-options {
+    --choice-columns: 2 !important;
+  }
+}

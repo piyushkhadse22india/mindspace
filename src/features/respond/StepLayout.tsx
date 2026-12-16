@@ -1,20 +1,45 @@
 import type { ReactNode } from 'react';
+import { Companion, type CompanionMood } from '../../components/Companion';
+import { OUTCOMES, type Outcome } from '../../domain/routing';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import '../../styles/flow.css';
 
 interface Props {
   title: string;
   thought?: string;
   children: ReactNode;
   error?: string | null;
+  /** The way out this step belongs to: shown as a small coloured label above the title. */
+  outcome?: Outcome;
+  /** The companion's mood beside the title (Direction D). Omit to show no companion. */
+  companion?: CompanionMood;
+  className?: string;
 }
 
-export function StepLayout({ title, thought, children, error }: Props) {
+export function StepLayout({
+  title,
+  thought,
+  children,
+  error,
+  outcome,
+  companion,
+  className,
+}: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   return (
-    <section className="screen respond" aria-labelledby="respond-title">
-      <h1 id="respond-title" ref={headingRef} tabIndex={-1}>
-        {title}
-      </h1>
+    <section
+      className={['screen', 'respond', className ?? ''].filter(Boolean).join(' ')}
+      aria-labelledby="respond-title"
+    >
+      <div className="step-head">
+        <div className="step-titles">
+          {outcome && <p className={`step-kicker kicker-${outcome}`}>{OUTCOMES[outcome].label}</p>}
+          <h1 id="respond-title" ref={headingRef} tabIndex={-1}>
+            {title}
+          </h1>
+        </div>
+        {companion && <Companion mood={companion} size={64} animated />}
+      </div>
       {thought && <blockquote className="thought">{thought}</blockquote>}
       {children}
       {error && (

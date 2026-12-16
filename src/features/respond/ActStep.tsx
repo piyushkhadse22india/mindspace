@@ -25,7 +25,13 @@ export function ActStep({ thoughtId, thought, onDone }: Props) {
   };
 
   return (
-    <StepLayout title="One small step" thought={thought} error={error}>
+    <StepLayout
+      title="One small step"
+      thought={thought}
+      error={error}
+      outcome="act"
+      companion="happy"
+    >
       <label htmlFor={inputId} className="field-label">
         What&rsquo;s one small step you could take in the next two minutes?
       </label>

@@ -64,7 +64,13 @@ export function PlanStep({ thoughtId, thought, onDone }: Props) {
   };
 
   return (
-    <StepLayout title="Park it with a time" thought={thought} error={error}>
+    <StepLayout
+      title="Park it with a time"
+      thought={thought}
+      error={error}
+      outcome="plan"
+      companion="curious"
+    >
       <ChoiceGroup
         legend="When will you come back to this?"
         options={PICKS}

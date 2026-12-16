@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Companion } from '../../components/Companion';
+import { SpeechBubble } from '../../components/SpeechBubble';
+import '../../styles/flow.css';
 import { getDump, getThoughts, saveThoughts } from '../../data/thoughts';
 import { joinThoughts, MAX_THOUGHTS, splitAt, splitIntoThoughts } from '../../domain/split';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
@@ -52,12 +55,24 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
     focusKey.current = null;
   }, [cards]);
 
-  if (!cards) {
-    return (
-      <section className="screen" aria-labelledby="separate-title" aria-busy="true">
-        <h1 id="separate-title" ref={headingRef} tabIndex={-1}>
+  const header = (
+    <div className="companion-row">
+      <Companion mood="curious" size={72} animated />
+      <SpeechBubble>
+        <h1 id="separate-title" className="bubble-title" ref={headingRef} tabIndex={-1}>
           Here&rsquo;s what you put down
         </h1>
+        <p className="hint bubble-hint">
+          Edit any card, or split and join them until each one holds a single thought.
+        </p>
+      </SpeechBubble>
+    </div>
+  );
+
+  if (!cards) {
+    return (
+      <section className="screen separate" aria-labelledby="separate-title" aria-busy="true">
+        {header}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -125,12 +140,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
 
   return (
     <section className="screen separate" aria-labelledby="separate-title">
-      <h1 id="separate-title" ref={headingRef} tabIndex={-1}>
-        Here&rsquo;s what you put down
-      </h1>
-      <p className="hint">
-        Edit any card, or split and join them until each one holds a single thought.
-      </p>
+      {header}
       <ol className="cards">
         {cards.map((card, i) => (
           <li key={card.key} className="card">
