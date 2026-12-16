@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
+import { Companion, type CompanionMood } from '../../components/Companion';
+import { ProgressBar } from '../../components/ProgressBar';
 import type { Thought } from '../../data/db';
 import {
   chooseOutcome,
@@ -22,6 +24,7 @@ import {
 } from '../../domain/routing';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { RespondStep } from '../respond/RespondStep';
+import '../../styles/flow.css';
 
 const INFLUENCE = [
   { value: 'yes', label: 'Yes' },
@@ -152,6 +155,14 @@ export function SortScreen({ dumpId, onSorted }: Props) {
   );
 }
 
+/** The companion's mood for each suggested way out (docs/design/direction-d.md). */
+export const SUGGESTION_MOOD: Record<Outcome, CompanionMood> = {
+  act: 'happy',
+  plan: 'curious',
+  soothe: 'calm',
+  release: 'calm',
+};
+
 interface CardProps {
   thought: Thought;
   position: number;
@@ -170,7 +181,12 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onBack }: Card
 
   return (
     <section className="screen sort" aria-labelledby="sort-title">
-      <h1 id="sort-title" ref={headingRef} tabIndex={-1}>
+      <ProgressBar
+        value={position}
+        max={total}
+        label={`Thought ${String(position)} of ${String(total)}`}
+      />
+      <h1 id="sort-title" className="sort-title" ref={headingRef} tabIndex={-1}>
         Thought {position} of {total}
       </h1>
       <blockquote className="thought">{thought.text}</blockquote>
@@ -207,17 +223,21 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onBack }: Card
 
       {suggestion && !choosingOther && (
         <section
-          className={`suggestion outcome-${suggestion.outcome}`}
+          key={suggestion.outcome}
+          className={`suggestion filled suggestion-pop outcome-${suggestion.outcome}`}
           aria-labelledby="suggestion-title"
           aria-live="polite"
         >
-          <h2 id="suggestion-title">Try: {OUTCOMES[suggestion.outcome].label}</h2>
-          <p>{OUTCOMES[suggestion.outcome].description}</p>
-          <p className="hint">{suggestion.reason}</p>
+          <div className="suggestion-head">
+            <Companion mood={SUGGESTION_MOOD[suggestion.outcome]} size={56} halo={false} />
+            <h2 id="suggestion-title">Try: {OUTCOMES[suggestion.outcome].label}</h2>
+          </div>
+          <p className="suggestion-what">{OUTCOMES[suggestion.outcome].description}</p>
+          <p className="suggestion-why">{suggestion.reason}</p>
           <div className="actions">
             <button
               type="button"
-              className="btn"
+              className="btn on-fill"
               onClick={() => {
                 setChoosingOther(true);
               }}
@@ -226,7 +246,7 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onBack }: Card
             </button>
             <button
               type="button"
-              className="btn primary"
+              className="btn dark-on-fill"
               onClick={() => {
                 onChoose(suggestion.outcome, true);
               }}
@@ -238,7 +258,7 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onBack }: Card
       )}
 
       {suggestion && choosingOther && (
-        <section className="suggestion" aria-labelledby="other-title">
+        <section className="suggestion other rise" aria-labelledby="other-title">
           <h2 id="other-title">Which way out fits?</h2>
           <ul className="outcomes">
             {OUTCOME_ORDER.map((o) => (

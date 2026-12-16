@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
+import { Companion } from '../../components/Companion';
 import { saveResponse } from '../../data/responses';
 import { breathingState } from '../../domain/breathing';
 import { FEELINGS, type Feeling } from '../../domain/feelings';
@@ -36,12 +37,20 @@ export function SootheStep({ thoughtId, thought, onDone }: Props) {
   }
 
   return (
-    <StepLayout title="Name it, then breathe" thought={thought} error={error}>
+    <StepLayout
+      title="Name it, then breathe"
+      thought={thought}
+      error={error}
+      outcome="soothe"
+      companion="calm"
+      className="soothe-feelings"
+    >
       <ChoiceGroup
         legend="What are you feeling?"
         options={FEELING_OPTIONS}
         value={feeling}
         onChange={setFeeling}
+        columns={3}
       />
       <div className="actions">
         <button type="button" className="btn" onClick={onDone}>
@@ -73,9 +82,13 @@ function Breathing({
   const done = phase === 'done';
 
   return (
-    <StepLayout title="Breathe with the circle" error={error}>
-      <div className="breath-wrap" aria-hidden="true">
-        <div className={`breath ${phase}`} />
+    <StepLayout title="Breathe along" error={error} outcome="soothe" className="breathing">
+      {/* The companion is the guide: it grows on the in-breath and settles on the out-breath. */}
+      <div className="breath-stage" aria-hidden="true" data-phase={phase}>
+        <div className={`breath-glow ${phase}`} />
+        <div className={`breath-companion ${phase}`}>
+          <Companion mood="calm" size={140} halo={false} />
+        </div>
       </div>
       <p className="breath-cue" aria-live="polite">
         {done ? 'That’s a minute.' : phase === 'in' ? 'Breathe in' : 'Breathe out'}
