@@ -45,6 +45,7 @@ test('app lock: encrypted at rest, locked on reload, Help now open, unlock resto
   page,
 }) => {
   await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click(); // first-run welcome
   await page.getByRole('textbox').fill('A private worry about rent. Another about exams.');
   await page.getByRole('button', { name: 'Put it down' }).click();
   await page.getByRole('button', { name: 'Looks right' }).click();
@@ -84,4 +85,35 @@ test('app lock: encrypted at rest, locked on reload, Help now open, unlock resto
   });
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page.getByText('A private worry about rent.')).toBeVisible();
+});
+
+test('app lock: the safety plan stays readable on Help now while locked (H-19 with H-20)', async ({
+  page,
+}) => {
+  await page.goto('./#help');
+  await page.getByRole('button', { name: 'Make a plan' }).click();
+  await page.getByLabel('Name').fill('Asha');
+  await page.getByLabel('Phone number').fill('98765 43210');
+  await page.getByLabel('Thing that helps 1').fill('Call Asha and go for a walk');
+  await page.getByRole('button', { name: 'Save plan' }).click();
+  await expect(page.getByRole('link', { name: 'Call Asha' })).toBeVisible();
+
+  await page.goto('./#data');
+  await page.getByLabel('New passcode', { exact: true }).fill('correct horse battery');
+  await page.getByLabel('Type the new passcode again').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Turn on app lock' }).click();
+  await expect(page.getByText(/^App lock is on\. You’ll need/)).toBeVisible({ timeout: 20_000 });
+
+  await page.goto('./');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Mindspace is locked' })).toBeVisible();
+  await page.getByRole('button', { name: /Need help now/ }).click();
+  const plan = page.getByRole('region', { name: 'Your plan' });
+  await expect(plan.getByRole('link', { name: 'Call Asha' })).toHaveAttribute(
+    'href',
+    'tel:9876543210',
+  );
+  await expect(plan.getByText('Call Asha and go for a walk')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
+  await expectAccessible(page);
 });
