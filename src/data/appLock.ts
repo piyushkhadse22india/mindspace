@@ -109,10 +109,29 @@ export async function sealField(
   return k ? sealText(k, field, value) : value;
 }
 
+/**
+ * Opens a value with the key. "Sealed" means "opens with the key", not "has the prefix": a person
+ * can type text that starts with `enc1:`. A prefixed value that doesn't open is treated as plain
+ * text. (A tampered value then shows as unreadable characters; it never reveals anything and never
+ * crashes a screen.)
+ */
+async function tryOpen(k: CryptoKey, field: SealedField, value: string): Promise<string | null> {
+  if (!isSealed(value)) return null;
+  try {
+    return await openText(k, field, value);
+  } catch {
+    return null;
+  }
+}
+
 export async function openField(field: SealedField, value: string): Promise<string> {
   if (!isSealed(value)) return value;
-  if (!key) throw new LockedError();
-  return openText(key, field, value);
+  if (!key) {
+    // Only refuse while actually locked; with the lock off, prefixed text is just text.
+    if (status === 'locked') throw new LockedError();
+    return value;
+  }
+  return (await tryOpen(key, field, value)) ?? value;
 }
 
 export async function openDump<T extends Dump>(dump: T): Promise<T> {
@@ -161,19 +180,20 @@ async function sealAll(database: MindspaceDB, k: CryptoKey, extra?: () => Promis
   const sealedThoughts = new Map<number, { text?: [string, string]; step?: [string, string] }>();
 
   for (const d of snap.dumps) {
-    if (d.id !== undefined && !isSealed(d.text)) {
+    if (d.id !== undefined && (await tryOpen(k, 'dumps.text', d.text)) === null) {
       sealedDumps.set(d.id, [d.text, await sealText(k, 'dumps.text', d.text)]);
     }
   }
   for (const d of snap.drafts) {
-    if (!isSealed(d.text))
+    if ((await tryOpen(k, 'drafts.text', d.text)) === null)
       sealedDrafts.set(d.id, [d.text, await sealText(k, 'drafts.text', d.text)]);
   }
   for (const t of snap.thoughts) {
     if (t.id === undefined) continue;
     const entry: { text?: [string, string]; step?: [string, string] } = {};
-    if (!isSealed(t.text)) entry.text = [t.text, await sealText(k, 'thoughts.text', t.text)];
-    if (t.step !== null && !isSealed(t.step)) {
+    if ((await tryOpen(k, 'thoughts.text', t.text)) === null)
+      entry.text = [t.text, await sealText(k, 'thoughts.text', t.text)];
+    if (t.step !== null && (await tryOpen(k, 'thoughts.step', t.step)) === null) {
       entry.step = [t.step, await sealText(k, 'thoughts.step', t.step)];
     }
     if (entry.text || entry.step) sealedThoughts.set(t.id, entry);
@@ -231,9 +251,10 @@ export async function disableAppLock(passcode: string, database: MindspaceDB = d
   for (let attempt = 0; attempt < 3; attempt++) {
     const snap = await snapshot(database);
     const plain = new Map<string, string>();
+    // Prefixed values that don't open are plain text the person typed; keep them as they are.
     const remember = async (field: SealedField, value: string | null) => {
       if (value !== null && isSealed(value) && !plain.has(value)) {
-        plain.set(value, await openText(k, field, value));
+        plain.set(value, (await tryOpen(k, field, value)) ?? value);
       }
     };
     for (const d of snap.dumps) await remember('dumps.text', d.text);

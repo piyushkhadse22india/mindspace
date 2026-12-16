@@ -172,3 +172,48 @@ describe('backups and erasing with the lock on', () => {
     expect((await db.dumps.toArray())[0]?.text).toBe('fresh start');
   });
 });
+
+describe('text that happens to start with the sealed prefix', () => {
+  const literal = 'enc1:hello';
+
+  it('saved with the lock off, then sealed on enable and read back exactly', async () => {
+    const dumpId = await saveDump(literal, 'typed');
+    await saveThoughts(dumpId, [literal]);
+    await saveDraft(literal, false);
+    expect((await getHistory())[0]?.dump.text).toBe(literal);
+
+    await enableAppLock(PASS, db, ITER);
+    const raw = await rawValues();
+    expect(raw).toHaveLength(3);
+    expect(raw.every((v) => v !== literal && isSealed(v))).toBe(true);
+    expect((await getHistory())[0]?.dump.text).toBe(literal);
+    expect((await getThoughts(dumpId))[0]?.text).toBe(literal);
+    expect((await loadDraft())?.text).toBe(literal);
+
+    await disableAppLock(PASS);
+    expect(await rawValues()).toEqual([literal, literal, literal]);
+  });
+
+  it('saved while the lock is on, read back exactly', async () => {
+    await enableAppLock(PASS, db, ITER);
+    const dumpId = await saveDump(literal, 'typed');
+    await saveThoughts(dumpId, [literal]);
+    expect((await rawValues()).every((v) => v !== literal)).toBe(true);
+    lockNow();
+    await unlock(PASS);
+    expect((await getThoughts(dumpId))[0]?.text).toBe(literal);
+  });
+
+  it('a prefixed value that does not open is shown as text, not thrown, and turning off keeps it', async () => {
+    await enableAppLock(PASS, db, ITER);
+    await db.dumps.add({
+      text: 'enc1:AAAA:BBBB',
+      source: 'typed',
+      status: 'unsorted',
+      createdAt: 1,
+    });
+    expect((await getHistory())[0]?.dump.text).toBe('enc1:AAAA:BBBB');
+    await disableAppLock(PASS);
+    expect((await db.dumps.toArray())[0]?.text).toBe('enc1:AAAA:BBBB');
+  });
+});
