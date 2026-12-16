@@ -18,7 +18,9 @@ async function expectAccessible(page: Page) {
   expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
-test('unload, save, close: works offline-first with no errors', async ({ page }) => {
+test('unload, separate, sort, close: accessible, no errors, no external requests', async ({
+  page,
+}) => {
   const errors = watchForErrors(page);
   const external: string[] = [];
   page.on('request', (req) => {
@@ -29,13 +31,46 @@ test('unload, save, close: works offline-first with no errors', async ({ page })
   await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('textbox').fill('Presentation Monday. Friend seemed upset.');
+  await page
+    .getByRole('textbox')
+    .fill('Presentation Monday and no slides yet. Friend seemed upset.');
   await page.getByRole('button', { name: 'Put it down' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Here’s what I heard' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Thought 2' })).toHaveValue(
+    'Friend seemed upset.',
+  );
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Looks right' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Thought 1 of 2' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Later', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Try: Plan' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Plan it' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
+  await page.getByRole('radio', { name: 'No', exact: true }).click();
+  await page.getByRole('radio', { name: 'Strong', exact: true }).click();
+  await page.getByRole('button', { name: 'Soothe first' }).click();
+
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
+  await expect(page.getByText('2 thoughts: 1 planned for later, 1 to soothe.')).toBeVisible();
   await expectAccessible(page);
 
   expect(errors).toEqual([]);
   expect(external, 'Mindspace must not contact any other server').toEqual([]);
+});
+
+test('heavy words lead to a direct question and Help now', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('textbox').fill('I keep thinking about ending my life.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await expect(page.getByRole('heading', { name: 'Can I check something?' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Yes' }).click();
+  await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
 });
 
 test('a draft survives a reload', async ({ page }) => {

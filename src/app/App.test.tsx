@@ -6,24 +6,151 @@ import { saveDraft } from '../data/drafts';
 import { App } from './App';
 
 describe('App: unload flow', () => {
-  it('saves a dump and closes deliberately', async () => {
+  it('saves a dump, separates it into thoughts, sorts each one and closes', async () => {
     const user = userEvent.setup();
     render(<App />);
     const box = await screen.findByRole('textbox', { name: /what’s on your mind/i });
     const save = screen.getByRole('button', { name: 'Put it down' });
     expect(save).toBeDisabled();
 
-    await user.type(box, 'Presentation on Monday');
+    await user.type(
+      box,
+      'Presentation on Monday and no slides yet. My friend seems upset with me.',
+    );
     await user.click(save);
 
+    // Separate
+    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toHaveFocus();
+    expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
+      'Presentation on Monday and no slides yet.',
+    );
+    expect(screen.getByRole('textbox', { name: 'Thought 2' })).toHaveValue(
+      'My friend seems upset with me.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Looks right' }));
+
+    // Sort, thought 1: can act, later → Plan
+    expect(await screen.findByRole('heading', { name: 'Thought 1 of 2' })).toHaveFocus();
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+
+    // Thought 2: choose another way than suggested
+    expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await user.click(screen.getByRole('radio', { name: 'Manageable' }));
+    expect(screen.getByRole('heading', { name: 'Try: Release' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Choose another way' }));
+    await user.click(screen.getByRole('button', { name: /Act/ }));
+
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toHaveFocus();
-    expect(screen.getByText('You don’t need to hold this right now.')).toBeInTheDocument();
-    const dumps = await db.dumps.toArray();
-    expect(dumps).toHaveLength(1);
-    expect(dumps[0]).toMatchObject({ text: 'Presentation on Monday', source: 'typed' });
+    expect(screen.getByText('2 thoughts: 1 to act on, 1 planned for later.')).toBeInTheDocument();
+    const [dump] = await db.dumps.toArray();
+    expect(dump).toMatchObject({ status: 'sorted', source: 'typed' });
+    expect((await db.thoughts.toArray()).map((t) => [t.outcome, t.tookSuggestion])).toEqual([
+      ['plan', true],
+      ['act', false],
+    ]);
 
     await user.click(screen.getByRole('button', { name: 'Put something else down' }));
     expect(await screen.findByRole('textbox')).toHaveValue('');
+  });
+
+  it('can save without sorting, then resume later from the quiet link', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('textbox'), 'Exam results come out on Friday.');
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+    await user.click(await screen.findByRole('button', { name: 'Just save it' }));
+    expect(await screen.findByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
+    expect(screen.queryByText(/thoughts?:/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Put something else down' }));
+    await user.click(await screen.findByRole('button', { name: 'Sort what you put down earlier' }));
+    expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
+      'Exam results come out on Friday.',
+    );
+  });
+
+  it('lets people correct the cards: split, join and remove', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(
+      await screen.findByRole('textbox'),
+      'Rent is due soon. Sleep is bad. Work is hard.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+    await screen.findByRole('textbox', { name: 'Thought 3' });
+
+    await user.click(screen.getByRole('button', { name: 'Join with next: thought 1' }));
+    expect(screen.getByRole('textbox', { name: 'Thought 1' })).toHaveValue(
+      'Rent is due soon. Sleep is bad.',
+    );
+    await user.click(screen.getByRole('button', { name: 'Remove thought 2' }));
+    expect(screen.queryByRole('textbox', { name: 'Thought 2' })).toBeNull();
+
+    const first = screen.getByRole('textbox', { name: 'Thought 1' });
+    await user.click(first);
+    if (!(first instanceof HTMLTextAreaElement)) throw new Error('not a textarea');
+    first.setSelectionRange(17, 17);
+    await user.click(screen.getByRole('button', { name: 'Split thought 1' }));
+    expect(screen.getByRole('textbox', { name: 'Thought 1' })).toHaveValue('Rent is due soon.');
+    expect(screen.getByRole('textbox', { name: 'Thought 2' })).toHaveValue('Sleep is bad.');
+    expect(screen.getByRole('textbox', { name: 'Thought 2' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Remove thought 1' })).toBeEnabled();
+
+    // With the cursor at the end, Split falls back to the first sentence break.
+    await user.click(screen.getByRole('button', { name: 'Join with next: thought 1' }));
+    const joined = screen.getByRole('textbox', { name: 'Thought 1' });
+    if (!(joined instanceof HTMLTextAreaElement)) throw new Error('not a textarea');
+    joined.setSelectionRange(joined.value.length, joined.value.length);
+    await user.click(screen.getByRole('button', { name: 'Split thought 1' }));
+    expect(screen.getByRole('textbox', { name: 'Thought 2' })).toHaveValue('Sleep is bad.');
+
+    await user.click(screen.getByRole('button', { name: 'Remove thought 2' }));
+    expect(screen.getByRole('button', { name: 'Remove thought 1' })).toBeDisabled();
+    await user.clear(screen.getByRole('textbox', { name: 'Thought 1' }));
+    expect(screen.getByRole('button', { name: 'Looks right' })).toBeDisabled();
+  });
+
+  it('keeps answers when going back, and resumes mid-sort after leaving', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    await user.type(await screen.findByRole('textbox'), 'First worry here. Second worry here.');
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+    await user.click(await screen.findByRole('button', { name: 'Looks right' }));
+    await screen.findByRole('heading', { name: 'Thought 1 of 2' });
+    await user.click(screen.getByRole('radio', { name: 'A little' }));
+    await user.click(screen.getByRole('radio', { name: 'Now' }));
+    await user.click(screen.getByRole('button', { name: 'Act on it' }));
+    await screen.findByRole('heading', { name: 'Thought 2 of 2' });
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+
+    await user.click(screen.getByRole('button', { name: 'Back to the previous thought' }));
+    expect(await screen.findByRole('heading', { name: 'Thought 1 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'A little' })).toBeChecked();
+
+    unmount();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Sort what you put down earlier' }));
+    expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
+  });
+
+  it('clears the second answer when the first changes the question', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('textbox'), 'A worry about the future.');
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+    await user.click(await screen.findByRole('button', { name: 'Looks right' }));
+    await user.click(await screen.findByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    expect(
+      screen.getByRole('group', { name: 'How strong is the feeling right now?' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Try:/ })).toBeNull();
   });
 
   it('restores an unsent draft', async () => {
@@ -45,6 +172,50 @@ describe('App: unload flow', () => {
     render(<App />);
     await screen.findByRole('textbox');
     expect(screen.queryByRole('button', { name: 'Speak' })).toBeNull();
+  });
+});
+
+describe('App: safety check (hazard H-10)', () => {
+  async function unload(user: ReturnType<typeof userEvent.setup>, text: string) {
+    render(<App />);
+    await user.type(await screen.findByRole('textbox'), text);
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+  }
+
+  it('asks directly before any sorting when the words are heavy', async () => {
+    const user = userEvent.setup();
+    await unload(user, 'Exams are close and sometimes I want to die.');
+    expect(await screen.findByRole('heading', { name: 'Can I check something?' })).toHaveFocus();
+    expect(
+      screen.getByText('Are you thinking about suicide or hurting yourself right now?'),
+    ).toBeInTheDocument();
+    expect(await db.dumps.count()).toBe(1);
+  });
+
+  it.each(['Yes', 'I’m not sure'])(
+    '"%s" opens Help now and does not return to sorting',
+    async (answer) => {
+      const user = userEvent.setup();
+      await unload(user, 'I keep thinking about suicide.');
+      await user.click(await screen.findByRole('button', { name: answer }));
+      expect(screen.getByRole('link', { name: 'Call 14416' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));
+      expect(await screen.findByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
+    },
+  );
+
+  it('"No" continues to the thought cards', async () => {
+    const user = userEvent.setup();
+    await unload(user, 'I said I want to die of embarrassment, but I am fine.');
+    await user.click(await screen.findByRole('button', { name: 'No, I’m safe right now' }));
+    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toBeInTheDocument();
+  });
+
+  it('does not appear for everyday worries', async () => {
+    const user = userEvent.setup();
+    await unload(user, 'Rent is due on Friday.');
+    expect(await screen.findByRole('heading', { name: 'Here’s what I heard' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Can I check something?' })).toBeNull();
   });
 });
 
@@ -71,6 +242,21 @@ describe('App: Help now', () => {
     window.location.hash = '#help';
     render(<App />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/handle this alone/);
+  });
+
+  it('returns to the same thought after opening Help now mid-sort', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('textbox'), 'One worry here. Another worry here.');
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+    await user.click(await screen.findByRole('button', { name: 'Looks right' }));
+    await user.click(await screen.findByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Now' }));
+    await user.click(screen.getByRole('button', { name: 'Act on it' }));
+    await screen.findByRole('heading', { name: 'Thought 2 of 2' });
+    await user.click(screen.getByRole('button', { name: 'Help now' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));
+    expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
   });
 
   it('keeps what was typed when opening and closing help', async () => {
