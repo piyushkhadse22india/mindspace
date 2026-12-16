@@ -91,6 +91,8 @@ describe('Lock screen', () => {
     await user.click(screen.getByRole('button', { name: 'Forgot your passcode?' }));
     await user.click(screen.getByRole('button', { name: 'Erase everything and start over' }));
     await user.click(screen.getByRole('button', { name: 'Yes, erase everything' }));
+    // Erasing everything is a fresh start, so the first-run welcome shows again.
+    await user.click(await screen.findByRole('button', { name: 'Start' }));
     expect(
       await screen.findByRole('textbox', { name: /what’s on your mind/i }),
     ).toBeInTheDocument();
