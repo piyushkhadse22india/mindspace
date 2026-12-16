@@ -513,3 +513,141 @@ p {
     transform: none;
   }
 }
+
+/* M4: navigation, history, data, night mode */
+.brand {
+  font: inherit;
+  font-weight: 650;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  padding: 8px 4px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-btn {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.nav-btn[aria-current='page'] {
+  border-color: var(--ink);
+}
+
+.group {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.row-item {
+  display: grid;
+  gap: 2px;
+}
+
+.when {
+  font-weight: 600;
+}
+
+.entry {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.entry-date {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0;
+}
+
+.entry-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.entry-thoughts {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.thought-row {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.way-out {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.way-out select {
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.confirm {
+  display: grid;
+  gap: 8px;
+}
+
+.btn.danger {
+  background: var(--error);
+  color: var(--surface);
+  border-color: var(--error);
+}
+
+.file-input {
+  font: inherit;
+  min-height: 44px;
+}
+
+/* Night: warm, dim and calm, still meeting AA contrast (hazard H-17). */
+html.night {
+  color-scheme: dark;
+  --bg: #15110e;
+  --surface: #211a16;
+  --ink: #e9ddcf;
+  --muted: #b9a998;
+  --line: #3b3029;
+  --primary: #e9ddcf;
+  --on-primary: #15110e;
+  --help: #ff9a7f;
+  --on-help: #1b1e3a;
+  --focus: #c9b2ff;
+  --error: #ff9b91;
+}

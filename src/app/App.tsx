@@ -1,41 +1,51 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
-import { findUnsortedDump } from '../data/thoughts';
+import { getNightSetting } from '../data/settings';
+import { findUnsortedDump, type OutcomeSummary } from '../data/thoughts';
+import { isNight } from '../domain/night';
 import { needsSafetyCheck } from '../domain/safety';
 import { ClosedScreen } from '../features/close/ClosedScreen';
+import { DataScreen } from '../features/data/DataScreen';
 import { HelpScreen } from '../features/help/HelpScreen';
+import { HistoryScreen } from '../features/history/HistoryScreen';
 import { SafetyCheckScreen } from '../features/safety/SafetyCheckScreen';
 import { SeparateScreen } from '../features/separate/SeparateScreen';
 import { SortScreen } from '../features/sort/SortScreen';
 import { UnloadScreen } from '../features/unload/UnloadScreen';
 import { flowReducer, initialFlow } from './flow';
-import type { OutcomeSummary } from '../data/thoughts';
+import { useRoute } from './useRoute';
 
-const HELP_HASH = '#help';
-
-function helpRequested(): boolean {
-  return window.location.hash === HELP_HASH;
-}
+const CLOCK_TICK_MS = 60_000;
 
 export function App() {
   const [flow, dispatch] = useReducer(flowReducer, initialFlow);
-  // Help is an overlay on the flow, reachable by link (#help) and from every screen.
-  const [helpOpen, setHelpOpen] = useState(helpRequested);
+  const { route, navigate } = useRoute();
   const [unsorted, setUnsorted] = useState<{ dumpId: number; separated: boolean } | null>(null);
+  const nightSetting = useLiveQuery(getNightSetting, []);
+  const [clock, setClock] = useState(() => new Date());
 
+  // Re-check the time every minute so night mode starts and ends on its own.
   useEffect(() => {
-    const onHashChange = () => {
-      setHelpOpen(helpRequested());
-    };
-    window.addEventListener('hashchange', onHashChange);
+    const id = setInterval(() => {
+      setClock(new Date());
+    }, CLOCK_TICK_MS);
     return () => {
-      window.removeEventListener('hashchange', onHashChange);
+      clearInterval(id);
     };
   }, []);
 
+  const night = nightSetting !== undefined && isNight(clock, nightSetting);
+  const nightView =
+    night && route === 'flow' && (flow.screen === 'unload' || flow.screen === 'closed');
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('night', nightView);
+  }, [nightView]);
+
   // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen.
   useEffect(() => {
-    if (flow.screen !== 'unload') return;
+    if (flow.screen !== 'unload' || route !== 'flow') return;
     let cancelled = false;
     findUnsortedDump()
       .then((found) => {
@@ -45,88 +55,118 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [flow.screen]);
-
-  const openHelp = useCallback(() => {
-    window.location.hash = HELP_HASH;
-    setHelpOpen(true);
-  }, []);
-
-  const closeHelp = useCallback(() => {
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    setHelpOpen(false);
-  }, []);
+  }, [flow.screen, route]);
 
   const onSorted = useCallback((summary: OutcomeSummary) => {
     dispatch({ type: 'sorted', summary });
   }, []);
 
   let screen;
-  if (helpOpen) {
-    screen = <HelpScreen onBack={closeHelp} />;
-  } else {
-    switch (flow.screen) {
-      case 'unload':
-        screen = (
-          <UnloadScreen
-            onSaved={(dumpId, text) => {
-              dispatch({ type: 'saved', dumpId, needsSafetyCheck: needsSafetyCheck(text) });
-            }}
-            {...(unsorted
-              ? {
-                  onResume: () => {
-                    dispatch({ type: 'resume', ...unsorted });
-                  },
-                }
-              : {})}
-          />
-        );
-        break;
-      case 'safety-check':
-        screen = (
-          <SafetyCheckScreen
-            onNeedsHelp={() => {
-              dispatch({ type: 'went-to-help' });
-              openHelp();
-            }}
-            onSafe={() => {
-              dispatch({ type: 'safe-to-continue' });
-            }}
-          />
-        );
-        break;
-      case 'separate':
-        screen = (
-          <SeparateScreen
-            dumpId={flow.dumpId}
-            onSeparated={() => {
-              dispatch({ type: 'separated' });
-            }}
-            onSaveWithoutSorting={() => {
-              dispatch({ type: 'saved-without-sorting' });
-            }}
-          />
-        );
-        break;
-      case 'sort':
-        screen = <SortScreen dumpId={flow.dumpId} onSorted={onSorted} />;
-        break;
-      case 'closed':
-        screen = (
-          <ClosedScreen
-            summary={flow.summary}
-            onAgain={() => {
-              dispatch({ type: 'start-again' });
-            }}
-          />
-        );
-        break;
-    }
+  switch (route) {
+    case 'help':
+      screen = (
+        <HelpScreen
+          onBack={() => {
+            navigate('flow');
+          }}
+        />
+      );
+      break;
+    case 'history':
+      screen = (
+        <HistoryScreen
+          onSort={(dumpId, separated) => {
+            dispatch({ type: 'resume', dumpId, separated });
+            navigate('flow');
+          }}
+          onOpenData={() => {
+            navigate('data');
+          }}
+        />
+      );
+      break;
+    case 'data':
+      screen = <DataScreen />;
+      break;
+    case 'flow':
+      switch (flow.screen) {
+        case 'unload':
+          screen = (
+            <UnloadScreen
+              night={night}
+              onSaved={(dumpId, text) => {
+                dispatch({
+                  type: 'saved',
+                  dumpId,
+                  needsSafetyCheck: needsSafetyCheck(text),
+                  night: nightSetting !== undefined && isNight(new Date(), nightSetting),
+                });
+              }}
+              {...(unsorted
+                ? {
+                    onResume: () => {
+                      dispatch({ type: 'resume', ...unsorted });
+                    },
+                  }
+                : {})}
+            />
+          );
+          break;
+        case 'safety-check':
+          screen = (
+            <SafetyCheckScreen
+              onNeedsHelp={() => {
+                dispatch({ type: 'went-to-help' });
+                navigate('help');
+              }}
+              onSafe={() => {
+                dispatch({ type: 'safe-to-continue' });
+              }}
+            />
+          );
+          break;
+        case 'separate':
+          screen = (
+            <SeparateScreen
+              dumpId={flow.dumpId}
+              onSeparated={() => {
+                dispatch({ type: 'separated' });
+              }}
+              onSaveWithoutSorting={() => {
+                dispatch({ type: 'saved-without-sorting' });
+              }}
+            />
+          );
+          break;
+        case 'sort':
+          screen = <SortScreen dumpId={flow.dumpId} onSorted={onSorted} />;
+          break;
+        case 'closed': {
+          const laterDumpId = flow.laterDumpId;
+          screen = (
+            <ClosedScreen
+              summary={flow.summary}
+              onAgain={() => {
+                dispatch({ type: 'start-again' });
+              }}
+              {...(laterDumpId === undefined
+                ? {}
+                : {
+                    onSortNow: () => {
+                      dispatch({ type: 'sort-now', dumpId: laterDumpId });
+                    },
+                  })}
+            />
+          );
+          break;
+        }
+      }
+      break;
   }
 
   return (
     <div className="app">
-      <AppHeader onHelp={openHelp} helpOpen={helpOpen} />
+      <AppHeader route={route} onNavigate={navigate} />
       <main id="main">{screen}</main>
     </div>
   );

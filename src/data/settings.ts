@@ -1,3 +1,4 @@
+import { isNightSetting, type NightSetting } from '../domain/night';
 import { db, type MindspaceDB } from './db';
 
 /**
@@ -31,4 +32,16 @@ export async function recordVoiceConsent(
 ): Promise<void> {
   const value: VoiceConsent = { version: VOICE_NOTICE_VERSION, acceptedAt: now() };
   await database.settings.put({ key: 'voiceConsent', value });
+}
+
+export async function getNightSetting(database: MindspaceDB = db): Promise<NightSetting> {
+  const row = await database.settings.get('nightMode');
+  return isNightSetting(row?.value) ? row.value : 'auto';
+}
+
+export async function setNightSetting(
+  setting: NightSetting,
+  database: MindspaceDB = db,
+): Promise<void> {
+  await database.settings.put({ key: 'nightMode', value: setting });
 }

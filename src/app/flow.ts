@@ -1,33 +1,38 @@
 import type { OutcomeSummary } from '../data/thoughts';
 
-/** The main path through the app (spec M2). Help now is an overlay, kept outside this state. */
+/** The main path through the app (specs M2, M4). Other views (History, Help) sit outside it. */
 export type Flow =
   | { screen: 'unload' }
-  | { screen: 'safety-check'; dumpId: number }
+  | { screen: 'safety-check'; dumpId: number; night: boolean }
   | { screen: 'separate'; dumpId: number }
   | { screen: 'sort'; dumpId: number }
-  | { screen: 'closed'; summary: OutcomeSummary | null };
+  | { screen: 'closed'; summary: OutcomeSummary | null; laterDumpId?: number };
 
 export type FlowEvent =
-  | { type: 'saved'; dumpId: number; needsSafetyCheck: boolean }
+  | { type: 'saved'; dumpId: number; needsSafetyCheck: boolean; night: boolean }
   | { type: 'safe-to-continue' }
   | { type: 'went-to-help' }
   | { type: 'separated' }
   | { type: 'saved-without-sorting' }
   | { type: 'sorted'; summary: OutcomeSummary }
   | { type: 'resume'; dumpId: number; separated: boolean }
+  | { type: 'sort-now'; dumpId: number }
   | { type: 'start-again' };
 
 export const initialFlow: Flow = { screen: 'unload' };
+
+/** At night, sorting waits for the morning (spec M4). */
+const afterSaving = (dumpId: number, night: boolean): Flow =>
+  night ? { screen: 'closed', summary: null, laterDumpId: dumpId } : { screen: 'separate', dumpId };
 
 export function flowReducer(state: Flow, event: FlowEvent): Flow {
   switch (event.type) {
     case 'saved':
       return event.needsSafetyCheck
-        ? { screen: 'safety-check', dumpId: event.dumpId }
-        : { screen: 'separate', dumpId: event.dumpId };
+        ? { screen: 'safety-check', dumpId: event.dumpId, night: event.night }
+        : afterSaving(event.dumpId, event.night);
     case 'safe-to-continue':
-      return state.screen === 'safety-check' ? { screen: 'separate', dumpId: state.dumpId } : state;
+      return state.screen === 'safety-check' ? afterSaving(state.dumpId, state.night) : state;
     case 'went-to-help':
       // After asking for help, don't send the person back into sorting.
       return state.screen === 'safety-check' ? { screen: 'closed', summary: null } : state;
@@ -41,6 +46,8 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
       return event.separated
         ? { screen: 'sort', dumpId: event.dumpId }
         : { screen: 'separate', dumpId: event.dumpId };
+    case 'sort-now':
+      return { screen: 'separate', dumpId: event.dumpId };
     case 'start-again':
       return initialFlow;
   }
