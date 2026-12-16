@@ -35,6 +35,8 @@ describe('App: unload flow', () => {
     await user.click(screen.getByRole('radio', { name: 'Later' }));
     expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    expect(await screen.findByRole('heading', { name: 'Park it with a time' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
 
     // Thought 2: choose another way than suggested
     expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
@@ -43,15 +45,22 @@ describe('App: unload flow', () => {
     expect(screen.getByRole('heading', { name: 'Try: Release' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Choose another way' }));
     await user.click(screen.getByRole('button', { name: /Act/ }));
+    await user.type(
+      await screen.findByRole('textbox', { name: /one small step/ }),
+      'Text my friend',
+    );
+    await user.click(screen.getByRole('button', { name: 'Save step' }));
 
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toHaveFocus();
     expect(screen.getByText('2 thoughts: 1 to act on, 1 planned for later.')).toBeInTheDocument();
     const [dump] = await db.dumps.toArray();
     expect(dump).toMatchObject({ status: 'sorted', source: 'typed' });
-    expect((await db.thoughts.toArray()).map((t) => [t.outcome, t.tookSuggestion])).toEqual([
-      ['plan', true],
-      ['act', false],
-    ]);
+    expect((await db.thoughts.toArray()).map((t) => [t.outcome, t.tookSuggestion, t.step])).toEqual(
+      [
+        ['plan', true, null],
+        ['act', false, 'Text my friend'],
+      ],
+    );
 
     await user.click(screen.getByRole('button', { name: 'Put something else down' }));
     expect(await screen.findByRole('textbox')).toHaveValue('');
@@ -124,6 +133,7 @@ describe('App: unload flow', () => {
     await user.click(screen.getByRole('radio', { name: 'A little' }));
     await user.click(screen.getByRole('radio', { name: 'Now' }));
     await user.click(screen.getByRole('button', { name: 'Act on it' }));
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
     await screen.findByRole('heading', { name: 'Thought 2 of 2' });
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
 
@@ -253,6 +263,7 @@ describe('App: Help now', () => {
     await user.click(await screen.findByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('radio', { name: 'Now' }));
     await user.click(screen.getByRole('button', { name: 'Act on it' }));
+    await user.click(await screen.findByRole('button', { name: 'Not now' }));
     await screen.findByRole('heading', { name: 'Thought 2 of 2' });
     await user.click(screen.getByRole('button', { name: 'Help now' }));
     await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));

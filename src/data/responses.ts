@@ -1,0 +1,58 @@
+import { normaliseDumpText } from '../domain/dump';
+import { isFeeling, MAX_STEP_LENGTH, type Feeling } from '../domain/feelings';
+import { isValidPlannedTime } from '../domain/plan';
+import { db, type MindspaceDB, type Thought } from './db';
+
+export type Response =
+  | { kind: 'act'; step: string; stepDone: boolean }
+  | { kind: 'plan'; plannedFor: number }
+  | { kind: 'soothe'; feeling: Feeling | null; breathed: boolean }
+  | { kind: 'release' };
+
+export class ResponseValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ResponseValidationError';
+  }
+}
+
+function toPatch(response: Response, now: number): Partial<Thought> {
+  switch (response.kind) {
+    case 'act': {
+      const step = normaliseDumpText(response.step);
+      if (!step || step.length > MAX_STEP_LENGTH) {
+        throw new ResponseValidationError(`A step needs 1–${MAX_STEP_LENGTH} characters`);
+      }
+      return { step, stepDone: response.stepDone };
+    }
+    case 'plan':
+      if (!isValidPlannedTime(response.plannedFor, now)) {
+        throw new ResponseValidationError('A plan needs a time in the future');
+      }
+      return { plannedFor: response.plannedFor };
+    case 'soothe':
+      if (response.feeling !== null && !isFeeling(response.feeling)) {
+        throw new ResponseValidationError('Unknown feeling');
+      }
+      return { feeling: response.feeling, breathed: response.breathed };
+    case 'release':
+      return {};
+  }
+}
+
+/** Saves what the person did with a thought's way out. "Not now" saves nothing. */
+export async function saveResponse(
+  thoughtId: number,
+  response: Response,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<void> {
+  const t = now();
+  const patch = toPatch(response, t);
+  const updated = await database.thoughts.update(thoughtId, {
+    ...patch,
+    respondedAt: t,
+    updatedAt: t,
+  });
+  if (updated === 0) throw new ResponseValidationError(`No thought ${thoughtId}`);
+}

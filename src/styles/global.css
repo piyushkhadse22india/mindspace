@@ -441,3 +441,75 @@ p {
   font-size: 20px;
   font-weight: 600;
 }
+
+/* M3: respond */
+.field-label {
+  font-weight: 600;
+}
+
+.text-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--primary);
+}
+
+.breath-wrap {
+  display: grid;
+  place-items: center;
+  height: min(52vw, 260px);
+}
+
+.breath {
+  width: min(40vw, 200px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--focus);
+  opacity: 0.35;
+  transform: scale(0.6);
+}
+
+.breath.in {
+  transform: scale(1);
+  transition: transform 4s ease-in-out;
+}
+
+.breath.out {
+  transform: scale(0.6);
+  transition: transform 6s ease-in-out;
+}
+
+.breath-cue {
+  font-size: 26px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.respond .breath-cue + .hint {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breath,
+  .breath.in,
+  .breath.out {
+    transform: none;
+  }
+}

@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Dump } from '../domain/dump';
+import type { Feeling } from '../domain/feelings';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 
 export interface Draft {
@@ -21,6 +22,13 @@ export interface Thought {
   outcome: Outcome | null;
   /** Whether the person took the suggestion or picked another way out. */
   tookSuggestion: boolean | null;
+  /** M3 responses; null until given. */
+  step: string | null;
+  stepDone: boolean | null;
+  plannedFor: number | null;
+  feeling: Feeling | null;
+  breathed: boolean | null;
+  respondedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -53,6 +61,22 @@ export class MindspaceDB extends Dexie {
     this.version(2).stores({
       thoughts: '++id, dumpId, [dumpId+position]',
     });
+    // v3 (M3): responses on each thought; plannedFor indexed for the Later list (M4).
+    this.version(3)
+      .stores({ thoughts: '++id, dumpId, [dumpId+position], plannedFor' })
+      .upgrade((tx) =>
+        tx
+          .table<Partial<Thought>>('thoughts')
+          .toCollection()
+          .modify((t) => {
+            t.step ??= null;
+            t.stepDone ??= null;
+            t.plannedFor ??= null;
+            t.feeling ??= null;
+            t.breathed ??= null;
+            t.respondedAt ??= null;
+          }),
+      );
   }
 }
 

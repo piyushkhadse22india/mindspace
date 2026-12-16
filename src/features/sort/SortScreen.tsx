@@ -21,6 +21,7 @@ import {
   type Timing,
 } from '../../domain/routing';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { RespondStep } from '../respond/RespondStep';
 
 const INFLUENCE = [
   { value: 'yes', label: 'Yes' },
@@ -53,6 +54,7 @@ export function SortScreen({ dumpId, onSorted }: Props) {
   const [thoughts, setThoughts] = useState<Thought[] | null>(null);
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [responding, setResponding] = useState<Outcome | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,14 +109,29 @@ export function SortScreen({ dumpId, onSorted }: Props) {
       setError('Couldn’t save that. Please try again.');
       return;
     }
-    const updated = thoughts.map((t) =>
-      t.id === current.id ? { ...t, outcome, tookSuggestion } : t,
-    );
-    setThoughts(updated);
-    const next = firstOpen(updated, index + 1);
-    if (next === -1) onSorted(summarise(updated));
-    else setIndex(next);
+    setThoughts(thoughts.map((t) => (t.id === current.id ? { ...t, outcome, tookSuggestion } : t)));
+    setResponding(outcome);
   };
+
+  // After the response step (or Not now), move to the next thought without a way out.
+  const next = () => {
+    setResponding(null);
+    const nextIndex = firstOpen(thoughts, index + 1);
+    if (nextIndex === -1) onSorted(summarise(thoughts));
+    else setIndex(nextIndex);
+  };
+
+  if (responding) {
+    return (
+      <RespondStep
+        key={`respond-${String(current.id)}`}
+        outcome={responding}
+        thoughtId={current.id}
+        thought={current.text}
+        onDone={next}
+      />
+    );
+  }
 
   return (
     <SortCard
