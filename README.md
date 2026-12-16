@@ -16,8 +16,10 @@ Mindspace turns a brain dump into separate thoughts and helps each one find a wa
 
 ## Status
 
-Milestone 1 of 6: Unload (type or speak), save, deliberate close, and Help now.
-See the [roadmap](docs/product/roadmap.md).
+Milestones 1–4 are merged: unload by typing or voice, thought cards, two-tap sorting, the Act, Plan,
+Soothe and Release steps, History, encrypted backup and night mode. Milestone 5 (safety plan, app lock
+with encryption at rest, install and offline) is in progress; milestone 6 is the first usability test.
+See the [roadmap](docs/product/roadmap.md) and the [release checklist](docs/product/release-checklist.md).
 
 ## Run it locally
 
@@ -58,7 +60,11 @@ docs/            Product, decisions, security, privacy, safety, accessibility
 
 ## Documentation
 
-- [Product requirements](docs/product/PRD.md) and [roadmap](docs/product/roadmap.md)
+- [Product requirements](docs/product/PRD.md), [roadmap](docs/product/roadmap.md) and
+  [milestone specs](docs/product/specs/)
+- [Release checklist](docs/product/release-checklist.md)
+- [Usability-test kit](docs/research/README.md) (M6)
+- [Launch copy](docs/marketing/launch-post.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Threat model](docs/security/threat-model.md) and [security policy](SECURITY.md)
 - [Privacy](docs/privacy/privacy.md)
