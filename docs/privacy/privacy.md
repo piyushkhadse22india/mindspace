@@ -2,14 +2,16 @@
 
 ## Data inventory
 
-| Data                                                                                      | Purpose                         | Stored     | Leaves the device?                                                                                        | Kept                                               |
-| ----------------------------------------------------------------------------------------- | ------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Dump text                                                                                 | The core feature                | IndexedDB  | No                                                                                                        | Until the person deletes it (delete arrives in M4) |
-| Draft text                                                                                | Not losing words                | IndexedDB  | No                                                                                                        | Until saved or cleared                             |
-| Thought cards and sorting answers (influence, timing or feeling strength, chosen way out) | Separating and sorting (M2)     | IndexedDB  | No                                                                                                        | With their dump                                    |
-| Responses: small step, planned time, feeling word, whether breathing was done             | Act, Plan, Soothe, Release (M3) | IndexedDB  | No. A calendar file is created only when asked, and holds a generic title and the time, never the thought | With their dump                                    |
-| Voice audio                                                                               | Speech to text                  | Not stored | Yes, to the browser's speech service (Google/Apple), only after consent                                   | Per that vendor's policy                           |
-| Voice consent (version, time)                                                             | Record of informed consent      | IndexedDB  | No                                                                                                        | Until site data is cleared                         |
+| Data                                                                                      | Purpose                           | Stored                       | Leaves the device?                                                                                        | Kept                                                                    |
+| ----------------------------------------------------------------------------------------- | --------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Dump text                                                                                 | The core feature                  | IndexedDB                    | No                                                                                                        | Until the person deletes it (History, or Your data → Delete everything) |
+| Draft text                                                                                | Not losing words                  | IndexedDB                    | No                                                                                                        | Until saved or cleared                                                  |
+| Thought cards and sorting answers (influence, timing or feeling strength, chosen way out) | Separating and sorting (M2)       | IndexedDB                    | No                                                                                                        | With their dump                                                         |
+| Responses: small step, planned time, feeling word, whether breathing was done             | Act, Plan, Soothe, Release (M3)   | IndexedDB                    | No. A calendar file is created only when asked, and holds a generic title and the time, never the thought | With their dump                                                         |
+| Voice audio                                                                               | Speech to text                    | Not stored                   | Yes, to the browser's speech service (Google/Apple), only after consent                                   | Per that vendor's policy                                                |
+| Voice consent (version, time)                                                             | Record of informed consent        | IndexedDB                    | No                                                                                                        | Until site data is cleared                                              |
+| Night mode setting                                                                        | Dimming late at night             | IndexedDB                    | No                                                                                                        | Until changed or deleted                                                |
+| Backup file                                                                               | Keeping data safe, moving devices | Wherever the person saves it | Only if the person moves it; always encrypted with their passphrase (ADR 0008)                            | Up to the person                                                        |
 
 Mindspace has no server, accounts, analytics, cookies or advertising.
 
@@ -35,4 +37,8 @@ Mindspace has no server, accounts, analytics, cookies or advertising.
 > **Who else could see it.** Anyone who can use this device and browser, and browser extensions you
 > have installed. An app lock is coming.
 >
-> **Deleting.** Clearing this site's data in your browser settings deletes everything.
+> **Deleting.** Delete any unload from History, or everything from Your data. Clearing this site's
+> data in your browser settings also deletes everything.
+>
+> **Backups.** Backup files are encrypted with a passphrase you choose. If you forget it, nobody can
+> open the backup, including us.

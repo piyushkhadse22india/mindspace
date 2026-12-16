@@ -3,12 +3,13 @@
 Each significant decision gets a short record: context, decision, consequences. Records are never
 edited after acceptance; a new record supersedes an old one.
 
-| #                                           | Decision                                                 | Status   |
-| ------------------------------------------- | -------------------------------------------------------- | -------- |
-| [0001](0001-installable-web-app.md)         | Build an installable web app (PWA), not native           | Accepted |
-| [0002](0002-react-typescript-vite.md)       | React, strict TypeScript and Vite                        | Accepted |
-| [0003](0003-local-first-storage.md)         | Local-first: IndexedDB via Dexie, no backend or accounts | Accepted |
-| [0004](0004-no-third-party-runtime.md)      | No third-party code or requests at runtime; strict CSP   | Accepted |
-| [0005](0005-hosting-github-pages.md)        | Host on GitHub Pages for now                             | Accepted |
-| [0006](0006-browser-speech-with-consent.md) | Browser speech recognition behind informed consent       | Accepted |
-| [0007](0007-deterministic-routing.md)       | Deterministic, explainable routing before any AI         | Accepted |
+| #                                           | Decision                                                  | Status   |
+| ------------------------------------------- | --------------------------------------------------------- | -------- |
+| [0001](0001-installable-web-app.md)         | Build an installable web app (PWA), not native            | Accepted |
+| [0002](0002-react-typescript-vite.md)       | React, strict TypeScript and Vite                         | Accepted |
+| [0003](0003-local-first-storage.md)         | Local-first: IndexedDB via Dexie, no backend or accounts  | Accepted |
+| [0004](0004-no-third-party-runtime.md)      | No third-party code or requests at runtime; strict CSP    | Accepted |
+| [0005](0005-hosting-github-pages.md)        | Host on GitHub Pages for now                              | Accepted |
+| [0006](0006-browser-speech-with-consent.md) | Browser speech recognition behind informed consent        | Accepted |
+| [0007](0007-deterministic-routing.md)       | Deterministic, explainable routing before any AI          | Accepted |
+| [0008](0008-encrypted-backup.md)            | Encrypted backup files with Web Crypto (PBKDF2 + AES-GCM) | Accepted |

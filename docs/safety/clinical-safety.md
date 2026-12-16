@@ -35,12 +35,16 @@ Severity 1 (minor) to 5 (catastrophic); likelihood 1 (very low) to 5 (very high)
 | H-12 | Paced breathing causes dizziness                                                | Discomfort, alarm                                | Slow pace (4 in, 6 out) rather than fast; "Stop if you feel dizzy"; stop any time                                                        | 2   | 1   | Review                                                              |
 | H-13 | Calendar file exposes a private thought on synced calendars                     | Disclosure to family, employer or cloud provider | Generic title only; thought text never written to the file                                                                               | 3   | 1   | `plan.test.ts`                                                      |
 | H-14 | Unfinished steps turn into guilt                                                | Worse rumination                                 | No reminders, no undone counts, every step skippable                                                                                     | 2   | 1   | Code review                                                         |
+| H-15 | Forgotten backup passphrase                                                     | Loss of saved thoughts and plans                 | Plain warning before backup; passphrase typed twice                                                                                      | 2   | 2   | Review                                                              |
+| H-16 | Thoughts deleted by mistake                                                     | Distress, lost plans                             | Inline confirmation for one unload; two steps for everything                                                                             | 2   | 1   | `History.test.tsx`, `Data.test.tsx`                                 |
+| H-17 | Night mode hides Help now or makes text hard to read                            | Delay reaching help at the riskiest hours        | Header and Help now unchanged; night colours checked for AA contrast                                                                     | 4   | 1   | e2e axe at night                                                    |
 | H-09 | Risk score or label shown to the person                                         | Stigma, false safety                             | Not built (NICE NG225 advises against risk prediction tools)                                                                             | 4   | 1   | PRD non-goals                                                       |
 
 ## Change log
 
 | Date       | Change                                                                    | Reviewer                |
 | ---------- | ------------------------------------------------------------------------- | ----------------------- |
+| 2026-12-16 | M4 history, backup, night mode (H-15 to H-17)                             | Pending clinical review |
 | 2026-12-16 | M3 response steps (H-12 to H-14)                                          | Pending clinical review |
 | 2026-12-16 | Safety check before sorting (H-10); phrase list in `src/domain/safety.ts` | Pending clinical review |
 | 2026-12-15 | Initial Help now screen: Tele-MANAS 14416 / 1-800-891-4416, emergency 112 | Pending clinical review |

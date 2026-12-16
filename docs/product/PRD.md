@@ -48,9 +48,9 @@ Each is grounded in the research summarised in the plan; changes need a reason o
 | R7  | One at a time        | One card on screen with one primary action                                                      | M2 ✅     |
 | R8  | Two-tap routing      | Influence (yes / a little / no), then timing or feeling strength, suggests an outcome; editable | M2 ✅     |
 | R9  | Outcome screens      | Act, Plan (with time), Soothe (feeling word + 60 s breathing), Release (decentering)            | M3 ✅     |
-| R10 | History              | Find past thoughts by word; plain list                                                          | M4        |
-| R11 | Backup               | Export and import an encrypted backup file                                                      | M4        |
-| R12 | Night mode           | Dim, capture-only; sorting waits until morning                                                  | M4        |
+| R10 | History              | Find past thoughts by word; plain list                                                          | M4 ✅     |
+| R11 | Backup               | Export and restore an encrypted backup file                                                     | M4 ✅     |
+| R12 | Night mode           | Dim, capture-only; sorting waits until morning                                                  | M4 ✅     |
 | R13 | Safety plan          | Trusted contact and three things that help, shown in Help now                                   | M5        |
 | R14 | Installable, offline | Web app manifest and service worker; works with no network                                      | M5        |
 | R15 | App lock             | Passcode, data encrypted at rest with a key derived from it                                     | M5        |

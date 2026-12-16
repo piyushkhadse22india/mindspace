@@ -4,7 +4,7 @@ Method: STRIDE for security, LINDDUN for privacy. Controls are mapped to the are
 [OWASP ASVS 5.0](https://owasp.org/www-project-application-security-verification-standard/) that
 apply to a client-only app. Review at every milestone and whenever data leaves the device.
 
-Last reviewed: 2026-12-15 (M1)
+Last reviewed: 2026-12-16 (M4)
 
 ## What we protect
 
