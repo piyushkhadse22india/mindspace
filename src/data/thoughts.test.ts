@@ -102,7 +102,7 @@ describe('schema migration', () => {
 
     const v2 = new MindspaceDB(name);
     await v2.open();
-    expect(v2.verno).toBe(2);
+    expect(v2.verno).toBe(3);
     expect((await v2.dumps.toArray()).map((d) => d.text)).toEqual(['from v1']);
     expect(await v2.thoughts.count()).toBe(0);
     v2.close();

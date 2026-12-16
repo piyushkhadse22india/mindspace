@@ -50,10 +50,25 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Plan it' }).click();
 
+  await expect(page.getByRole('heading', { name: 'Park it with a time' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Tomorrow morning' }).click();
+  await expect(page.getByText(/^Tomorrow at/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save plan' }).click();
+
   await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
   await page.getByRole('radio', { name: 'No', exact: true }).click();
   await page.getByRole('radio', { name: 'Strong', exact: true }).click();
   await page.getByRole('button', { name: 'Soothe first' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Name it, then breathe' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Anxious' }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Breathe for a minute' }).click();
+  await expect(page.getByText('Breathe in')).toBeVisible();
+  await expectAccessible(page);
+  // The full minute is covered by the unit test with a fake clock.
+  await page.getByRole('button', { name: 'Stop' }).click();
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   await expect(page.getByText('2 thoughts: 1 planned for later, 1 to soothe.')).toBeVisible();
@@ -61,6 +76,29 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
 
   expect(errors).toEqual([]);
   expect(external, 'Mindspace must not contact any other server').toEqual([]);
+});
+
+test('Act and Release steps are accessible and save', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('textbox').fill('Reply to the landlord today. Worried about next year.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Now', exact: true }).click();
+  await page.getByRole('button', { name: 'Act on it' }).click();
+  await expect(page.getByRole('heading', { name: 'One small step' })).toBeVisible();
+  await page.getByRole('textbox', { name: /one small step/ }).fill('Open the email');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save step' }).click();
+
+  await page.getByRole('radio', { name: 'No', exact: true }).click();
+  await page.getByRole('radio', { name: 'Manageable', exact: true }).click();
+  await page.getByRole('button', { name: 'Release it' }).click();
+  await expect(page.getByText('I’m noticing the thought that…')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Let it rest' }).click();
+  await expect(page.getByText('2 thoughts: 1 to act on, 1 released.')).toBeVisible();
 });
 
 test('heavy words lead to a direct question and Help now', async ({ page }) => {
