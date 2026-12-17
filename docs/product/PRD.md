@@ -37,25 +37,27 @@ Each is grounded in the research summarised in the plan; changes need a reason o
 
 ## Scope: version 1 (milestones M1–M6, see roadmap)
 
-| ID  | Requirement          | Acceptance criteria                                                                                                           | Milestone |
-| --- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- |
-| R1  | Unload by typing     | Text box takes up to 20,000 characters; empty or whitespace-only can't be saved                                               | M1 ✅     |
-| R2  | Unload by voice      | Browser speech recognition after an informed-consent notice; declining leaves typing intact                                   | M1 ✅     |
-| R3  | Never lose words     | Draft saved locally within 400 ms, and immediately when the app is hidden or the screen closes                                | M1 ✅     |
-| R4  | Deliberate close     | After saving, a closing screen with no further suggestions                                                                    | M1 ✅     |
-| R5  | Help now             | Reachable from every screen and by `#help` link; Tele-MANAS and 112 as tel: links and text                                    | M1 ✅     |
-| R6  | Thought cards        | A dump splits into one card per thought; merge and split by tap                                                               | M2 ✅     |
-| R7  | One at a time        | One card on screen with one primary action                                                                                    | M2 ✅     |
-| R8  | Two-tap routing      | Influence (yes / a little / no), then timing or feeling strength, suggests an outcome; editable                               | M2 ✅     |
-| R9  | Outcome screens      | Act, Plan (with time), Soothe (feeling word + 60 s breathing), Release (decentering)                                          | M3 ✅     |
-| R10 | History              | Find past thoughts by word; plain list                                                                                        | M4 ✅     |
-| R11 | Backup               | Export and restore an encrypted backup file                                                                                   | M4 ✅     |
-| R12 | Night mode           | Dim, capture-only; sorting waits until morning                                                                                | M4 ✅     |
-| R13 | Safety plan          | Trusted contact and three things that help, shown in Help now                                                                 | M5 ✅     |
-| R14 | Installable, offline | Web app manifest and service worker; works with no network                                                                    | M5 ✅     |
-| R15 | App lock             | Passcode, data encrypted at rest with a key derived from it                                                                   | M5 ✅     |
-| R16 | Lighter check        | After a completed sort, an optional one-tap "Lighter than before?" stored on the unload, on the device only; shown in History | M5 ✅     |
-| R19 | Grounding in Soothe  | Soothe offers 5-4-3-2-1 grounding beside breathing: a sense per screen, skippable, Stop any time, offline; shown in History   | F3 ✅     |
+| ID  | Requirement          | Acceptance criteria                                                                                                                                                  | Milestone |
+| --- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| R1  | Unload by typing     | Text box takes up to 20,000 characters; empty or whitespace-only can't be saved                                                                                      | M1 ✅     |
+| R2  | Unload by voice      | Browser speech recognition after an informed-consent notice; declining leaves typing intact                                                                          | M1 ✅     |
+| R3  | Never lose words     | Draft saved locally within 400 ms, and immediately when the app is hidden or the screen closes                                                                       | M1 ✅     |
+| R4  | Deliberate close     | After saving, a closing screen with no further suggestions                                                                                                           | M1 ✅     |
+| R5  | Help now             | Reachable from every screen and by `#help` link; Tele-MANAS and 112 as tel: links and text                                                                           | M1 ✅     |
+| R6  | Thought cards        | A dump splits into one card per thought; merge and split by tap                                                                                                      | M2 ✅     |
+| R7  | One at a time        | One card on screen with one primary action                                                                                                                           | M2 ✅     |
+| R8  | Two-tap routing      | Influence (yes / a little / no), then timing or feeling strength, suggests an outcome; editable                                                                      | M2 ✅     |
+| R9  | Outcome screens      | Act, Plan (with time), Soothe (feeling word + 60 s breathing), Release (decentering)                                                                                 | M3 ✅     |
+| R10 | History              | Find past thoughts by word; plain list                                                                                                                               | M4 ✅     |
+| R11 | Backup               | Export and restore an encrypted backup file                                                                                                                          | M4 ✅     |
+| R12 | Night mode           | Dim, capture-only; sorting waits until morning                                                                                                                       | M4 ✅     |
+| R13 | Safety plan          | Trusted contact and three things that help, shown in Help now                                                                                                        | M5 ✅     |
+| R14 | Installable, offline | Web app manifest and service worker; works with no network                                                                                                           | M5 ✅     |
+| R15 | App lock             | Passcode, data encrypted at rest with a key derived from it                                                                                                          | M5 ✅     |
+| R16 | Lighter check        | After a completed sort, an optional one-tap "Lighter than before?" stored on the unload, on the device only; shown in History                                        | M5 ✅     |
+| R17 | Plan check-in        | Once a plan's time has passed, Unload (daytime, unlocked) shows one card for the oldest: Done, New time or Let it rest; no count; never required                     | F1 ✅     |
+| R18 | This came back       | After a sort, one line names an earlier close match from another entry and the way out chosen then; on-device word overlap; never a count; off with the safety check | F2 ✅     |
+| R19 | Grounding in Soothe  | Soothe offers 5-4-3-2-1 grounding beside breathing: a sense per screen, skippable, Stop any time, offline; shown in History                                          | F3 ✅     |
 
 ## Non-goals for version 1
 
