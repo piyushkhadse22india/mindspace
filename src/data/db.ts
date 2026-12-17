@@ -30,6 +30,11 @@ export interface Thought {
   plannedFor: number | null;
   feeling: Feeling | null;
   breathed: boolean | null;
+  /**
+   * Soothe's 5-4-3-2-1 grounding (F3): true when finished, false when stopped, null when not
+   * chosen. Optional and unindexed, so no schema version: thoughts saved before it read as absent.
+   */
+  grounded?: boolean | null;
   respondedAt: number | null;
   createdAt: number;
   updatedAt: number;

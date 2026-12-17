@@ -95,6 +95,8 @@ const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
   plannedFor: nullable(finite),
   feeling: nullable(isFeeling),
   breathed: nullable(bool),
+  // Optional: backups made before grounding existed don't have it.
+  grounded: (v) => v === undefined || v === null || typeof v === 'boolean',
   respondedAt: nullable(finite),
   createdAt: finite,
   updatedAt: finite,

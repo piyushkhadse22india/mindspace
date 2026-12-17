@@ -29,8 +29,19 @@ describe('saveResponse', () => {
     });
     await saveResponse(id, { kind: 'plan', plannedFor: 10_000 }, db, () => 6);
     expect((await db.thoughts.get(id))?.plannedFor).toBe(10_000);
-    await saveResponse(id, { kind: 'soothe', feeling: 'anxious', breathed: true });
-    expect(await db.thoughts.get(id)).toMatchObject({ feeling: 'anxious', breathed: true });
+    await saveResponse(id, { kind: 'soothe', feeling: 'anxious', breathed: true, grounded: null });
+    expect(await db.thoughts.get(id)).toMatchObject({
+      feeling: 'anxious',
+      breathed: true,
+      grounded: null,
+    });
+    // Grounding instead of breathing (F3).
+    await saveResponse(id, { kind: 'soothe', feeling: null, breathed: null, grounded: true });
+    expect(await db.thoughts.get(id)).toMatchObject({
+      feeling: null,
+      breathed: null,
+      grounded: true,
+    });
     await saveResponse(id, { kind: 'release' }, db, () => 9);
     expect((await db.thoughts.get(id))?.respondedAt).toBe(9);
   });
@@ -43,6 +54,7 @@ describe('saveResponse', () => {
       plannedFor: null,
       feeling: null,
       breathed: null,
+      grounded: null,
       respondedAt: null,
     });
   });
@@ -54,7 +66,9 @@ describe('saveResponse', () => {
       saveResponse(id, { kind: 'act', step: 'x'.repeat(201), stepDone: false }),
       saveResponse(id, { kind: 'plan', plannedFor: 1 }, db, () => 10_000_000),
       // @ts-expect-error: testing a value from outside the type system
-      saveResponse(id, { kind: 'soothe', feeling: '<script>', breathed: false }),
+      saveResponse(id, { kind: 'soothe', feeling: '<script>', breathed: false, grounded: null }),
+      // Soothe is one way to settle at a time.
+      saveResponse(id, { kind: 'soothe', feeling: null, breathed: true, grounded: true }),
       saveResponse(999_999, { kind: 'release' }),
     ];
     for (const p of bad) await expect(p).rejects.toBeInstanceOf(ResponseValidationError);
