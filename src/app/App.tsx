@@ -176,6 +176,12 @@ export function App() {
             onOpenData={() => {
               navigate('data');
             }}
+            onPutDown={() => {
+              withViewTransition(() => {
+                rawDispatch({ type: 'start-again' });
+                rawNavigate('flow');
+              });
+            }}
           />
         );
         break;

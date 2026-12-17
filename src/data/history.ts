@@ -1,4 +1,5 @@
 import type { Dump } from '../domain/dump';
+import { clearSeparateDraft } from './drafts';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
 import { forgetLockAfterErase, getLockStatus, openDump, openThought } from './appLock';
@@ -67,6 +68,8 @@ export async function deleteDump(dumpId: number, database: MindspaceDB = db): Pr
     await database.thoughts.where('dumpId').equals(dumpId).delete();
     await database.dumps.delete(dumpId);
   });
+  // No text may outlive its entry: drop any cards being edited for it on Separate.
+  await clearSeparateDraft(dumpId, database);
 }
 
 export interface EraseOptions {
