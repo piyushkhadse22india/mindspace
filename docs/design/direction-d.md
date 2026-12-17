@@ -75,6 +75,10 @@ Moods: `idle` (open eyes, small smile), `happy` (bigger smile), `curious` (flat 
 | Lock screen                                                                             | Only `sleepy`, never animated                                                                                         |
 | Help now, the safety check, anything about crisis, errors                               | **Never**                                                                                                             |
 
+**Its name (R21).** Optional, set in Your data. It appears only as a quiet `.bubble-greeting` line
+above the heading on Welcome ("Hi, I'm Pebble.") and Unload ("Hey, it's Pebble." by day, "Pebble's
+here." at night), and never where the companion itself is not allowed, nor on the lock screen.
+
 ## Motion rules
 
 - **Screen changes:** run through `withViewTransition` (`src/lib/motion.ts`). The View Transitions

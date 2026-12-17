@@ -55,6 +55,8 @@ Each is grounded in the research summarised in the plan; changes need a reason o
 | R14 | Installable, offline | Web app manifest and service worker; works with no network                                                                    | M5 ✅     |
 | R15 | App lock             | Passcode, data encrypted at rest with a key derived from it                                                                   | M5 ✅     |
 | R16 | Lighter check        | After a completed sort, an optional one-tap "Lighter than before?" stored on the unload, on the device only; shown in History | M5 ✅     |
+| R20 | Quick capture        | Shortcut opens Unload ready to type; shared text joins the draft, unsaved until Put it down; waits for unlock (F4)            | Rel 1 ✅  |
+| R21 | Name your companion  | Optional name (≤ 20 letters) in Your data; greets on Welcome and Unload only, never on crisis or lock screens (F5)            | Rel 1 ✅  |
 
 ## Non-goals for version 1
 

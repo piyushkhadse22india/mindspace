@@ -13,6 +13,8 @@
 | Voice audio                                                                               | Speech to text                          | Not stored                                                                             | Yes, to the browser's speech service (Google/Apple), only after consent                                   | Per that vendor's policy                                                        |
 | Voice consent (version, time)                                                             | Record of informed consent              | IndexedDB                                                                              | No                                                                                                        | Until site data is cleared                                                      |
 | "Lighter than before?" answer (yes or no)                                                 | Knowing whether a session helped (R16)  | IndexedDB, on the unload                                                               | No                                                                                                        | With the unload                                                                 |
+| Text shared into Mindspace from another app                                               | Quick capture (R20, ADR 0013)           | Memory until Unload shows (after unlock), then the Unload draft (sealed by the lock)   | No                                                                                                        | As draft text; lost if the app closes while locked                              |
+| Companion name (optional)                                                                 | The companion's greeting (R21)          | IndexedDB settings; not encrypted by the lock, never shown on the lock screen          | No                                                                                                        | Until cleared in Your data, or everything is erased                             |
 | Night mode setting                                                                        | Dimming late at night                   | IndexedDB                                                                              | No                                                                                                        | Until changed or deleted                                                        |
 | "Welcomed" flag (the first-run welcome was seen)                                          | Not showing the welcome again           | IndexedDB settings                                                                     | No                                                                                                        | Until everything is deleted                                                     |
 | Haptics setting (on or off)                                                               | Optional tiny vibration on answers      | IndexedDB settings                                                                     | No                                                                                                        | Until changed or deleted                                                        |
@@ -66,6 +68,12 @@ before writing.
 >
 > **Voice.** If you choose to speak, your browser turns your voice into text using its own online
 > service (Google in Chrome, Apple in Safari). Mindspace never receives the audio.
+>
+> **Sharing in.** Text you share to Mindspace from another app goes into the writing box on this
+> device. It becomes an entry only when you press Put it down.
+>
+> **Your companion's name.** If you give your companion a name, it stays on this device and is
+> only used to say hello. It isn't shown on the lock screen or on Help now.
 >
 > **Who else could see it.** Anyone who can use this device and browser, and browser extensions you
 > have installed. Turn on App lock in Your data to require a passcode and keep your thoughts
