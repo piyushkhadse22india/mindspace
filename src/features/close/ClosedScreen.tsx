@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Companion } from '../../components/Companion';
+import { getCameBack } from '../../data/cameBack';
 import { getLighter, recordLighter } from '../../data/dumps';
+import { describeCameBack } from '../../domain/cameBack';
 import type { OutcomeSummary } from '../../data/thoughts';
 import { OUTCOME_ORDER } from '../../domain/routing';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
@@ -79,6 +81,7 @@ export function ClosedScreen({ summary, onAgain, onSortNow, sortedDumpId, afterC
           </ul>
         </>
       )}
+      {sortedDumpId !== undefined && <CameBackLine dumpId={sortedDumpId} />}
       {sortedDumpId !== undefined && <LighterCheck dumpId={sortedDumpId} />}
       <div className="closed-actions">
         <button type="button" className="btn primary" onClick={onAgain}>
@@ -92,6 +95,29 @@ export function ClosedScreen({ summary, onAgain, onSortNow, sortedDumpId, afterC
       </div>
     </section>
   );
+}
+
+/**
+ * "This came back" (PRD R18): one gentle line when a thought just sorted closely matches one from
+ * an earlier entry. Never a count. Never after the crisis route (that close has no sortedDumpId)
+ * and off whenever the entry would trigger the safety check (getCameBack returns null).
+ */
+function CameBackLine({ dumpId }: { dumpId: number }) {
+  const [line, setLine] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getCameBack(dumpId).then(
+      (found) => {
+        if (!cancelled) setLine(found ? describeCameBack(found) : null);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [dumpId]);
+  if (!line) return null;
+  return <p className="hint came-back rise">{line}</p>;
 }
 
 type LighterState = 'loading' | 'asking' | 'busy' | 'saved' | 'answered' | 'error';
