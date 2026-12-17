@@ -31,9 +31,19 @@ export interface Thought {
   feeling: Feeling | null;
   breathed: boolean | null;
   respondedAt: number | null;
+  /**
+   * Plan check-in (PRD R17): what the person did when they came back to a planned thought.
+   * Absent or null until then. Optional, not indexed and not a schema change: thoughts saved
+   * before this field existed, and backups made before it, simply don't have it.
+   */
+  checkIn?: CheckIn | null;
+  checkInAt?: number | null;
   createdAt: number;
   updatedAt: number;
 }
+
+/** Done: dealt with. Rested: let it rest. A new time keeps it open (only plannedFor changes). */
+export type CheckIn = 'done' | 'rested';
 
 export interface Setting {
   key: string;

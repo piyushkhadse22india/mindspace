@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useId, useMemo, useState } from 'react';
-import type { Thought } from '../../data/db';
+import type { CheckIn, Thought } from '../../data/db';
 import {
   changeOutcome,
   deleteDump,
@@ -30,6 +30,12 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
   hour: 'numeric',
   minute: '2-digit',
 });
+
+/** What the person did when they came back to a plan (PRD R17), in the details line. */
+const CHECK_IN_DETAILS: Record<CheckIn, string> = {
+  done: 'Came back to it: done',
+  rested: 'Came back to it: let it rest',
+};
 
 function thoughtTexts(t: Thought): string[] {
   return [t.text, t.step ?? '', t.feeling ?? '', t.outcome ? OUTCOMES[t.outcome].label : ''];
@@ -304,6 +310,7 @@ function ThoughtRow({
   if (thought.step) details.push(`Step: ${thought.step}${thought.stepDone ? ' (done)' : ''}`);
   if (thought.plannedFor !== null)
     details.push(`Planned: ${describePlannedTime(thought.plannedFor, now)}`);
+  if (thought.checkIn) details.push(CHECK_IN_DETAILS[thought.checkIn]);
   if (thought.feeling) details.push(`Felt ${thought.feeling}`);
   if (thought.breathed) details.push('Breathed for a minute');
 
