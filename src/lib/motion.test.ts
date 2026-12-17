@@ -60,4 +60,42 @@ describe('withViewTransition', () => {
     withViewTransition(update);
     expect(update).toHaveBeenCalledOnce();
   });
+
+  it('never animates a change marked animate: false (Help now, the safety check)', () => {
+    stubReducedMotion(false);
+    const start = vi.fn();
+    setStart(start);
+    const update = vi.fn();
+    withViewTransition(update, { animate: false });
+    expect(start).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledOnce();
+  });
+
+  it('swallows a skipped transition instead of throwing a page error (QA-11)', async () => {
+    stubReducedMotion(false);
+    const skipped = () => Promise.reject(new Error('Transition was skipped'));
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    setStart((cb: () => void) => {
+      cb();
+      return { ready: skipped(), finished: skipped(), updateCallbackDone: Promise.resolve() };
+    });
+    const update = vi.fn();
+    withViewTransition(update);
+    await new Promise((r) => setTimeout(r, 0));
+    process.off('unhandledRejection', unhandled);
+    expect(update).toHaveBeenCalledOnce();
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it('does not run the update twice if starting throws after running it', () => {
+    stubReducedMotion(false);
+    setStart((cb: () => void) => {
+      cb();
+      throw new Error('late failure');
+    });
+    const update = vi.fn();
+    withViewTransition(update);
+    expect(update).toHaveBeenCalledOnce();
+  });
 });

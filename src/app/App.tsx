@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
-import { recordLighter } from '../data/dumps';
+import { pruneSeparateDraft } from '../data/drafts';
 import { getNightSetting } from '../data/settings';
 import { findUnsortedDump, type OutcomeSummary } from '../data/thoughts';
 import { isNight } from '../domain/night';
@@ -20,7 +20,16 @@ import { initLock } from '../data/appLock';
 import { LockScreen } from '../features/lock/LockScreen';
 import { useAutoLock, useLockStatus } from '../features/lock/useLockStatus';
 import { withViewTransition } from '../lib/motion';
-import { flowReducer, initialFlow, type FlowEvent } from './flow';
+import { UpdatePrompt } from '../pwa/UpdatePrompt';
+import {
+  flowReducer,
+  initialFlow,
+  isInSession,
+  isPlainScreen,
+  type FlowEvent,
+  type SortAt,
+} from './flow';
+import { useFlowHistory } from './useFlowHistory';
 import { useRoute, type Route } from './useRoute';
 
 const CLOCK_TICK_MS = 60_000;
@@ -28,17 +37,34 @@ const CLOCK_TICK_MS = 60_000;
 export function App() {
   const [flow, rawDispatch] = useReducer(flowReducer, initialFlow);
   const { route, navigate: rawNavigate } = useRoute();
-  // Screen changes animate through View Transitions where allowed (src/lib/motion.ts).
+  const current = useRef({ flow, route });
+  useLayoutEffect(() => {
+    current.current = { flow, route };
+  });
+
+  // Screen changes animate through View Transitions where allowed (src/lib/motion.ts), except
+  // anything to or from Help now, the safety check or the close after it: those never move.
   const dispatch = useCallback((event: FlowEvent) => {
-    withViewTransition(() => {
-      rawDispatch(event);
-    });
+    const { flow: now, route: where } = current.current;
+    const next = flowReducer(now, event);
+    const animate = where !== 'help' && !isPlainScreen(now) && !isPlainScreen(next);
+    withViewTransition(
+      () => {
+        rawDispatch(event);
+      },
+      { animate },
+    );
   }, []);
   const navigate = useCallback(
     (next: Route) => {
-      withViewTransition(() => {
-        rawNavigate(next);
-      });
+      const { flow: now, route: where } = current.current;
+      const animate = where !== 'help' && next !== 'help' && !isPlainScreen(now);
+      withViewTransition(
+        () => {
+          rawNavigate(next);
+        },
+        { animate },
+      );
     },
     [rawNavigate],
   );
@@ -75,6 +101,7 @@ export function App() {
   useEffect(() => {
     if (flow.screen !== 'unload' || route !== 'flow') return;
     let cancelled = false;
+    pruneSeparateDraft().catch(() => undefined);
     findUnsortedDump()
       .then((found) => {
         if (!cancelled) setUnsorted(found);
@@ -91,9 +118,27 @@ export function App() {
     },
     [dispatch],
   );
+  // Sort finds where to start by itself (no animation); moving on is a screen change.
+  const onPlace = useCallback((at: SortAt) => {
+    rawDispatch({ type: 'sort-at', at });
+  }, []);
+  const onMove = useCallback(
+    (at: SortAt) => {
+      dispatch({ type: 'sort-at', at });
+    },
+    [dispatch],
+  );
+  const back = useCallback(() => {
+    const next = flowReducer(current.current.flow, { type: 'back' });
+    dispatch({ type: 'back' });
+    return isInSession(next);
+  }, [dispatch]);
 
   // App lock (ADR 0009): nothing private renders until we know the lock state; Help now never waits.
   const gated = route !== 'help' && lockStatus !== 'disabled' && lockStatus !== 'unlocked';
+
+  // The browser's Back steps back through a session instead of leaving the app (UX-2).
+  useFlowHistory(!gated && welcomed === true && isInSession(flow), route, back);
 
   let screen;
   if (gated) {
@@ -122,8 +167,11 @@ export function App() {
         screen = (
           <HistoryScreen
             onSort={(dumpId, separated) => {
-              dispatch({ type: 'resume', dumpId, separated });
-              navigate('flow');
+              // One transition for both changes, so neither is skipped (QA-11).
+              withViewTransition(() => {
+                rawDispatch({ type: 'resume', dumpId, separated });
+                rawNavigate('flow');
+              });
             }}
             onOpenData={() => {
               navigate('data');
@@ -174,8 +222,9 @@ export function App() {
             screen = (
               <SafetyCheckScreen
                 onNeedsHelp={() => {
-                  dispatch({ type: 'went-to-help' });
-                  navigate('help');
+                  // One still update: Help now appears at once, with no transition (UX-7, QA-11).
+                  rawDispatch({ type: 'went-to-help' });
+                  rawNavigate('help');
                 }}
                 onSafe={() => {
                   dispatch({ type: 'safe-to-continue' });
@@ -197,13 +246,26 @@ export function App() {
             );
             break;
           case 'sort':
-            screen = <SortScreen dumpId={flow.dumpId} onSorted={onSorted} />;
+            screen = (
+              <SortScreen
+                dumpId={flow.dumpId}
+                at={flow.at}
+                onPlace={onPlace}
+                onMove={onMove}
+                onBack={back}
+                onSorted={onSorted}
+                onGone={() => {
+                  dispatch({ type: 'start-again' });
+                }}
+              />
+            );
             break;
           case 'closed': {
             const { laterDumpId, sortedDumpId } = flow;
             screen = (
               <ClosedScreen
                 summary={flow.summary}
+                afterCrisis={flow.afterCrisis === true}
                 onAgain={() => {
                   dispatch({ type: 'start-again' });
                 }}
@@ -214,9 +276,7 @@ export function App() {
                         dispatch({ type: 'sort-now', dumpId: laterDumpId });
                       },
                     })}
-                {...(sortedDumpId === undefined
-                  ? {}
-                  : { onLighter: (lighter: boolean) => recordLighter(sortedDumpId, lighter) })}
+                {...(sortedDumpId === undefined ? {} : { sortedDumpId })}
               />
             );
             break;
@@ -225,10 +285,14 @@ export function App() {
         break;
     }
 
+  // Help now, the safety check and the close after it stay plain: no glow, no update prompt.
+  const plain = route === 'help' || (route === 'flow' && !gated && isPlainScreen(flow));
+
   return (
     <div className="app">
-      <AppHeader route={route} onNavigate={navigate} />
+      <AppHeader route={route} onNavigate={navigate} plain={plain} />
       <main id="main">{screen}</main>
+      <UpdatePrompt suppressed={plain} />
     </div>
   );
 }

@@ -51,4 +51,7 @@ export function StepLayout({
   );
 }
 
-export const SAVE_ERROR = 'Couldn’t save that just now. Please try again, or choose Not now.';
+export const SAVE_ERROR = 'Couldn’t save that just now. Please try again, or skip this step.';
+
+/** Moves on without saving anything (UX-25: it skips the step, never the way out). */
+export const SKIP_LABEL = 'Skip this step';

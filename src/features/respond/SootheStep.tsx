@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { Companion } from '../../components/Companion';
 import { saveResponse } from '../../data/responses';
 import { breathingState } from '../../domain/breathing';
 import { FEELINGS, type Feeling } from '../../domain/feelings';
 import { useElapsed } from '../../lib/useElapsed';
-import { SAVE_ERROR, StepLayout } from './StepLayout';
+import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
 
 const FEELING_OPTIONS = FEELINGS.map((f) => ({
   value: f,
@@ -16,18 +16,24 @@ interface Props {
   thoughtId: number;
   thought: string;
   onDone: () => void;
+  onSkip: () => void;
 }
 
-export function SootheStep({ thoughtId, thought, onDone }: Props) {
+export function SootheStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const [stage, setStage] = useState<'feeling' | 'breathing'>('feeling');
   const [feeling, setFeeling] = useState<Feeling | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A double tap on Stop or Continue saves once and moves on once (QA-2).
+  const busy = useRef(false);
 
   const finish = async (breathed: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       await saveResponse(thoughtId, { kind: 'soothe', feeling, breathed });
       onDone();
     } catch {
+      busy.current = false;
       setError(SAVE_ERROR);
     }
   };
@@ -52,10 +58,7 @@ export function SootheStep({ thoughtId, thought, onDone }: Props) {
         onChange={setFeeling}
         columns={3}
       />
-      <div className="actions">
-        <button type="button" className="btn" onClick={onDone}>
-          Not now
-        </button>
+      <div className="actions step-actions">
         <button
           type="button"
           className="btn primary"
@@ -64,6 +67,9 @@ export function SootheStep({ thoughtId, thought, onDone }: Props) {
           }}
         >
           {feeling ? 'Breathe for a minute' : 'Skip to breathing'}
+        </button>
+        <button type="button" className="btn" onClick={onSkip}>
+          {SKIP_LABEL}
         </button>
       </div>
     </StepLayout>
@@ -95,7 +101,7 @@ function Breathing({
       </p>
       {!done && <p className="hint">{totalSecondsLeft} seconds left</p>}
       <p className="fine">Breathe gently. Stop if you feel dizzy.</p>
-      <div className="actions">
+      <div className="actions step-actions">
         {done ? (
           <button
             type="button"

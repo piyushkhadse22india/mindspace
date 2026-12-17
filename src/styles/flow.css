@@ -119,11 +119,84 @@
   color: var(--on-fill);
 }
 
-/* Buttons that sit on an outcome fill. Focus ring in night ink so it shows on every pastel. */
-.suggestion.filled .btn:focus-visible,
+/* Buttons that sit on an outcome fill: the ring is drawn on the pastel, so it's in night ink.
+   Tiles and buttons on the night ground keep the standard light ring (A11Y-1). */
+.suggestion.filled .btn:focus-visible {
+  outline-color: var(--bg);
+}
+
 .btn.outcome:focus-visible,
 .btn.release-btn:focus-visible {
-  outline-color: var(--bg);
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* The primary action comes first and spans the card, so it's never the one below the fold
+   (UX-5, QA-18). The quieter choice sits under it. */
+.suggestion.filled .actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.suggestion.filled .actions .btn {
+  width: 100%;
+  white-space: normal;
+}
+
+.suggestion.filled h2:focus {
+  outline: none;
+}
+
+.suggestion.filled h2:focus-visible {
+  outline: 3px solid var(--bg);
+  outline-offset: 2px;
+}
+
+.suggestion.other .btn.link {
+  justify-self: start;
+}
+
+/* Text for screen readers only (a status that is mounted before it has words). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Steps: one main button, first and full width, with "Skip this step" quietly under it. */
+.step-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.step-actions .btn {
+  width: 100%;
+  white-space: normal;
+}
+
+/* The progress fill glides to its new width between thoughts (off with reduced motion). */
+.sort .progress-fill {
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+/* Separate: "Looks right" stays in reach however many cards there are (UX-8). */
+.separate .separate-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--space));
+  padding: var(--space-5) var(--space) var(--space-3);
+  background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
+}
+
+.separate .separate-actions .primary {
+  flex: 1 0 auto;
 }
 
 .btn.on-fill {
@@ -250,6 +323,28 @@
   color: var(--soothe);
 }
 
+/* One calm, centred column while breathing (UX-20). */
+.breathing .fine {
+  text-align: center;
+}
+
+.breathing .step-actions {
+  align-self: center;
+  width: min(100%, 360px);
+}
+
+/* Reduced motion: words only. The companion and its glow keep one size (A11Y-14). */
+@media (prefers-reduced-motion: reduce) {
+  .breath-glow,
+  .breath-glow.in,
+  .breath-glow.out,
+  .breath-companion,
+  .breath-companion.in,
+  .breath-companion.out {
+    transform: none;
+  }
+}
+
 /* ---------- Release: a leaf on the night stream ---------- */
 .release .calm {
   margin: 0;
@@ -260,6 +355,9 @@
   height: 300px;
   margin-inline: calc(-1 * var(--space));
   overflow: hidden;
+  /* The water fades into the night instead of ending on a hard edge (UX-15). */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
 }
 
 .stream-water {
@@ -292,6 +390,8 @@
 
 .leaf-bob {
   position: relative;
+  /* Keeps the text's top margin inside the leaf instead of collapsing through it. */
+  display: flow-root;
   min-height: 150px;
   animation: leaf-drift 2.4s ease-in-out infinite alternate;
 }
@@ -312,24 +412,29 @@
   height: 150px;
 }
 
-/* The thought rides the leaf; long ones are trimmed here (it was shown in full on the card before). */
+/* The thought rides the leaf, inside its safe area above the vein: two lines at most, trimmed
+   with an ellipsis (it was shown in full on the card before; screen readers get all of it). */
 .leaf-text {
   position: relative;
-  margin: 0;
-  padding: 44px 18% 0 18%;
-  font-size: var(--text-base);
+  margin: 44px 22% 0 20%;
+  max-height: calc(2 * 1.3em);
+  font-size: var(--text-sm);
   font-weight: var(--weight-heading);
   line-height: 1.3;
   color: #0f2a17;
   overflow: hidden;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
 }
 
 .released {
   text-align: center;
+}
+
+.release > .hint {
+  margin: 0;
 }
 
 .released-title {
@@ -380,4 +485,101 @@
   .soothe-feelings .choice-options {
     --choice-columns: 2 !important;
   }
+}
+
+/* ---------- Closed: the payoff (UX-21, UX-22) ---------- */
+.screen.closed {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.screen.closed .calm {
+  margin: 0;
+}
+
+.closed-count {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  color: var(--ink-soft);
+}
+
+.outcome-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.outcome-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-heading);
+  color: #1a1420;
+}
+
+.outcome-chip.outcome-act {
+  background: var(--act);
+}
+
+.outcome-chip.outcome-plan {
+  background: var(--plan);
+}
+
+.outcome-chip.outcome-soothe {
+  background: var(--soothe);
+}
+
+.outcome-chip.outcome-release {
+  background: var(--release);
+}
+
+/* A fixed slot, so answering "Lighter than before?" never shifts the screen. */
+.lighter-slot {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 132px;
+}
+
+.screen.closed .lighter {
+  justify-items: center;
+}
+
+.screen.closed .lighter-options {
+  margin-inline: auto;
+}
+
+.screen.closed .lighter-done:focus {
+  outline: none;
+}
+
+.closed-actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: min(100%, 420px);
+}
+
+.closed-actions .btn.primary {
+  width: 100%;
+  white-space: normal;
+}
+
+.closed-actions .btn.link {
+  align-self: center;
+  text-align: center;
+}
+
+/* After the crisis route: plain words, no companion, no glow (UX-3). */
+.screen.closed.plain {
+  justify-content: flex-start;
+  padding-top: var(--space-6);
 }

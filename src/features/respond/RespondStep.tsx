@@ -8,7 +8,10 @@ interface Props {
   outcome: Outcome;
   thoughtId: number;
   thought: string;
+  /** The step was saved. */
   onDone: () => void;
+  /** "Skip this step": nothing is saved; the way out stays. */
+  onSkip: () => void;
 }
 
 /** The one short step for a thought's chosen way out (spec M3). */

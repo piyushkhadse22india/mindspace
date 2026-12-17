@@ -14,8 +14,17 @@ async function setup(outcome: Outcome) {
   const [t] = await getThoughts(dumpId);
   if (t?.id === undefined) throw new Error('no thought');
   const onDone = vi.fn();
-  render(<RespondStep outcome={outcome} thoughtId={t.id} thought={t.text} onDone={onDone} />);
-  return { id: t.id, onDone };
+  const onSkip = vi.fn();
+  render(
+    <RespondStep
+      outcome={outcome}
+      thoughtId={t.id}
+      thought={t.text}
+      onDone={onDone}
+      onSkip={onSkip}
+    />,
+  );
+  return { id: t.id, onDone, onSkip };
 }
 
 afterEach(() => {
@@ -27,7 +36,8 @@ describe('Act', () => {
     const user = userEvent.setup();
     const { id, onDone } = await setup('act');
     expect(screen.getByRole('heading', { name: 'One small step' })).toHaveFocus();
-    const save = screen.getByRole('button', { name: 'Save step' });
+    // One verb end to end: the step's button repeats the suggestion's (UX-24).
+    const save = screen.getByRole('button', { name: 'Act on it' });
     expect(save).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: /one small step/ }), 'Open the file');
     await user.click(screen.getByRole('checkbox', { name: 'I’ve already done it' }));
@@ -38,14 +48,32 @@ describe('Act', () => {
     expect(await db.thoughts.get(id)).toMatchObject({ step: 'Open the file', stepDone: true });
   });
 
-  it('Not now saves nothing', async () => {
+  it('"Skip this step" saves nothing itself and hands over to the flow (UX-25)', async () => {
     const user = userEvent.setup();
-    const { id, onDone } = await setup('act');
-    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    const { id, onDone, onSkip } = await setup('act');
+    expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Skip this step' }));
+    expect(onSkip).toHaveBeenCalledOnce();
+    expect(onDone).not.toHaveBeenCalled();
+    expect((await db.thoughts.get(id))?.respondedAt).toBeNull();
+  });
+
+  it('puts the main button first, so it is the first stop after the field', async () => {
+    await setup('act');
+    const buttons = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(buttons).toEqual(['Act on it', 'Skip this step']);
+  });
+
+  it('a double tap saves once and moves on once (QA-2)', async () => {
+    const user = userEvent.setup();
+    const { onDone } = await setup('act');
+    await user.type(screen.getByRole('textbox', { name: /one small step/ }), 'Open the file');
+    await user.dblClick(screen.getByRole('button', { name: 'Act on it' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
-    expect((await db.thoughts.get(id))?.respondedAt).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onDone).toHaveBeenCalledOnce();
   });
 });
 
@@ -69,7 +97,7 @@ describe('Plan', () => {
     await user.click(screen.getByRole('radio', { name: 'Tomorrow morning' }));
     expect(screen.getByText(/^Tomorrow at/)).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: /add it to my calendar/ }));
-    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    await user.click(screen.getByRole('button', { name: 'Plan it' }));
 
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
@@ -90,12 +118,38 @@ describe('Plan', () => {
     await user.click(screen.getByRole('radio', { name: 'Pick a time' }));
     const input = screen.getByLabelText('Date and time');
     await user.type(input, '2020-01-01T10:00');
-    expect(screen.getByText('Choose a time that hasn’t passed yet.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save plan' })).toBeDisabled();
+    const message = screen.getByText('Choose a time that hasn’t passed yet.');
+    // The field says it's invalid and points at the message (A11Y-7).
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Choose a time that hasn’t passed yet.');
+    expect(message).toHaveAttribute('aria-live', 'polite');
+    expect(screen.getByRole('button', { name: 'Plan it' })).toBeDisabled();
     await user.clear(input);
     await user.type(input, '2099-05-04T18:30');
-    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    await user.click(screen.getByRole('button', { name: 'Plan it' }));
     expect((await db.thoughts.get(id))?.plannedFor).toBe(new Date(2099, 4, 4, 18, 30).getTime());
+  });
+});
+
+describe('Plan: time moves on while the screen is open (QA-15)', () => {
+  it('shows the new time instead of saving one the person did not see', async () => {
+    const user = userEvent.setup();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 16, 18, 59));
+    const { id, onDone } = await setup('plan');
+    await user.click(screen.getByRole('radio', { name: 'This evening' }));
+    expect(screen.getByText(/^Today at/)).toBeInTheDocument();
+    vi.setSystemTime(new Date(2026, 11, 16, 19, 2));
+    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    expect(await screen.findByText(/^Tomorrow at/)).toBeInTheDocument();
+    expect(onDone).not.toHaveBeenCalled();
+    expect((await db.thoughts.get(id))?.plannedFor).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    expect(new Date((await db.thoughts.get(id))?.plannedFor ?? 0).getDate()).toBe(17);
   });
 });
 
@@ -143,34 +197,45 @@ describe('Soothe', () => {
     });
     expect(await db.thoughts.get(id)).toMatchObject({ feeling: null, breathed: false });
   });
+
+  it('a double tap on Stop saves once and moves on once (QA-2)', async () => {
+    const user = userEvent.setup();
+    const { onDone } = await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Skip to breathing' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Stop' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onDone).toHaveBeenCalledOnce();
+  });
 });
 
 describe('Release', () => {
-  it('frames the thought as a thought and lets it rest', async () => {
+  it('frames the thought as a thought and lets it drift, then waits for Continue (A11Y-8)', async () => {
     const user = userEvent.setup();
     const { id, onDone } = await setup('release');
+    expect(screen.getByRole('heading', { name: 'Let it drift away' })).toHaveFocus();
     expect(screen.getByText('I’m noticing the thought that…')).toBeInTheDocument();
     expect(screen.getByText('Slides for Monday')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Let it rest' }));
-    // The leaf drifts away, then the flow moves on by itself.
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
     expect(await screen.findByText('Off it goes.')).toBeInTheDocument();
     expect(document.querySelector('.leaf')).toHaveClass('away');
-    await waitFor(
-      () => {
-        expect(onDone).toHaveBeenCalledOnce();
-      },
-      { timeout: 4_000 },
-    );
+    // Focus moves to the next thing to do, never to the page (A11Y-2).
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus();
+    // Nothing moves on by itself.
+    await new Promise((r) => setTimeout(r, 2_500));
+    expect(onDone).not.toHaveBeenCalled();
     expect((await db.thoughts.get(id))?.respondedAt).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onDone).toHaveBeenCalledOnce();
   });
 
-  it('Continue moves on at once, and only once', async () => {
+  it('Continue moves on only once', async () => {
     const user = userEvent.setup();
     const { onDone } = await setup('release');
-    await user.click(screen.getByRole('button', { name: 'Let it rest' }));
-    await user.click(await screen.findByRole('button', { name: 'Continue' }));
-    expect(onDone).toHaveBeenCalledOnce();
-    await new Promise((r) => setTimeout(r, 2_400));
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
+    await user.dblClick(await screen.findByRole('button', { name: 'Continue' }));
     expect(onDone).toHaveBeenCalledOnce();
   });
 
@@ -187,8 +252,8 @@ describe('save failures', () => {
     const user = userEvent.setup();
     const { onDone } = await setup('release');
     vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
-    await user.click(screen.getByRole('button', { name: 'Let it rest' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t save/);
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t save.*skip this step/);
     expect(onDone).not.toHaveBeenCalled();
   });
 });

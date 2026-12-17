@@ -24,7 +24,48 @@ export async function getThoughts(dumpId: number, database: MindspaceDB = db): P
   return Promise.all(thoughts.map(openThought));
 }
 
-/** Replaces a dump's thoughts with the given texts, in order, in one transaction. */
+/** The answers and response a thought carries; kept when its text doesn't change. */
+const PROGRESS_FIELDS = [
+  'influence',
+  'timing',
+  'intensity',
+  'outcome',
+  'tookSuggestion',
+  'step',
+  'stepDone',
+  'plannedFor',
+  'feeling',
+  'breathed',
+  'respondedAt',
+] as const satisfies readonly (keyof Thought)[];
+
+type Progress = Pick<Thought, (typeof PROGRESS_FIELDS)[number]>;
+
+const NO_PROGRESS: Progress = {
+  influence: null,
+  timing: null,
+  intensity: null,
+  outcome: null,
+  tookSuggestion: null,
+  step: null,
+  stepDone: null,
+  plannedFor: null,
+  feeling: null,
+  breathed: null,
+  respondedAt: null,
+};
+
+function progressOf(t: Thought): Progress {
+  const out = { ...NO_PROGRESS } as Record<keyof Progress, unknown>;
+  for (const f of PROGRESS_FIELDS) out[f] = t[f];
+  return out as Progress;
+}
+
+/**
+ * Replaces a dump's thoughts with the given texts, in order, in one transaction. A thought whose
+ * text is unchanged keeps its answers, way out and step, so going back to Separate and pressing
+ * "Looks right" again never loses a plan.
+ */
 export async function saveThoughts(
   dumpId: number,
   texts: readonly string[],
@@ -39,7 +80,21 @@ export async function saveThoughts(
     throw new ThoughtsValidationError('Every thought needs text within the length limit');
   }
 
+  const previous = await getThoughts(dumpId, database);
+  const unused = [...previous];
+  const carried = clean.map((text) => {
+    const i = unused.findIndex((t) => t.text === text);
+    if (i === -1) return { ...NO_PROGRESS };
+    const [match] = unused.splice(i, 1);
+    return match ? progressOf(match) : { ...NO_PROGRESS };
+  });
+  // Seal before the transaction: an IndexedDB transaction can't wait on Web Crypto.
   const sealed = await Promise.all(clean.map((t) => sealField(database, 'thoughts.text', t)));
+  const sealedSteps = await Promise.all(
+    carried.map((p) =>
+      p.step === null ? Promise.resolve(null) : sealField(database, 'thoughts.step', p.step),
+    ),
+  );
 
   await database.transaction('rw', database.dumps, database.thoughts, async () => {
     if (!(await database.dumps.get(dumpId))) {
@@ -49,20 +104,11 @@ export async function saveThoughts(
     const t = now();
     await database.thoughts.bulkAdd(
       sealed.map((text, position) => ({
+        ...(carried[position] ?? NO_PROGRESS),
+        step: sealedSteps[position] ?? null,
         dumpId,
         position,
         text,
-        influence: null,
-        timing: null,
-        intensity: null,
-        outcome: null,
-        tookSuggestion: null,
-        step: null,
-        stepDone: null,
-        plannedFor: null,
-        feeling: null,
-        breathed: null,
-        respondedAt: null,
         createdAt: t,
         updatedAt: t,
       })),
@@ -88,8 +134,8 @@ export async function saveAnswers(
 }
 
 /**
- * Records the chosen way out. When every thought of the dump has one, the dump is sorted.
- * Returns whether the dump is now fully sorted.
+ * Records the chosen way out. Choosing again (after "Change") clears the earlier step, so a plan
+ * from another way out never lingers. The dump is not sorted yet: that waits for the step.
  */
 export async function chooseOutcome(
   thoughtId: number,
@@ -97,14 +143,49 @@ export async function chooseOutcome(
   tookSuggestion: boolean,
   database: MindspaceDB = db,
   now: () => number = Date.now,
-): Promise<boolean> {
+): Promise<void> {
+  const updated = await database.thoughts.update(thoughtId, {
+    outcome,
+    tookSuggestion,
+    step: null,
+    stepDone: null,
+    plannedFor: null,
+    feeling: null,
+    breathed: null,
+    respondedAt: null,
+    updatedAt: now(),
+  });
+  if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);
+}
+
+/**
+ * A thought is done once it has a way out and its step was completed or explicitly skipped
+ * (`respondedAt` is set either way). Until then, resuming lands on its card or its step (QA-1).
+ */
+export function isThoughtDone(t: Pick<Thought, 'outcome' | 'respondedAt'>): boolean {
+  return t.outcome !== null && t.respondedAt !== null;
+}
+
+/** "Skip this step": the way out stays; the step is marked as passed so it isn't asked again. */
+export async function skipStep(
+  thoughtId: number,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<void> {
+  const t = now();
+  const updated = await database.thoughts.update(thoughtId, { respondedAt: t, updatedAt: t });
+  if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);
+}
+
+/**
+ * Marks the dump sorted once every thought is done, and only then (so "Lighter than before?"
+ * is still asked if the person leaves during the last step). Returns whether it is sorted.
+ */
+export async function settleDump(dumpId: number, database: MindspaceDB = db): Promise<boolean> {
   return database.transaction('rw', database.dumps, database.thoughts, async () => {
-    const thought = await database.thoughts.get(thoughtId);
-    if (!thought) throw new ThoughtsValidationError(`No thought ${thoughtId}`);
-    await database.thoughts.update(thoughtId, { outcome, tookSuggestion, updatedAt: now() });
-    const all = await database.thoughts.where('dumpId').equals(thought.dumpId).toArray();
-    const done = all.every((t) => t.outcome !== null);
-    if (done) await database.dumps.update(thought.dumpId, { status: 'sorted' });
+    const all = await database.thoughts.where('dumpId').equals(dumpId).toArray();
+    const done = all.length > 0 && all.every(isThoughtDone);
+    if (done) await database.dumps.update(dumpId, { status: 'sorted' });
     return done;
   });
 }

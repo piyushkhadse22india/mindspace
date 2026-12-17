@@ -1,7 +1,10 @@
-import { useState } from 'react';
-import type { OutcomeSummary } from '../../data/thoughts';
+import { useEffect, useRef, useState } from 'react';
 import { Companion } from '../../components/Companion';
+import { getLighter, recordLighter } from '../../data/dumps';
+import type { OutcomeSummary } from '../../data/thoughts';
+import { OUTCOME_ORDER } from '../../domain/routing';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import '../../styles/flow.css';
 
 interface Props {
   summary: OutcomeSummary | null;
@@ -9,7 +12,9 @@ interface Props {
   /** Night mode: the unload is saved for the morning; offer to sort it now anyway. */
   onSortNow?: () => void;
   /** After a completed sort: the optional one-tap "Lighter than before?" (PRD R16). */
-  onLighter?: (lighter: boolean) => Promise<void>;
+  sortedDumpId?: number;
+  /** The person went to Help now from the safety check: plain words, no companion (UX-3). */
+  afterCrisis?: boolean;
 }
 
 const PHRASES: Record<keyof OutcomeSummary, string> = {
@@ -28,8 +33,28 @@ export function describeSummary(summary: OutcomeSummary): string {
 }
 
 /** The deliberate ending: no further suggestions, nothing left to do. */
-export function ClosedScreen({ summary, onAgain, onSortNow, onLighter }: Props) {
+export function ClosedScreen({ summary, onAgain, onSortNow, sortedDumpId, afterCrisis }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+
+  if (afterCrisis) {
+    // Right after someone said they might not be safe: no face, no glow, no breezy words.
+    // Help now stays in the header, one tap away.
+    return (
+      <section className="screen closed plain" aria-labelledby="closed-title">
+        <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
+          Your words are saved.
+        </h1>
+        <p className="calm">Look after yourself first.</p>
+        <div className="closed-actions">
+          <button type="button" className="btn link" onClick={onAgain}>
+            Back to the start
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const total = summary ? Object.values(summary).reduce((a, b) => a + b, 0) : 0;
   return (
     <section className="screen closed" aria-labelledby="closed-title">
       <Companion mood={onSortNow ? 'sleepy' : 'happy'} animated className="pop" />
@@ -39,14 +64,28 @@ export function ClosedScreen({ summary, onAgain, onSortNow, onLighter }: Props) 
       <p className="calm">
         {onSortNow ? 'It’ll be here in the morning.' : 'You don’t need to hold this right now.'}
       </p>
-      {summary && <p className="hint">{describeSummary(summary)}</p>}
-      {onLighter && <LighterCheck onAnswer={onLighter} />}
-      <div className="actions">
-        <button type="button" className="btn" onClick={onAgain}>
+      {onSortNow && <p className="hint">Sleep well.</p>}
+      {summary && total > 0 && (
+        <>
+          <p className="closed-count">
+            {total} {total === 1 ? 'thought' : 'thoughts'} sorted
+          </p>
+          <ul className="outcome-chips" aria-label={describeSummary(summary)}>
+            {OUTCOME_ORDER.filter((o) => summary[o] > 0).map((o) => (
+              <li key={o} className={`outcome-chip outcome-${o}`}>
+                {summary[o]} {PHRASES[o]}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {sortedDumpId !== undefined && <LighterCheck dumpId={sortedDumpId} />}
+      <div className="closed-actions">
+        <button type="button" className="btn primary" onClick={onAgain}>
           Put something else down
         </button>
         {onSortNow && (
-          <button type="button" className="btn" onClick={onSortNow}>
+          <button type="button" className="btn link" onClick={onSortNow}>
             Sort it now instead
           </button>
         )}
@@ -55,11 +94,38 @@ export function ClosedScreen({ summary, onAgain, onSortNow, onLighter }: Props) 
   );
 }
 
+type LighterState = 'loading' | 'asking' | 'busy' | 'saved' | 'answered' | 'error';
+
 /** Optional, asked once, never repeated: a quiet signal of whether the session helped. */
-function LighterCheck({ onAnswer }: { onAnswer: (lighter: boolean) => Promise<void> }) {
-  const [state, setState] = useState<'asking' | 'saved' | 'error'>('asking');
+function LighterCheck({ dumpId }: { dumpId: number }) {
+  const [state, setState] = useState<LighterState>('loading');
+  const thanksRef = useRef<HTMLParagraphElement>(null);
+
+  // Already answered (a second visit to this screen): don't ask again (UX-4).
+  useEffect(() => {
+    let cancelled = false;
+    getLighter(dumpId).then(
+      (lighter) => {
+        if (!cancelled) setState(lighter === null ? 'asking' : 'answered');
+      },
+      () => {
+        if (!cancelled) setState('asking');
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [dumpId]);
+
+  // The buttons are replaced by the thanks: move focus there, not to the page (A11Y-2).
+  useEffect(() => {
+    if (state === 'saved') thanksRef.current?.focus();
+  }, [state]);
+
   const answer = (lighter: boolean) => {
-    onAnswer(lighter).then(
+    if (state !== 'asking' && state !== 'error') return;
+    setState('busy');
+    recordLighter(dumpId, lighter).then(
       () => {
         setState('saved');
       },
@@ -69,43 +135,47 @@ function LighterCheck({ onAnswer }: { onAnswer: (lighter: boolean) => Promise<vo
     );
   };
 
+  let content = null;
   if (state === 'saved') {
-    return (
-      <p className="hint" role="status">
+    content = (
+      <p ref={thanksRef} className="hint lighter-done" role="status" tabIndex={-1}>
         Thanks. That stays on this device.
       </p>
     );
-  }
-  return (
-    <div className="lighter" role="group" aria-labelledby="lighter-q">
-      <p id="lighter-q" className="lighter-q">
-        Lighter than before?
-      </p>
-      <div className="lighter-options">
-        <button
-          type="button"
-          className="btn small"
-          onClick={() => {
-            answer(true);
-          }}
-        >
-          Yes
-        </button>
-        <button
-          type="button"
-          className="btn small"
-          onClick={() => {
-            answer(false);
-          }}
-        >
-          Not really
-        </button>
-      </div>
-      {state === 'error' && (
-        <p className="error" role="alert">
-          Couldn’t save that. It’s fine to skip it.
+  } else if (state === 'asking' || state === 'busy' || state === 'error') {
+    content = (
+      <div className="lighter" role="group" aria-labelledby="lighter-q">
+        <p id="lighter-q" className="lighter-q">
+          Lighter than before?
         </p>
-      )}
-    </div>
-  );
+        <div className="lighter-options">
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              answer(true);
+            }}
+          >
+            Yes
+          </button>
+          <button
+            type="button"
+            className="btn small"
+            onClick={() => {
+              answer(false);
+            }}
+          >
+            Not really
+          </button>
+        </div>
+        {state === 'error' && (
+          <p className="error" role="alert">
+            Couldn’t save that. It’s fine to skip it.
+          </p>
+        )}
+      </div>
+    );
+  }
+  if (state === 'answered') return null;
+  return <div className="lighter-slot">{content}</div>;
 }
