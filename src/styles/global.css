@@ -28,7 +28,7 @@
   --primary: #eef3f7; /* light button on night */
   --on-primary: #0f2233;
   --primary-ledge: #8fa5b8;
-  --amber: #ffd48a; /* the warm main moment: mic, selected answers, progress */
+  --amber: #ffd48a; /* the warm main moment: the mic and progress (and Act) */
   --on-amber: #1a1420;
   --amber-ledge: #b88f4e;
   --help: #ff8f73;
@@ -36,6 +36,12 @@
   --focus: #a9c4ff;
   --error: #ff9b91;
   --on-error: #1a1420;
+  /* Destructive actions: a muted rose, never Help now's coral (a colour that means "help"). */
+  --danger: #e3a6b8;
+  --on-danger: #1a1420;
+  --danger-ledge: #9e6377;
+  /* Edges that must be seen (3:1 on the ground): disabled buttons, unticked boxes. */
+  --line-strong: #5a7790;
 
   /* Colour: outcomes. Solid fills carry dark text; the same colours read as text on night. */
   --act: #ffd48a;
@@ -118,6 +124,8 @@ html.night {
   --primary-ledge: #9a9286;
   --amber: #f2c57e;
   --amber-ledge: #a98446;
+  --danger: #d69cad;
+  --danger-ledge: #8f5a6c;
   --act: #f2c57e;
   --act-tint: #2a3233;
   --plan-tint: #1d3146;
@@ -347,16 +355,21 @@ p {
   justify-content: center;
   gap: var(--space-2);
   min-height: var(--target-comfy);
-  padding: 0 var(--space-5);
+  padding: var(--space-2) var(--space-5);
   font: inherit;
   font-weight: var(--weight-heading);
+  line-height: 1.25;
   color: var(--ink);
   background: var(--surface);
   border: 0;
   border-radius: var(--radius-md);
   box-shadow: 0 var(--ledge-size) 0 var(--ledge);
   text-decoration: none;
-  white-space: nowrap;
+  /* Long labels wrap instead of running off a narrow screen (WCAG 1.4.10 and 1.4.12). */
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
@@ -401,7 +414,8 @@ p {
 .btn.accent:disabled {
   background: var(--surface-sunken);
   color: var(--muted);
-  box-shadow: none;
+  /* A visible edge, so a disabled button still reads as a button (A11Y-13). */
+  box-shadow: inset 0 0 0 1px var(--line-strong);
   cursor: not-allowed;
 }
 
@@ -413,7 +427,7 @@ p {
 
 .btn.small {
   min-height: var(--target-min);
-  padding: 0 var(--space-4);
+  padding: 6px var(--space-4);
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
   border-radius: var(--radius-sm);
@@ -446,15 +460,20 @@ p {
 }
 
 .btn.danger {
-  background: var(--error);
-  color: var(--on-error);
-  box-shadow: 0 var(--ledge-size) 0 #b8655d;
+  background: var(--danger);
+  color: var(--on-danger);
+  box-shadow: 0 var(--ledge-size) 0 var(--danger-ledge);
+}
+
+.btn.danger:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--danger-ledge);
 }
 
 /* Help now: a flat coral pill, never a ledge or animation, so it reads as steady and serious. */
 .help-btn {
   min-height: var(--target-min);
   padding: 0 var(--space-4);
+  white-space: nowrap;
   border-radius: var(--radius-pill);
   background: var(--help);
   color: var(--on-help);
@@ -469,12 +488,14 @@ p {
 .nav-btn {
   min-height: var(--target-min);
   padding: 0 var(--space-4);
+  white-space: nowrap;
   border-radius: var(--radius-pill);
   font-weight: var(--weight-strong);
   --ledge-size: 3px;
 }
 
-.nav-btn[aria-current='page'] {
+.nav-btn[aria-current='page'],
+.nav-btn[aria-current='true'] {
   background: var(--bubble);
   box-shadow: inset 0 0 0 2px var(--ink-soft);
 }
@@ -507,7 +528,7 @@ p {
   line-height: 1.5;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-2);
-  resize: vertical;
+  resize: none;
   caret-color: var(--amber);
 }
 
@@ -531,32 +552,98 @@ p {
   color: var(--muted);
 }
 
-.file-input::file-selector-button {
-  min-height: var(--target-min);
-  margin-right: var(--space-3);
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-weight: var(--weight-strong);
-  color: var(--ink);
-  background: var(--surface);
-  border: 0;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 3px 0 var(--ledge);
+/*
+ * File picker (UX-29): the native input stays the real, focusable control, laid invisibly over
+ * a D button, so it keeps its name, keyboard and screen-reader behaviour but never shows the
+ * browser's "Choose File / No file chosen" text.
+ */
+.file-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.file-picker-control {
+  position: relative;
+  display: inline-flex;
+}
+
+.file-picker-control input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
+.file-picker-control input:focus-visible + .btn {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.file-picker-control:hover .btn {
+  filter: brightness(1.08);
+}
+
+.file-picker-name {
+  min-width: 0;
+  color: var(--ink-soft);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+/* Checkboxes (UX-14): a chunky rounded box on a ledge; light ink with a dark tick when on. */
 .check {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--target-min);
+  cursor: pointer;
 }
 
 .check input {
-  width: 22px;
-  height: 22px;
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 28px;
+  height: 28px;
   flex: none;
-  accent-color: var(--amber);
+  margin: 0;
+  background: var(--surface-sunken);
+  border-radius: 9px;
+  box-shadow:
+    inset 0 0 0 2px var(--line-strong),
+    0 3px 0 var(--ledge);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.check input::before {
+  content: '';
+  width: 16px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M2 6.5l4 4 8-9' fill='none' stroke='%230f2233' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  visibility: hidden;
+}
+
+.check input:checked {
+  background: var(--primary);
+  box-shadow: 0 3px 0 var(--primary-ledge);
+}
+
+.check input:checked::before {
+  visibility: visible;
+}
+
+.check input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .interim {
@@ -564,7 +651,7 @@ p {
   font-style: italic;
 }
 
-/* ---------- Choice tiles (one-tap questions): chunky, amber when chosen ---------- */
+/* ---------- Choice tiles (one-tap questions): chunky, light ink when chosen ---------- */
 .choice {
   display: grid;
   gap: var(--space-2);
@@ -631,11 +718,14 @@ p {
   box-shadow: 0 1px 0 var(--ledge);
 }
 
-/* Selection changes instantly: a fading answer reads as hesitation. */
+/*
+ * Selection changes instantly: a fading answer reads as hesitation. Chosen tiles use the light
+ * ink of the primary button, not amber: amber means Act and the mic (UX-12).
+ */
 .pill input:checked + span {
-  background: var(--amber);
-  color: var(--on-amber);
-  box-shadow: 0 var(--ledge-size) 0 var(--amber-ledge);
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 var(--ledge-size) 0 var(--primary-ledge);
 }
 
 .pill input:focus-visible + span {
@@ -808,7 +898,7 @@ p {
   padding: var(--space-2) var(--space-3);
   background: var(--bg);
   border-radius: var(--radius-sm);
-  resize: vertical;
+  resize: none;
 }
 
 /* Card tools are secondary: quiet until needed, so the cards stay the focus. */
@@ -1271,20 +1361,24 @@ p {
   overflow: visible;
 }
 
+/*
+ * The companion greets you when a screen opens, then rests: every animation ends within 5 s
+ * (WCAG 2.2.2), and an even number of alternating runs lands back where it started.
+ */
 .companion.animated .companion-body {
-  animation: companion-bob 2.8s ease-in-out infinite alternate;
+  animation: companion-bob 2.4s ease-in-out 2 alternate both;
   transform-origin: 50% 100%;
   transform-box: fill-box;
 }
 
 .companion.animated .companion-eye {
-  animation: companion-blink 4.5s infinite;
+  animation: companion-blink 4.5s 1 both;
   transform-box: fill-box;
   transform-origin: center;
 }
 
 .companion.animated .companion-halo {
-  animation: companion-glow 3s ease-in-out infinite alternate;
+  animation: companion-glow 2.4s ease-in-out 2 alternate both;
 }
 
 @keyframes companion-bob {
@@ -1465,4 +1559,84 @@ p {
 .dump:focus-visible {
   outline: none;
   border-color: var(--amber);
+}
+
+/*
+ * Forced colours (Windows contrast themes, A11Y-11). Shadows and fills disappear there, so
+ * controls get real borders and the chosen tile uses the system highlight.
+ */
+@media (forced-colors: active) {
+  .btn,
+  .pill span,
+  .text-input,
+  .dump,
+  .card textarea,
+  .way-out select {
+    border: 1px solid ButtonText;
+  }
+
+  .btn:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  .pill input:checked + span,
+  .btn[aria-pressed='true'],
+  .nav-btn[aria-current='page'],
+  .nav-btn[aria-current='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .check input {
+    appearance: auto;
+    width: 24px;
+    height: 24px;
+  }
+
+  .check input::before {
+    content: none;
+  }
+
+  .progress {
+    border: 1px solid CanvasText;
+  }
+
+  .progress-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/*
+ * Below 360 px the wordmark gives way first (A11Y-12, UX-16): a smaller size that still fits
+ * whole at 320 px, and an ellipsis rather than a clip if the browser's text is larger still.
+ */
+@media (max-width: 360px) {
+  .app-header > .brand {
+    display: block;
+    font-size: 14px;
+    line-height: 28px;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Read by screen readers, not shown: status announcements that have no visible place. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* An empty, always-mounted live region (FieldError) cancels the gap it would add. */
+.live-slot:empty {
+  margin-top: calc(var(--space-3) * -1);
 }

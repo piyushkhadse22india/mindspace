@@ -1,12 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
 import { hapticsEnabled, resetHapticsForTests } from '../lib/haptics';
 import { Button } from './Button';
 import { Card } from './Card';
 import { ChoiceGroup, defaultColumns } from './ChoiceGroup';
-import { Companion, type CompanionMood } from './Companion';
+import { AppHeader } from './AppHeader';
+import { Companion, MOUTHS, type CompanionMood } from './Companion';
+import { describedByError, FieldError } from './FieldError';
 import { GlowBackdrop } from './GlowBackdrop';
 import { HapticsSetting } from './HapticsSetting';
 import { ProgressBar } from './ProgressBar';
@@ -142,5 +145,74 @@ describe('Haptics (opt-in)', () => {
     });
     expect(hapticsEnabled()).toBe(true);
     expect(vibrate).toHaveBeenCalledWith(8);
+  });
+});
+
+describe('Companion moods (UX-13)', () => {
+  it('never draws a flat or downturned mouth, so no mood reads as glum', () => {
+    for (const [mood, d] of Object.entries(MOUTHS)) {
+      // A straight horizontal stroke ("h") is the glum, unimpressed line.
+      expect(d, mood).not.toMatch(/h/i);
+      // Each mouth's first curve bends downwards in SVG space (y grows down): a smile.
+      const curve = /q\s*([-\d.]+)\s+([-\d.]+)/i.exec(d);
+      expect(curve, mood).not.toBeNull();
+      expect(Number(curve?.[2]), mood).toBeGreaterThan(0);
+    }
+  });
+
+  it('draws curious as an open smile', () => {
+    const { container } = render(<Companion mood="curious" />);
+    const mouth = container.querySelector('.companion-mouth');
+    expect(mouth).toHaveAttribute('fill', '#1a1420');
+    expect(mouth?.getAttribute('d')).toMatch(/z$/);
+  });
+});
+
+describe('AppHeader', () => {
+  it('shows the glow by default, never on Help now, and not when plain (UX-3, UX-11)', () => {
+    const { container, rerender } = render(<AppHeader route="flow" onNavigate={vi.fn()} />);
+    expect(container.querySelector('.glow-backdrop')).not.toBeNull();
+    rerender(<AppHeader route="flow" onNavigate={vi.fn()} plain />);
+    expect(container.querySelector('.glow-backdrop')).toBeNull();
+    rerender(<AppHeader route="help" onNavigate={vi.fn()} />);
+    expect(container.querySelector('.glow-backdrop')).toBeNull();
+    // Help now itself is never plain-ed away.
+    rerender(<AppHeader route="flow" onNavigate={vi.fn()} plain />);
+    expect(screen.getByRole('button', { name: 'Help now' })).toBeInTheDocument();
+  });
+
+  it('hides History while locked, keeping Help now (UX-9)', () => {
+    resetLockState('locked');
+    render(<AppHeader route="flow" onNavigate={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'History' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Help now' })).toBeInTheDocument();
+    act(() => {
+      resetLockState('unlocked');
+    });
+    expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
+  });
+
+  it('shows where you are on Your data (QA-17)', () => {
+    resetLockState('disabled');
+    const { rerender } = render(<AppHeader route="data" onNavigate={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'History' })).toHaveAttribute('aria-current', 'true');
+    rerender(<AppHeader route="history" onNavigate={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'History' })).toHaveAttribute('aria-current', 'page');
+    rerender(<AppHeader route="flow" onNavigate={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'History' })).not.toHaveAttribute('aria-current');
+  });
+});
+
+describe('FieldError', () => {
+  it('keeps its live region mounted, and links the field only while there is an error', () => {
+    const { rerender } = render(<FieldError id="e" message={null} />);
+    const region = document.getElementById('e');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeEmptyDOMElement();
+    expect(describedByError('e', null)).toEqual({});
+    rerender(<FieldError id="e" message="The passcodes don’t match." />);
+    expect(document.getElementById('e')).toBe(region);
+    expect(region).toHaveTextContent('The passcodes don’t match.');
+    expect(describedByError('e', 'x')).toEqual({ 'aria-invalid': true, 'aria-describedby': 'e' });
   });
 });

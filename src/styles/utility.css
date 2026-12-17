@@ -35,11 +35,11 @@
   font-weight: var(--weight-medium);
 }
 
+/* Destructive: muted rose with its own ledge. Coral stays reserved for Help now (UX-18). */
 .screen .btn.danger {
-  background: var(--error);
-  color: var(--on-error);
-  border-color: var(--error);
-  box-shadow: 0 var(--ledge-size) 0 #b5574d;
+  background: var(--danger);
+  color: var(--on-danger);
+  box-shadow: 0 var(--ledge-size) 0 var(--danger-ledge);
 }
 
 /* ---------- History ---------- */
@@ -237,7 +237,7 @@
 
 /* Destructive area: the same calm card, marked by its heading colour, not by alarm. */
 .screen.data > .group.danger-zone h2 {
-  color: var(--error);
+  color: var(--danger);
 }
 
 /* ---------- Help now (safety-critical: plain, steady, highest contrast; no companion) ---------- */
@@ -393,9 +393,10 @@
   flex: 1;
 }
 
-/* Help stays the most obvious way out of the lock screen (hazard H-19). */
+/* Help stays the most obvious way out of the lock screen (hazard H-19). It may wrap, never clip. */
 .screen.lock .lock-help {
   min-height: 56px;
+  padding-block: var(--space-3);
   background: var(--help);
   color: var(--on-help);
   border-color: var(--help);
@@ -441,4 +442,28 @@
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
+}
+
+/* History: the way back to writing, and Your data, are always visible at the top (UX-10). */
+.history-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.history-top h1 {
+  margin-top: 0;
+}
+
+.history-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Safety plan while locked: the plan is readable, changing it waits for the passcode (SEC-2). */
+.screen.help .plan-locked {
+  color: var(--ink-soft);
 }
