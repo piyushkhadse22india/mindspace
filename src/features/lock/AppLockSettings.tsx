@@ -1,8 +1,15 @@
 import { useId, useRef, useState, type Ref } from 'react';
 import { describedByError, FieldError } from '../../components/FieldError';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
-import { changePasscode, disableAppLock, enableAppLock, lockNow } from '../../data/appLock';
+import {
+  changePasscode,
+  disableAppLock,
+  enableAppLock,
+  lockNow,
+  PasscodePausedError,
+} from '../../data/appLock';
 import { MIN_PASSCODE_LENGTH, WrongPasscodeError } from '../../lib/appLockCrypto';
+import { waitMessage } from './LockScreen';
 import { useLockStatus } from './useLockStatus';
 
 type Mode = 'idle' | 'change' | 'off';
@@ -99,7 +106,9 @@ export function AppLockSettings() {
         text:
           e instanceof WrongPasscodeError
             ? 'That passcode isn’t right.'
-            : 'Something went wrong. Nothing was changed; please try again.',
+            : e instanceof PasscodePausedError
+              ? waitMessage(e.waitMs)
+              : 'Something went wrong. Nothing was changed; please try again.',
       });
     } finally {
       setBusy(false);

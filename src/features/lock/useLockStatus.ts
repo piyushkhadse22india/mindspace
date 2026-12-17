@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { getLockStatus, lockNow, subscribeLock } from '../../data/appLock';
+import { getLockStatus, lockThisTab, subscribeLock } from '../../data/appLock';
 
 export function useLockStatus() {
   return useSyncExternalStore(subscribeLock, getLockStatus);
@@ -20,7 +20,7 @@ export function useAutoLock() {
         hiddenAt = Date.now();
         return;
       }
-      if (hiddenAt !== null && Date.now() - hiddenAt > AUTO_LOCK_AFTER_MS) lockNow();
+      if (hiddenAt !== null && Date.now() - hiddenAt > AUTO_LOCK_AFTER_MS) lockThisTab();
       hiddenAt = null;
     };
     document.addEventListener('visibilitychange', onVisibility);

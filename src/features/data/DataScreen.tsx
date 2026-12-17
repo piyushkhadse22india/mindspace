@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { describedByError, FieldError } from '../../components/FieldError';
-import { BackupContentError, exportBackup, restoreBackup } from '../../data/backup';
+import { BackupContentError, exportBackup, restoreBackupFile } from '../../data/backup';
 import { deleteEverything } from '../../data/history';
 import { getNightSetting, setNightSetting } from '../../data/settings';
 import type { NightSetting } from '../../domain/night';
@@ -161,7 +161,7 @@ function RestoreSection() {
     setBusy(true);
     setStatus(null);
     try {
-      const { added, skipped } = await restoreBackup(await file.text(), pass);
+      const { added, skipped } = await restoreBackupFile(file, pass);
       const addedText = `Added ${String(added)} ${added === 1 ? 'entry' : 'entries'}.`;
       const skippedText = skipped
         ? ` ${String(skipped)} ${skipped === 1 ? 'was' : 'were'} already here.`
