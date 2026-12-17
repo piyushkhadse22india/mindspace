@@ -6,7 +6,11 @@ export const BACKUP_FORMAT = 'mindspace-backup';
 export const BACKUP_VERSION = 1;
 export const DEFAULT_ITERATIONS = 600_000;
 export const MIN_ITERATIONS = 100_000;
-export const MAX_ITERATIONS = 10_000_000;
+/**
+ * Mindspace writes 600,000. The cap stops a crafted file from making a phone spend a minute on
+ * key derivation (SEC-11) while leaving room to raise the default later.
+ */
+export const MAX_ITERATIONS = 2_000_000;
 export const MIN_PASSPHRASE_LENGTH = 10;
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
@@ -141,8 +145,15 @@ function parseHeader(text: string): BackupFile {
   return f as unknown as BackupFile;
 }
 
+/** Checked before reading a picked file, so a huge file is never loaded into memory (SEC-11). */
+export function checkBackupFileSize(bytes: number): void {
+  if (bytes > MAX_BACKUP_BYTES) throw new BackupError('too-large');
+}
+
 export async function decryptBackup(text: string, passphrase: string): Promise<string> {
-  if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) throw new BackupError('too-large');
+  // UTF-8 never takes fewer bytes than UTF-16 code units, so this bound needs no re-encoding.
+  // (A real backup is plain ASCII; anything else fails the format checks below.)
+  checkBackupFileSize(text.length);
   const file = parseHeader(text);
   const salt = fromBase64(file.kdf.salt);
   const iv = fromBase64(file.cipher.iv);

@@ -7,3 +7,16 @@
 /src/domain/safetyPlan.ts @piyushkhadse22india
 /src/domain/phone.ts @piyushkhadse22india
 /src/data/safetyPlan.ts @piyushkhadse22india
+
+# Security-critical: encryption, the app lock, backups, the offline worker, CSP and the supply chain.
+/src/lib/appLockCrypto.ts @piyushkhadse22india
+/src/lib/backupCrypto.ts @piyushkhadse22india
+/src/data/appLock.ts @piyushkhadse22india
+/src/data/lockGuard.ts @piyushkhadse22india
+/src/data/backup.ts @piyushkhadse22india
+/src/pwa/ @piyushkhadse22india
+/vite.config.ts @piyushkhadse22india
+/eslint.config.js @piyushkhadse22india
+/.github/workflows/ @piyushkhadse22india
+/.npmrc @piyushkhadse22india
+/package-lock.json @piyushkhadse22india

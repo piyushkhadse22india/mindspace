@@ -1,7 +1,12 @@
-import { MAX_DUMP_LENGTH, type Dump } from '../domain/dump';
+import { MAX_DUMP_LENGTH, normaliseDumpText, type Dump } from '../domain/dump';
 import { isFeeling, MAX_STEP_LENGTH } from '../domain/feelings';
 import { MAX_THOUGHTS } from '../domain/split';
-import { decryptBackup, encryptBackup, DEFAULT_ITERATIONS } from '../lib/backupCrypto';
+import {
+  checkBackupFileSize,
+  decryptBackup,
+  encryptBackup,
+  DEFAULT_ITERATIONS,
+} from '../lib/backupCrypto';
 import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
@@ -110,6 +115,18 @@ function pick(
   return out;
 }
 
+/**
+ * Restored text goes through the same normalisation as a normal save (SEC-10): line endings,
+ * control and bidi-override characters, surrounding space. It must still be non-empty and fit.
+ */
+function cleanText(value: string, max: number, what: string, field: string): string {
+  const text = normaliseDumpText(value);
+  if (text.length === 0 || text.length > max) {
+    throw new BackupContentError(`A ${what} has an invalid ${field}`);
+  }
+  return text;
+}
+
 export function parsePayload(json: string): Payload {
   let raw: unknown;
   try {
@@ -129,11 +146,28 @@ export function parsePayload(json: string): Payload {
   ) {
     throw new BackupContentError('This backup is too large');
   }
+  const dumps = raw.dumps.map((d) => {
+    const dump = pick(d, DUMP_FIELDS, 'unload') as unknown as Dump & { id: number };
+    return { ...dump, text: cleanText(dump.text, MAX_DUMP_LENGTH, 'unload', 'text') };
+  });
+  // Thoughts point at their unload by id, so two unloads with one id can't be told apart.
+  if (new Set(dumps.map((d) => d.id)).size !== dumps.length) {
+    throw new BackupContentError('Two unloads in the backup share an id');
+  }
+  const thoughts = raw.thoughts.map((t) => {
+    const thought = pick(t, THOUGHT_FIELDS, 'thought') as unknown as Thought;
+    return {
+      ...thought,
+      text: cleanText(thought.text, MAX_DUMP_LENGTH, 'thought', 'text'),
+      step:
+        thought.step === null ? null : cleanText(thought.step, MAX_STEP_LENGTH, 'thought', 'step'),
+    };
+  });
   return {
     schemaVersion: raw.schemaVersion as number,
     exportedAt: finite(raw.exportedAt) ? (raw.exportedAt as number) : 0,
-    dumps: raw.dumps.map((d) => pick(d, DUMP_FIELDS, 'unload') as unknown as Dump & { id: number }),
-    thoughts: raw.thoughts.map((t) => pick(t, THOUGHT_FIELDS, 'thought') as unknown as Thought),
+    dumps,
+    thoughts,
   };
 }
 
@@ -141,7 +175,8 @@ const dumpKey = (d: Pick<Dump, 'createdAt' | 'text'>) => `${String(d.createdAt)}
 
 /**
  * Restores by merging: adds unloads (with their thoughts) that aren't already here.
- * Never overwrites or deletes. Returns how many unloads were added.
+ * Never overwrites or deletes. Returns how many unloads were added. Thoughts whose unload isn't
+ * in the file are left out (an export can hold such orphans, so they don't fail the restore).
  */
 export async function restoreBackup(
   fileText: string,
@@ -188,6 +223,19 @@ export async function restoreBackup(
       return newDumpId === undefined ? [] : [{ ...t, dumpId: newDumpId }];
     });
     await database.thoughts.bulkAdd(thoughts);
-    return { added: idMap.size, skipped };
+    return { added: toAdd.length, skipped };
   });
+}
+
+/**
+ * Restores from a picked file. Checks the size before reading it, so a huge file picked by
+ * mistake is refused without loading it (SEC-11).
+ */
+export async function restoreBackupFile(
+  file: Blob,
+  passphrase: string,
+  database: MindspaceDB = db,
+): Promise<{ added: number; skipped: number }> {
+  checkBackupFileSize(file.size);
+  return restoreBackup(await file.text(), passphrase, database);
 }

@@ -181,6 +181,17 @@ export function isSealed(value: string): boolean {
   return value.startsWith(SEALED_PREFIX);
 }
 
+/** The exact shape `sealText` produces: a 12-byte IV and at least a 16-byte GCM tag. */
+const SEALED_FORMAT = /^enc1:[A-Za-z0-9+/]{16}:[A-Za-z0-9+/]{22,}={0,2}$/;
+
+/**
+ * Stricter than `isSealed`: true only for the exact format of a sealed value. Used by the write
+ * guard, where text a person typed (even text starting with `enc1:`) must never look sealed.
+ */
+export function looksSealed(value: string): boolean {
+  return SEALED_FORMAT.test(value);
+}
+
 /** Encrypts one field value. `field` is bound as additional data, so values can't be swapped between fields. */
 export async function sealText(key: CryptoKey, field: string, plaintext: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));

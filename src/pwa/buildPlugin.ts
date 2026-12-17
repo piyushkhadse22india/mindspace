@@ -11,7 +11,7 @@ import type { Plugin, ResolvedConfig } from 'vite';
 export const SW_FILE = 'sw.js';
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
-/** Colours match the light theme tokens in src/styles/global.css. */
+/** Colours match the Direction D night background (--bg in src/styles/global.css), so the splash and status bar don't flash light (QA-14). */
 export function webManifest(base: string) {
   return {
     name: 'Mindspace',
@@ -22,8 +22,8 @@ export function webManifest(base: string) {
     scope: base,
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#f6f5fb',
-    theme_color: '#1b1e3a',
+    background_color: '#0f2233',
+    theme_color: '#0f2233',
     lang: 'en',
     icons: [
       { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -55,8 +55,31 @@ export function buildVersion(contents: readonly { path: string; data: Uint8Array
 }
 
 /**
+ * Same-origin URLs an index.html refers to through src="…" or href="…". The worker refuses a shell
+ * that refers to a file it didn't precache (a stale index.html from an older build), and the build
+ * fails if the fresh shell does, so the two can never disagree.
+ */
+export const SHELL_REFERENCE = /\s(?:src|href)="([^"]+)"/g;
+
+export function shellReferences(html: string, shellUrl: string): string[] {
+  const base = new URL(shellUrl);
+  const refs: string[] = [];
+  for (const match of html.matchAll(SHELL_REFERENCE)) {
+    const url = new URL(match[1] ?? '', base);
+    if (url.origin === base.origin) refs.push(url.origin + url.pathname);
+  }
+  return refs;
+}
+
+/**
  * The worker: cache-first for the app's own files, the cached app shell for navigations,
  * and an update that waits until the person chooses Reload (never mid-unload).
+ *
+ * Install is all-or-nothing (SEC-3): every file is fetched past the HTTP cache (`cache: 'reload'`),
+ * every response must be ok, and the shell must refer only to files in this build. If anything is
+ * missing the install fails, the new cache is deleted and the current version keeps running.
+ * Navigations fall back to the network whenever the cache isn't complete, so a missing file can
+ * never leave a blank screen (Help now included).
  */
 export function serviceWorkerSource(version: string, assets: readonly string[]): string {
   return `/* Mindspace service worker, generated at build time. Do not edit. */
@@ -65,10 +88,61 @@ const CACHE = 'mindspace-' + VERSION;
 const ASSETS = ${JSON.stringify(assets)};
 const scope = self.registration.scope;
 const toUrl = (path) => new URL(path, scope).href;
+const SHELL = toUrl('index.html');
+const ASSET_URLS = new Set(ASSETS.map(toUrl));
+const SHELL_REFERENCE = ${SHELL_REFERENCE.toString()};
+
+/** Fetches one file past the browser's HTTP cache; anything but a fresh 200 fails the install. */
+async function fetchFresh(url) {
+  const response = await fetch(new Request(url, { cache: 'reload', credentials: 'same-origin' }));
+  if (!response.ok || response.type === 'opaque') throw new Error('Precache failed: ' + url);
+  // A redirected response can't answer a navigation; store a clean copy of it instead.
+  if (!response.redirected) return response;
+  return new Response(await response.blob(), {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
+/** The shell must refer only to files of this build (catches a stale index.html from any cache). */
+async function checkShell(response) {
+  const html = await response.clone().text();
+  for (const match of html.matchAll(SHELL_REFERENCE)) {
+    const url = new URL(match[1], SHELL);
+    if (url.origin !== self.location.origin || !url.href.startsWith(scope)) continue;
+    if (!ASSET_URLS.has(url.origin + url.pathname)) throw new Error('Stale app shell: ' + url.href);
+  }
+}
+
+async function precache() {
+  const responses = await Promise.all(
+    [...ASSET_URLS].map(async (url) => [url, await fetchFresh(url)]),
+  );
+  for (const [url, response] of responses) if (url === SHELL) await checkShell(response);
+  // Nothing is stored until every file has arrived: a partial set never becomes the cache.
+  const cache = await caches.open(CACHE);
+  await Promise.all(responses.map(([url, response]) => cache.put(url, response)));
+}
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map(toUrl))));
+  event.waitUntil(
+    precache().catch(async (error) => {
+      await caches.delete(CACHE);
+      throw error;
+    }),
+  );
 });
+
+/** True once every file of this version is in the cache (remembered; checked again if not). */
+let complete = false;
+async function cacheComplete() {
+  if (complete) return true;
+  const cache = await caches.open(CACHE);
+  const keys = new Set((await cache.keys()).map((request) => request.url));
+  complete = [...ASSET_URLS].every((url) => keys.has(url));
+  return complete;
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
@@ -86,6 +160,18 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+/** The cached shell only when the whole version is cached; otherwise the network, then the shell. */
+async function navigate(request, options) {
+  const shell = await caches.match(SHELL, options);
+  if (shell && (await cacheComplete())) return shell;
+  try {
+    return await fetch(request);
+  } catch (error) {
+    if (shell) return shell;
+    throw error;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -94,13 +180,28 @@ self.addEventListener('fetch', (event) => {
   // Files are identical per URL, so ignore Vary: module scripts are requested with CORS
   // headers that the plain precache requests didn't have.
   const options = { cacheName: CACHE, ignoreVary: true };
-  const fromCache =
+  event.respondWith(
     request.mode === 'navigate'
-      ? caches.match(toUrl('index.html'), options)
-      : caches.match(request.url, options);
-  event.respondWith(fromCache.then((cached) => cached || fetch(request)));
+      ? navigate(request, options)
+      : caches.match(request.url, options).then((cached) => cached || fetch(request)),
+  );
 });
 `;
+}
+
+/** Fails the build if index.html refers to a same-origin file under the base that isn't precached. */
+export function assertShellComplete(html: string, base: string, assets: readonly string[]): void {
+  const origin = 'https://mindspace.invalid';
+  const scope = new URL(base, origin).href;
+  const known = new Set(assets.map((path) => new URL(path, scope).href));
+  const missing = shellReferences(html, new URL('index.html', scope).href).filter(
+    (url) => url.startsWith(scope) && !known.has(url),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `index.html refers to files the service worker won't precache: ${missing.join(', ')}`,
+    );
+  }
 }
 
 export function offlinePlugin(): Plugin {
@@ -132,6 +233,7 @@ export function offlinePlugin(): Plugin {
       if (!config) return;
       const outDir = resolve(config.root, config.build.outDir);
       const assets = precacheList(await listFiles(outDir));
+      assertShellComplete(await readFile(join(outDir, 'index.html'), 'utf8'), config.base, assets);
       const contents = await Promise.all(
         assets.map(async (path) => ({ path, data: await readFile(join(outDir, path)) })),
       );

@@ -2,21 +2,49 @@
 
 ## Data inventory
 
-| Data                                                                                      | Purpose                                 | Stored                                                                                 | Leaves the device?                                                                                        | Kept                                                                    |
-| ----------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Dump text                                                                                 | The core feature                        | IndexedDB                                                                              | No                                                                                                        | Until the person deletes it (History, or Your data → Delete everything) |
-| Draft text                                                                                | Not losing words                        | IndexedDB                                                                              | No                                                                                                        | Until saved or cleared                                                  |
-| Thought cards and sorting answers (influence, timing or feeling strength, chosen way out) | Separating and sorting (M2)             | IndexedDB                                                                              | No                                                                                                        | With their dump                                                         |
-| Responses: small step, planned time, feeling word, whether breathing was done             | Act, Plan, Soothe, Release (M3)         | IndexedDB                                                                              | No. A calendar file is created only when asked, and holds a generic title and the time, never the thought | With their dump                                                         |
-| Voice audio                                                                               | Speech to text                          | Not stored                                                                             | Yes, to the browser's speech service (Google/Apple), only after consent                                   | Per that vendor's policy                                                |
-| Voice consent (version, time)                                                             | Record of informed consent              | IndexedDB                                                                              | No                                                                                                        | Until site data is cleared                                              |
-| "Lighter than before?" answer (yes or no)                                                 | Knowing whether a session helped (R16)  | IndexedDB, on the unload                                                               | No                                                                                                        | With the unload                                                         |
-| Night mode setting                                                                        | Dimming late at night                   | IndexedDB                                                                              | No                                                                                                        | Until changed or deleted                                                |
-| Safety plan: a trusted person's name and phone number, up to three things that help       | Shown on Help now in a crisis (R13)     | IndexedDB settings; not encrypted by the app lock, so it can be read without unlocking | No                                                                                                        | Until edited, removed, or Delete everything                             |
-| App lock record: salt and wrapped data key, never the passcode                            | Unlocking the encrypted data (ADR 0009) | IndexedDB                                                                              | No                                                                                                        | Until the lock is turned off or everything is erased                    |
-| Backup file                                                                               | Keeping data safe, moving devices       | Wherever the person saves it                                                           | Only if the person moves it; always encrypted with their passphrase (ADR 0008)                            | Up to the person                                                        |
+| Data                                                                                      | Purpose                                 | Stored                                                                                 | Leaves the device?                                                                                        | Kept                                                                            |
+| ----------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Dump text                                                                                 | The core feature                        | IndexedDB                                                                              | No                                                                                                        | Until the person deletes it (History, or Your data → Delete everything)         |
+| Draft text                                                                                | Not losing words                        | IndexedDB                                                                              | No                                                                                                        | Until saved or cleared                                                          |
+| Thought cards and sorting answers (influence, timing or feeling strength, chosen way out) | Separating and sorting (M2)             | IndexedDB                                                                              | No                                                                                                        | With their dump                                                                 |
+| Responses: small step, planned time, feeling word, whether breathing was done             | Act, Plan, Soothe, Release (M3)         | IndexedDB                                                                              | No. A calendar file is created only when asked, and holds a generic title and the time, never the thought | With their dump                                                                 |
+| Voice audio                                                                               | Speech to text                          | Not stored                                                                             | Yes, to the browser's speech service (Google/Apple), only after consent                                   | Per that vendor's policy                                                        |
+| Voice consent (version, time)                                                             | Record of informed consent              | IndexedDB                                                                              | No                                                                                                        | Until site data is cleared                                                      |
+| "Lighter than before?" answer (yes or no)                                                 | Knowing whether a session helped (R16)  | IndexedDB, on the unload                                                               | No                                                                                                        | With the unload                                                                 |
+| Night mode setting                                                                        | Dimming late at night                   | IndexedDB                                                                              | No                                                                                                        | Until changed or deleted                                                        |
+| "Welcomed" flag (the first-run welcome was seen)                                          | Not showing the welcome again           | IndexedDB settings                                                                     | No                                                                                                        | Until everything is deleted                                                     |
+| Haptics setting (on or off)                                                               | Optional tiny vibration on answers      | IndexedDB settings                                                                     | No                                                                                                        | Until changed or deleted                                                        |
+| Wrong-passcode count and time of the last miss                                            | The growing pause between tries         | IndexedDB settings                                                                     | No                                                                                                        | Until the right passcode is entered, or everything is erased                    |
+| Safety plan: a trusted person's name and phone number, up to three things that help       | Shown on Help now in a crisis (R13)     | IndexedDB settings; not encrypted by the app lock, so it can be read without unlocking | No                                                                                                        | Until edited, removed, or Delete everything (kept by the forgot-passcode erase) |
+| App lock record: salt and wrapped data key, never the passcode                            | Unlocking the encrypted data (ADR 0009) | IndexedDB                                                                              | No                                                                                                        | Until the lock is turned off or everything is erased                            |
+| Backup file                                                                               | Keeping data safe, moving devices       | Wherever the person saves it                                                           | Only if the person moves it; always encrypted with their passphrase (ADR 0008)                            | Up to the person                                                                |
 
 Mindspace has no server, accounts, analytics, cookies or advertising.
+
+### What the app lock encrypts, and what stays readable
+
+With the app lock on, these are encrypted on the device: unload text, draft text, thought text and
+small steps. Everything else stays readable to anyone who copies this browser's files, without the
+passcode (ADR 0012, SEC-5):
+
+- when each unload, thought and response was made, and planned times;
+- sorting answers (influence, timing, intensity), the chosen way out, whether the step was done,
+  whether breathing was done, the "lighter" answer, and how an unload was entered (typed or voice);
+- the **feeling word** chosen in Soothe (a fixed label such as "anxious" or "ashamed");
+- every setting, including the safety plan.
+
+Turning the lock on rewrites existing text in encrypted form, but the browser can keep older copies
+of earlier plain text, and of deleted entries, in its files for a while until it compacts them
+(SEC-9). If privacy from someone who might copy the browser's files matters, turn the lock on
+before writing.
+
+### Erasing
+
+- **Your data → Delete everything** deletes every unload, thought, draft and setting, **including
+  the safety plan**.
+- **Forgot your passcode? → Erase everything** on the lock screen deletes the same, but **keeps the
+  safety plan**: it was never encrypted, and someone locked out in a hard moment must not lose
+  their trusted contact.
 
 ## Legal position (not legal advice)
 
@@ -41,8 +69,10 @@ Mindspace has no server, accounts, analytics, cookies or advertising.
 > have installed. Turn on App lock in Your data to require a passcode and keep your thoughts
 > encrypted on this device. If you forget the passcode, nobody can recover them, including us.
 >
-> **Deleting.** Delete any unload from History, or everything from Your data. Clearing this site's
-> data in your browser settings also deletes everything.
+> **Deleting.** Delete any unload from History, or everything from Your data (your safety plan
+> too). If you forget your passcode, you can erase everything except your safety plan. Clearing this
+> site's data in your browser settings deletes everything. Your browser may keep old copies in its
+> files for a while.
 >
 > **Backups.** Backup files are encrypted with a passphrase you choose. If you forget it, nobody can
 > open the backup, including us.

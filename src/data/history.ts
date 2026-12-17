@@ -1,6 +1,7 @@
 import type { Dump } from '../domain/dump';
 import type { Outcome } from '../domain/routing';
-import { openDump, openThought, resetLockState } from './appLock';
+import { isSafetyPlan } from '../domain/safetyPlan';
+import { forgetLockAfterErase, getLockStatus, openDump, openThought } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
 export interface HistoryEntry {
@@ -68,20 +69,41 @@ export async function deleteDump(dumpId: number, database: MindspaceDB = db): Pr
   });
 }
 
-/** Deletes every record Mindspace keeps on this device. */
-export async function deleteEverything(database: MindspaceDB = db): Promise<void> {
+export interface EraseOptions {
+  /**
+   * Keep the safety plan (QA-6). The lock screen's "Forgot your passcode?" erase keeps it: it is
+   * stored unencrypted by design, and someone locked out in distress must not lose their crisis
+   * contact. Your data → Delete everything removes it. Defaults to keeping it only while locked,
+   * which is exactly when the forgot-passcode erase is offered.
+   */
+  keepSafetyPlan?: boolean;
+}
+
+/** Deletes every record Mindspace keeps on this device (the safety plan only when asked to). */
+export async function deleteEverything(
+  database: MindspaceDB = db,
+  options: EraseOptions = {},
+): Promise<void> {
+  const keepSafetyPlan = options.keepSafetyPlan ?? getLockStatus() === 'locked';
   await database.transaction(
     'rw',
     [database.dumps, database.thoughts, database.drafts, database.settings],
     async () => {
+      const plan = keepSafetyPlan ? await database.settings.get('safetyPlan') : undefined;
       await Promise.all([
         database.dumps.clear(),
         database.thoughts.clear(),
         database.drafts.clear(),
         database.settings.clear(),
       ]);
+      if (plan && isSafetyPlan(plan.value)) await database.settings.put(plan);
     },
   );
-  // The app lock record is gone with the settings, so forget the key too.
-  resetLockState('disabled');
+  // The app lock record is gone with the settings, so forget the key here and in other tabs.
+  forgetLockAfterErase();
+}
+
+/** The lock screen's erase for a forgotten passcode: everything goes except the safety plan. */
+export function eraseAfterForgottenPasscode(database: MindspaceDB = db): Promise<void> {
+  return deleteEverything(database, { keepSafetyPlan: true });
 }

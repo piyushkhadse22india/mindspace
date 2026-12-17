@@ -1,6 +1,6 @@
 # 0008: Encrypted backup files with Web Crypto (PBKDF2 + AES-GCM)
 
-Date: 2026-12-16 · Status: Accepted
+Date: 2026-12-16 · Status: Accepted · Restore validation amended by [0012](0012-release-review-hardening.md)
 
 ## Context
 

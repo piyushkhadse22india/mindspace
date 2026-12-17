@@ -73,6 +73,11 @@ describe('backup encryption', () => {
       decryptBackup(JSON.stringify({ ...file, kdf: { ...file.kdf, iterations: 1e9 } }), PASS),
       'unsupported',
     );
+    // A crafted file can't make a phone spend a minute deriving a key (SEC-11).
+    await expectCode(
+      decryptBackup(JSON.stringify({ ...file, kdf: { ...file.kdf, iterations: 3e6 } }), PASS),
+      'unsupported',
+    );
     await expectCode(decryptBackup('x'.repeat(21 * 1024 * 1024), PASS), 'too-large');
   });
 });

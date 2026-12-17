@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          # No dependency cache in the release build: nothing restored from a cache can reach users.
       - run: npm ci
       # Never deploy code that fails its checks.
       - run: npm run check
