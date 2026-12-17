@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Companion, type CompanionMood } from '../../components/Companion';
 import { OUTCOMES, type Outcome } from '../../domain/routing';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
@@ -14,6 +14,11 @@ interface Props {
   /** The companion's mood beside the title (Direction D). Omit to show no companion. */
   companion?: CompanionMood;
   className?: string;
+  /**
+   * For steps with several screens (grounding): when this changes, focus moves to the heading
+   * again so keyboard and screen-reader users land on the new screen (WCAG 2.4.3).
+   */
+  focusKey?: string | number;
 }
 
 export function StepLayout({
@@ -24,8 +29,15 @@ export function StepLayout({
   outcome,
   companion,
   className,
+  focusKey,
 }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const lastFocusKey = useRef(focusKey);
+  useEffect(() => {
+    if (lastFocusKey.current === focusKey) return;
+    lastFocusKey.current = focusKey;
+    headingRef.current?.focus();
+  }, [focusKey, headingRef]);
   return (
     <section
       className={['screen', 'respond', className ?? ''].filter(Boolean).join(' ')}

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../data/db';
@@ -184,30 +184,173 @@ describe('Soothe', () => {
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
-    expect(await db.thoughts.get(id)).toMatchObject({ feeling: 'overwhelmed', breathed: true });
+    expect(await db.thoughts.get(id)).toMatchObject({
+      feeling: 'overwhelmed',
+      breathed: true,
+      grounded: null,
+    });
+  });
+
+  it('offers breathing and grounding as two equal choices, the feeling optional', async () => {
+    await setup('soothe');
+    expect(screen.getByRole('heading', { name: 'Name it, then settle' })).toHaveFocus();
+    const group = screen.getByRole('group', { name: /Then choose one/ });
+    const breathe = screen.getByRole('button', { name: 'Breathe for a minute' });
+    const ground = screen.getByRole('button', { name: 'Ground yourself' });
+    expect(group).toContainElement(breathe);
+    expect(group).toContainElement(ground);
+    // Same look, neither the default; each says what it is.
+    expect(breathe.className).toBe(ground.className);
+    expect(breathe).toHaveAccessibleDescription('Slow breaths: in for 4, out for 6.');
+    expect(ground).toHaveAccessibleDescription('Notice what’s around you, 5 to 1.');
+    expect(screen.getByRole('button', { name: 'Skip this step' })).toBeInTheDocument();
   });
 
   it('can skip the feeling word and stop breathing early', async () => {
     const user = userEvent.setup();
     const { id, onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Skip to breathing' }));
+    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
     await user.click(screen.getByRole('button', { name: 'Stop' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
-    expect(await db.thoughts.get(id)).toMatchObject({ feeling: null, breathed: false });
+    expect(await db.thoughts.get(id)).toMatchObject({
+      feeling: null,
+      breathed: false,
+      grounded: null,
+    });
   });
 
   it('a double tap on Stop saves once and moves on once (QA-2)', async () => {
     const user = userEvent.setup();
     const { onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Skip to breathing' }));
+    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
     await user.dblClick(screen.getByRole('button', { name: 'Stop' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
     await new Promise((r) => setTimeout(r, 50));
     expect(onDone).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
+  const steps = [
+    '5 things you can see',
+    '4 things you can feel',
+    '3 things you can hear',
+    '2 things you can smell',
+    '1 thing you can taste',
+  ];
+
+  it('walks all five senses, one per screen, and saves grounded with the feeling', async () => {
+    const user = userEvent.setup();
+    const { id, onDone } = await setup('soothe');
+    await user.click(screen.getByRole('radio', { name: 'Anxious' }));
+    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+
+    for (const [i, title] of steps.entries()) {
+      // Focus lands on each step's heading; the live region says where we are.
+      expect(screen.getByRole('heading', { name: title })).toHaveFocus();
+      expect(screen.getByText(`Step ${String(i + 1)} of 5`)).toHaveAttribute('aria-live', 'polite');
+      // The thought itself stays out of view: this is about the room, not the worry.
+      expect(screen.queryByText('Slides for Monday')).toBeNull();
+      const count = 5 - i;
+      const dots = within(screen.getByRole('group', { name: /Tap a dot/ })).getAllByRole('button');
+      expect(dots).toHaveLength(count);
+      expect(onDone).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: i === 4 ? 'Done' : 'Next' }));
+    }
+
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    expect(await db.thoughts.get(id)).toMatchObject({
+      feeling: 'anxious',
+      breathed: null,
+      grounded: true,
+    });
+  });
+
+  it('dots are optional toggles for counting, with no typing anywhere', async () => {
+    const user = userEvent.setup();
+    await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    const first = screen.getByRole('button', { name: 'Thing 1' });
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    await user.click(first);
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    await user.click(first);
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    // Next works without tapping any dot.
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: '4 things you can feel' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Thing 1' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('Skip this one moves on; skipping every sense saves grounded as false', async () => {
+    const user = userEvent.setup();
+    const { id, onDone } = await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    for (const title of steps) {
+      expect(screen.getByRole('heading', { name: title })).toHaveFocus();
+      await user.click(screen.getByRole('button', { name: 'Skip this one' }));
+    }
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    expect(await db.thoughts.get(id)).toMatchObject({ breathed: null, grounded: false });
+  });
+
+  it('Stop ends early on any step and saves grounded as false', async () => {
+    const user = userEvent.setup();
+    const { id, onDone } = await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Skip this one' }));
+    expect(screen.getByRole('heading', { name: '3 things you can hear' })).toHaveFocus();
+    await user.dblClick(screen.getByRole('button', { name: 'Stop' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(await db.thoughts.get(id)).toMatchObject({
+      feeling: null,
+      breathed: null,
+      grounded: false,
+    });
+  });
+
+  it('a failed save keeps the last step on screen so Done can be tried again', async () => {
+    const user = userEvent.setup();
+    const { id, onDone } = await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    for (let i = 0; i < 4; i++) await user.click(screen.getByRole('button', { name: 'Next' }));
+    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t save/);
+    expect(screen.getByRole('heading', { name: '1 thing you can taste' })).toBeInTheDocument();
+    expect(onDone).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    expect((await db.thoughts.get(id))?.grounded).toBe(true);
+  });
+
+  it('shows the companion calm and hidden from screen readers; the big number is decorative', async () => {
+    const user = userEvent.setup();
+    await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    const companion = document.querySelector('.grounding svg[data-mood]');
+    expect(companion).toHaveAttribute('data-mood', 'calm');
+    expect(companion).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('.ground-number')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
