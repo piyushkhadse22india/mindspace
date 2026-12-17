@@ -29,8 +29,22 @@ export default tseslint.config(
           message: 'Render text with JSX, never as HTML.',
         },
         {
-          selector: 'AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]',
+          selector: 'AssignmentExpression[left.property.name=/^(innerHTML|outerHTML|srcdoc)$/]',
           message: 'Use textContent; never write HTML from strings.',
+        },
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(insertAdjacentHTML|createContextualFragment|parseFromString)$/]',
+          message: 'Never parse or write HTML from strings.',
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          message: 'Never write HTML from strings.',
+        },
+        {
+          selector: "JSXAttribute[name.name='srcDoc']",
+          message: 'Never render HTML from strings.',
         },
       ],
       'no-eval': 'error',
