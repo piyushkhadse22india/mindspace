@@ -21,8 +21,8 @@ describe('web app manifest', () => {
       start_url: '/mindspace/',
       scope: '/mindspace/',
       display: 'standalone',
-      background_color: '#f6f5fb',
-      theme_color: '#1b1e3a',
+      background_color: '#0f2233',
+      theme_color: '#0f2233',
     });
     expect(m.icons.map((i) => i.src)).toEqual([
       'icons/icon-192.png',

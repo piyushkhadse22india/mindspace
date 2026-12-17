@@ -11,7 +11,7 @@ import type { Plugin, ResolvedConfig } from 'vite';
 export const SW_FILE = 'sw.js';
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
-/** Colours match the light theme tokens in src/styles/global.css. */
+/** Colours match the Direction D night background (--bg in src/styles/global.css), so the splash and status bar don't flash light (QA-14). */
 export function webManifest(base: string) {
   return {
     name: 'Mindspace',
@@ -22,8 +22,8 @@ export function webManifest(base: string) {
     scope: base,
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#f6f5fb',
-    theme_color: '#1b1e3a',
+    background_color: '#0f2233',
+    theme_color: '#0f2233',
     lang: 'en',
     icons: [
       { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
