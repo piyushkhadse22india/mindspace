@@ -1,6 +1,6 @@
 # 0010: A small generated service worker for install and offline
 
-Date: 2026-12-16 · Status: Accepted
+Date: 2026-12-16 · Status: Accepted · Install and navigation amended by [0012](0012-release-review-hardening.md)
 
 ## Context
 

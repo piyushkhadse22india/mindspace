@@ -1,7 +1,8 @@
 # Architecture decision records
 
 Each significant decision gets a short record: context, decision, consequences. Records are never
-edited after acceptance; a new record supersedes an old one.
+edited after acceptance; a new record supersedes or amends an old one, and the old one's status line
+points to it.
 
 | #                                           | Decision                                                  | Status   |
 | ------------------------------------------- | --------------------------------------------------------- | -------- |
@@ -16,3 +17,4 @@ edited after acceptance; a new record supersedes an old one.
 | [0009](0009-app-lock-encryption-at-rest.md) | App lock with encryption at rest                          | Accepted |
 | [0010](0010-offline-service-worker.md)      | A small generated service worker for install and offline  | Accepted |
 | [0011](0011-self-hosted-font.md)            | Self-hosted Nunito for Direction D                        | Accepted |
+| [0012](0012-release-review-hardening.md)    | Security hardening from the release review                | Accepted |

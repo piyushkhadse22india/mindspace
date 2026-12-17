@@ -1,6 +1,7 @@
 # 0004: No third-party code or requests at runtime; strict CSP
 
-Date: 2026-12-15 · Status: Accepted
+Date: 2026-12-15 · Status: Accepted · "System fonts only" superseded by [0011](0011-self-hosted-font.md)
+(Nunito is self-hosted and served from our own origin; no remote fonts)
 
 ## Context
 

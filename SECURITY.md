@@ -16,5 +16,9 @@ affect Mindspace users in a way we could mitigate.
 
 ## How we protect users
 
-See the [threat model](docs/security/threat-model.md): local-only storage, no third-party code at
-runtime, a strict Content Security Policy, pinned dependencies, CodeQL and Dependabot.
+See the [threat model](docs/security/threat-model.md): local-only storage, an optional app lock
+that encrypts private text at rest, passphrase-encrypted backups, no third-party code at runtime, a
+strict Content Security Policy, pinned dependencies, CodeQL and Dependabot. Known gaps, accepted
+risks and owner actions are listed there too. The most important one: the site currently shares
+its origin with any other GitHub Pages site on the same account (G-05), so please report issues in
+those sites that could reach Mindspace's storage.

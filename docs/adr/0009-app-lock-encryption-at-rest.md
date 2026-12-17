@@ -1,6 +1,7 @@
 # 0009: App lock with encryption at rest (PBKDF2-wrapped data key, AES-GCM per field)
 
-Date: 2026-12-16 · Status: Accepted
+Date: 2026-12-16 · Status: Accepted · Amended by [0012](0012-release-review-hardening.md) (several tabs,
+write guard, persisted pause, damaged record, safety plan on erase)
 
 ## Context
 
