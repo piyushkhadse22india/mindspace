@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_ITERATIONS, encryptBackup } from '../lib/backupCrypto';
-import { BackupContentError, exportBackup, parsePayload, restoreBackup } from './backup';
+import { BackupError, MAX_BACKUP_BYTES, MIN_ITERATIONS, encryptBackup } from '../lib/backupCrypto';
+import {
+  BackupContentError,
+  exportBackup,
+  parsePayload,
+  restoreBackup,
+  restoreBackupFile,
+} from './backup';
 import { db } from './db';
+import { getHistory } from './history';
 import { saveDump } from './dumps';
 import { saveResponse } from './responses';
 import { chooseOutcome, getThoughts, saveThoughts } from './thoughts';
@@ -107,5 +114,98 @@ describe('parsePayload', () => {
     [JSON.stringify({ schemaVersion: 3, dumps: 'nope', thoughts: [] }), 'not valid'],
   ])('rejects %s', (json, message) => {
     expect(() => parsePayload(json)).toThrow(message);
+  });
+});
+
+describe('restoring crafted or damaged files (SEC-10, SEC-11)', () => {
+  const dump = (id: number, text: string, createdAt = id) => ({
+    id,
+    text,
+    source: 'typed',
+    status: 'unsorted',
+    createdAt,
+  });
+  const thought = (dumpId: number, text: string, position = 0) => ({
+    dumpId,
+    position,
+    text,
+    influence: null,
+    timing: null,
+    intensity: null,
+    outcome: null,
+    tookSuggestion: null,
+    step: null,
+    stepDone: null,
+    plannedFor: null,
+    feeling: null,
+    breathed: null,
+    respondedAt: null,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  const fileOf = (dumps: unknown[], thoughts: unknown[]) =>
+    encryptBackup(JSON.stringify({ schemaVersion: 3, dumps, thoughts }), PASS, MIN_ITERATIONS);
+
+  it('refuses two unloads with one id instead of attaching thoughts to the wrong one', async () => {
+    const file = await fileOf(
+      [dump(7, 'dump A'), dump(7, 'dump B')],
+      [thought(7, 'belongs to A'), thought(7, 'belongs to B', 1)],
+    );
+    await expect(restoreBackup(file, PASS)).rejects.toBeInstanceOf(BackupContentError);
+    expect(await db.dumps.count()).toBe(0);
+    expect(await db.thoughts.count()).toBe(0);
+  });
+
+  it('normalises restored text like a normal save, and counts what it added', async () => {
+    const file = await fileOf(
+      [dump(1, '  dump A\u0007\r\nsecond line  '), dump(2, 'dump B')],
+      [thought(1, 'one\u0000 thought'), { ...thought(1, 'two', 1), step: ' Call\u009b them ' }],
+    );
+    expect(await restoreBackup(file, PASS)).toEqual({ added: 2, skipped: 0 });
+    const history = await getHistory();
+    const a = history.find((h) => h.dump.text.startsWith('dump A'));
+    expect(a?.dump.text).toBe('dump A\nsecond line');
+    expect(a?.thoughts.map((t) => [t.text, t.step])).toEqual([
+      ['one thought', null],
+      ['two', 'Call them'],
+    ]);
+  });
+
+  it('refuses text that is empty once normalised', async () => {
+    await expect(restoreBackup(await fileOf([dump(1, '\u0007 \u0008')], []), PASS)).rejects.toThrow(
+      'invalid text',
+    );
+    const blankStep = { ...thought(1, 'fine'), step: '  \u0000 ' };
+    await expect(restoreBackup(await fileOf([dump(1, 'fine')], [blankStep]), PASS)).rejects.toThrow(
+      'invalid step',
+    );
+  });
+
+  it('skips thoughts whose unload is not in the file', async () => {
+    const file = await fileOf([dump(1, 'only one')], [thought(1, 'kept'), thought(9, 'orphan')]);
+    expect(await restoreBackup(file, PASS)).toEqual({ added: 1, skipped: 0 });
+    expect((await db.thoughts.toArray()).map((t) => t.text)).toEqual(['kept']);
+  });
+
+  it('checks the file size before reading the file', async () => {
+    let read = false;
+    const huge = {
+      size: MAX_BACKUP_BYTES + 1,
+      text: () => {
+        read = true;
+        return Promise.resolve('');
+      },
+    } as unknown as Blob;
+    await expect(restoreBackupFile(huge, PASS)).rejects.toMatchObject({ code: 'too-large' });
+    await expect(restoreBackupFile(huge, PASS)).rejects.toBeInstanceOf(BackupError);
+    expect(read).toBe(false);
+  });
+
+  it('restores from a picked file', async () => {
+    await seed();
+    const text = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
+    const file = new Blob([text], { type: 'application/json' });
+    expect(await restoreBackupFile(file, PASS)).toEqual({ added: 2, skipped: 0 });
   });
 });
