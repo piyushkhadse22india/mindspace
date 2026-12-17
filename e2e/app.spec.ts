@@ -179,7 +179,7 @@ test('History: search, way out, delete; all accessible', async ({ page }) => {
 
   await page.getByRole('searchbox', { name: 'Search your thoughts' }).fill('rent');
   await expect(page.getByText('Exam results come out on Friday.')).toBeHidden();
-  await page.getByRole('button', { name: /^Delete from/ }).click();
+  await page.getByRole('button', { name: /^Delete the entry from/ }).click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('Nothing matches “rent”.')).toBeVisible();
@@ -211,7 +211,7 @@ test('Your data: real encrypted backup download and restore', async ({ page }) =
   await page.getByLabel('Backup file').setInputFiles(path);
   await page.getByLabel('Its passphrase').fill('correct horse battery');
   await page.getByRole('button', { name: 'Restore' }).click();
-  await expect(page.getByText('Added 1 unload.')).toBeVisible();
+  await expect(page.getByText('Added 1 entry.')).toBeVisible();
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page.getByText('A thought worth keeping safe.')).toBeVisible();
 });

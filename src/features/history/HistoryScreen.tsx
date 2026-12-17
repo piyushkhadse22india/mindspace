@@ -19,6 +19,8 @@ import '../../styles/utility.css';
 interface Props {
   onSort: (dumpId: number, separated: boolean) => void;
   onOpenData: () => void;
+  /** Back to writing. History is otherwise a dead end for a first-timer (UX-10). */
+  onPutDown?: () => void;
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -33,11 +35,27 @@ function thoughtTexts(t: Thought): string[] {
   return [t.text, t.step ?? '', t.feeling ?? '', t.outcome ? OUTCOMES[t.outcome].label : ''];
 }
 
+/** The first few words, so two entries made in the same minute still have different names. */
+export function snippet(text: string, words = 5): string {
+  const all = text.trim().split(/\s+/).filter(Boolean);
+  const start = all.slice(0, words).join(' ');
+  return all.length > words ? `${start}…` : start;
+}
+
+/** Moves focus to an element by id once it is on screen (after a confirm panel opens or closes). */
+function focusById(id: string) {
+  requestAnimationFrame(() => {
+    document.getElementById(id)?.focus();
+  });
+}
+
 /** A plain, searchable record of what was put down (spec M4). No feed, no counts of unfinished things. */
-export function HistoryScreen({ onSort, onOpenData }: Props) {
+export function HistoryScreen({ onSort, onOpenData, onPutDown }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const searchId = useId();
   const [query, setQuery] = useState('');
+  // One status line for the whole screen, mounted before it has anything to say (WCAG 4.1.3).
+  const [announcement, setAnnouncement] = useState('');
   const now = useMemo(() => new Date(), []);
   const history = useLiveQuery(getHistory, []);
   const comingUp = useLiveQuery(() => getComingUp(now), [now]);
@@ -49,11 +67,39 @@ export function HistoryScreen({ onSort, onOpenData }: Props) {
     ) ?? [];
   const plans = comingUp?.filter((t) => matchesQuery(thoughtTexts(t), words)) ?? [];
 
+  // After a delete, focus goes to the next entry (or the one before), never to the page body.
+  const afterDelete = (dumpId: number) => {
+    const at = entries.findIndex((e) => e.dump.id === dumpId);
+    const next = entries[at + 1] ?? entries[at - 1];
+    focusById(next ? `entry-${String(next.dump.id)}` : 'everything-title');
+    setAnnouncement('Deleted.');
+  };
+
   return (
     <section className="screen history" aria-labelledby="history-title">
-      <h1 id="history-title" ref={headingRef} tabIndex={-1}>
-        History
-      </h1>
+      <div className="history-top">
+        <h1 id="history-title" ref={headingRef} tabIndex={-1}>
+          History
+        </h1>
+        <div className="history-top-actions">
+          {onPutDown && (
+            <button type="button" className="btn small primary" onClick={onPutDown}>
+              Put something down
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn small"
+            onClick={onOpenData}
+            aria-label="Your data: backup, restore, app lock and night mode"
+          >
+            Your data
+          </button>
+        </div>
+      </div>
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
       <label htmlFor={searchId} className="field-label">
         Search your thoughts
       </label>
@@ -101,7 +147,9 @@ export function HistoryScreen({ onSort, onOpenData }: Props) {
       )}
 
       <section aria-labelledby="everything-title" className="group">
-        <h2 id="everything-title">Everything</h2>
+        <h2 id="everything-title" tabIndex={-1}>
+          Everything
+        </h2>
         {history === undefined ? (
           <p className="hint">Loading…</p>
         ) : history.length === 0 ? (
@@ -118,15 +166,18 @@ export function HistoryScreen({ onSort, onOpenData }: Props) {
         ) : (
           <ul className="plain-list">
             {entries.map((entry) => (
-              <Entry key={entry.dump.id} entry={entry} now={now} onSort={onSort} />
+              <Entry
+                key={entry.dump.id}
+                entry={entry}
+                now={now}
+                onSort={onSort}
+                onDeleted={afterDelete}
+                onAnnounce={setAnnouncement}
+              />
             ))}
           </ul>
         )}
       </section>
-
-      <button type="button" className="btn link" onClick={onOpenData}>
-        Your data: backup, restore and night mode
-      </button>
     </section>
   );
 }
@@ -135,20 +186,26 @@ function Entry({
   entry,
   now,
   onSort,
+  onDeleted,
+  onAnnounce,
 }: {
   entry: HistoryEntry;
   now: Date;
   onSort: (dumpId: number, separated: boolean) => void;
+  onDeleted: (dumpId: number) => void;
+  onAnnounce: (text: string) => void;
 }) {
   const { dump, thoughts } = entry;
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const when = dateFormat.format(dump.createdAt);
   const titleId = `entry-${String(dump.id)}`;
+  const deleteId = `entry-${String(dump.id)}-delete`;
+  const keepId = `entry-${String(dump.id)}-keep`;
 
   return (
     <li className="entry" aria-labelledby={titleId}>
-      <h3 id={titleId} className="entry-date">
+      <h3 id={titleId} className="entry-date" tabIndex={-1}>
         {when}
       </h3>
       {thoughts.length === 0 ? (
@@ -156,7 +213,7 @@ function Entry({
       ) : (
         <ol className="entry-thoughts">
           {thoughts.map((t) => (
-            <ThoughtRow key={t.id} thought={t} now={now} />
+            <ThoughtRow key={t.id} thought={t} now={now} onAnnounce={onAnnounce} />
           ))}
         </ol>
       )}
@@ -172,10 +229,12 @@ function Entry({
           <p>Delete this? It can&rsquo;t be undone.</p>
           <div className="actions">
             <button
+              id={keepId}
               type="button"
               className="btn"
               onClick={() => {
                 setConfirming(false);
+                focusById(deleteId);
               }}
             >
               Keep it
@@ -184,9 +243,13 @@ function Entry({
               type="button"
               className="btn danger"
               onClick={() => {
-                deleteDump(dump.id).catch(() => {
-                  setError('Couldn’t delete that. Please try again.');
-                });
+                deleteDump(dump.id)
+                  .then(() => {
+                    onDeleted(dump.id);
+                  })
+                  .catch(() => {
+                    setError('Couldn’t delete that. Please try again.');
+                  });
               }}
             >
               Delete
@@ -207,11 +270,14 @@ function Entry({
             </button>
           )}
           <button
+            id={deleteId}
             type="button"
             className="btn small link"
-            aria-label={`Delete from ${when}`}
+            aria-label={`Delete the entry from ${when}: “${snippet(dump.text)}”`}
             onClick={() => {
               setConfirming(true);
+              // The safe choice gets focus first.
+              focusById(keepId);
             }}
           >
             Delete
@@ -222,8 +288,18 @@ function Entry({
   );
 }
 
-function ThoughtRow({ thought, now }: { thought: Thought; now: Date }) {
+function ThoughtRow({
+  thought,
+  now,
+  onAnnounce,
+}: {
+  thought: Thought;
+  now: Date;
+  onAnnounce: (text: string) => void;
+}) {
   const selectId = useId();
+  const labelId = `${selectId}-label`;
+  const textId = `${selectId}-text`;
   const details: string[] = [];
   if (thought.step) details.push(`Step: ${thought.step}${thought.stepDone ? ' (done)' : ''}`);
   if (thought.plannedFor !== null)
@@ -233,17 +309,28 @@ function ThoughtRow({ thought, now }: { thought: Thought; now: Date }) {
 
   return (
     <li className="thought-row">
-      <p>{thought.text}</p>
+      <p id={textId}>{thought.text}</p>
       {details.length > 0 && <p className="hint">{details.join(' · ')}</p>}
       <div className="way-out">
-        <label htmlFor={selectId}>Way out</label>
+        <label id={labelId} htmlFor={selectId}>
+          Way out
+        </label>
+        {/* Named for its thought, so eight selects never all read "Way out" (A11Y-10). */}
         <select
           id={selectId}
+          aria-labelledby={`${labelId} ${textId}`}
           className={thought.outcome ? `outcome-${thought.outcome}` : undefined}
           value={thought.outcome ?? ''}
           onChange={(e) => {
             if (thought.id === undefined || !e.target.value) return;
-            void changeOutcome(thought.id, e.target.value as Outcome);
+            const outcome = e.target.value as Outcome;
+            changeOutcome(thought.id, outcome)
+              .then(() => {
+                onAnnounce(`Way out changed to ${OUTCOMES[outcome].label}.`);
+              })
+              .catch(() => {
+                onAnnounce('Couldn’t change that. Please try again.');
+              });
           }}
         >
           {thought.outcome === null && (

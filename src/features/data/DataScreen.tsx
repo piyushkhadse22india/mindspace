@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
+import { describedByError, FieldError } from '../../components/FieldError';
 import { BackupContentError, exportBackup, restoreBackup } from '../../data/backup';
 import { deleteEverything } from '../../data/history';
 import { getNightSetting, setNightSetting } from '../../data/settings';
@@ -10,11 +11,12 @@ import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../
 import { downloadTextFile } from '../../lib/download';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { HapticsSetting } from '../../components/HapticsSetting';
+import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import { AppLockSettings } from '../lock/AppLockSettings';
 import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
-  { value: 'auto', label: 'Automatic, 10 pm to 6 am' },
+  { value: 'auto', label: 'Automatic' },
   { value: 'off', label: 'Off' },
 ] as const satisfies readonly { value: NightSetting; label: string }[];
 
@@ -40,7 +42,8 @@ export function DataScreen() {
       <section className="group" aria-labelledby="night-title">
         <h2 id="night-title">Night mode</h2>
         <p className="hint">
-          Late at night, Mindspace dims and only saves. Sorting waits for the morning.
+          Late at night (10 pm to 6 am), Mindspace dims and only saves. Sorting waits for the
+          morning.
         </p>
         <ChoiceGroup
           legend="When to use night mode"
@@ -63,6 +66,7 @@ export function DataScreen() {
 function BackupSection() {
   const passId = useId();
   const confirmId = useId();
+  const mismatchId = useId();
   const [pass, setPass] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,6 +75,7 @@ function BackupSection() {
   const long = pass.length >= MIN_PASSPHRASE_LENGTH;
   const same = pass === confirm;
   const ready = long && same && !busy;
+  const mismatch = confirm.length > 0 && !same ? 'The passphrases don’t match.' : null;
 
   const backup = async () => {
     setBusy(true);
@@ -121,8 +126,9 @@ function BackupSection() {
         onChange={(e) => {
           setConfirm(e.target.value);
         }}
+        {...describedByError(mismatchId, mismatch)}
       />
-      {confirm.length > 0 && !same && <p className="error">The passphrases don&rsquo;t match.</p>}
+      <FieldError id={mismatchId} message={mismatch} />
       <div className="actions">
         <button
           type="button"
@@ -133,17 +139,17 @@ function BackupSection() {
           {busy ? 'Encrypting…' : 'Download encrypted backup'}
         </button>
       </div>
-      {status && (
-        <p className={status.ok ? 'hint' : 'error'} role="status">
-          {status.text}
-        </p>
-      )}
+      {/* Mounted before it has anything to say, so the result is announced (WCAG 4.1.3). */}
+      <p className={`${status?.ok === false ? 'error' : 'hint'} live-slot`} role="status">
+        {status?.text ?? ''}
+      </p>
     </section>
   );
 }
 
 function RestoreSection() {
   const fileId = useId();
+  const fileLabelId = useId();
   const passId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [pass, setPass] = useState('');
@@ -156,7 +162,7 @@ function RestoreSection() {
     setStatus(null);
     try {
       const { added, skipped } = await restoreBackup(await file.text(), pass);
-      const addedText = `Added ${String(added)} ${added === 1 ? 'unload' : 'unloads'}.`;
+      const addedText = `Added ${String(added)} ${added === 1 ? 'entry' : 'entries'}.`;
       const skippedText = skipped
         ? ` ${String(skipped)} ${skipped === 1 ? 'was' : 'were'} already here.`
         : '';
@@ -181,18 +187,29 @@ function RestoreSection() {
       <p className="hint">
         Adds anything from the backup that isn&rsquo;t already here. Nothing is overwritten.
       </p>
-      <label htmlFor={fileId} className="field-label">
+      <label id={fileLabelId} htmlFor={fileId} className="field-label">
         Backup file
       </label>
-      <input
-        id={fileId}
-        className="file-input"
-        type="file"
-        accept=".json,application/json"
-        onChange={(e) => {
-          setFile(e.target.files?.[0] ?? null);
-        }}
-      />
+      {/* The real file input lies over a D button, so the browser's own text never shows. */}
+      <div className="file-picker">
+        <span className="file-picker-control">
+          <input
+            id={fileId}
+            className="file-input"
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+            }}
+          />
+          <span className="btn small" aria-hidden="true">
+            Choose backup file
+          </span>
+        </span>
+        <span className="file-picker-name" aria-hidden="true">
+          {file ? file.name : 'No file yet'}
+        </span>
+      </div>
       <label htmlFor={passId} className="field-label">
         Its passphrase
       </label>
@@ -216,11 +233,10 @@ function RestoreSection() {
           {busy ? 'Restoring…' : 'Restore'}
         </button>
       </div>
-      {status && (
-        <p className={status.ok ? 'hint' : 'error'} role="status">
-          {status.text}
-        </p>
-      )}
+      {/* Mounted before it has anything to say, so the result is announced (WCAG 4.1.3). */}
+      <p className={`${status?.ok === false ? 'error' : 'hint'} live-slot`} role="status">
+        {status?.text ?? ''}
+      </p>
     </section>
   );
 }
@@ -256,6 +272,15 @@ function StorageSection() {
 function DeleteSection() {
   const [confirming, setConfirming] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // Focus follows the panel: Cancel (the safe choice) when it opens, the button when it closes.
+  const focusAfterRender = useFocusAfterRender();
+
+  const close = () => {
+    focusAfterRender(openRef);
+    setConfirming(false);
+  };
 
   const removeAll = async () => {
     try {
@@ -264,26 +289,21 @@ function DeleteSection() {
     } catch {
       setStatus('Couldn’t delete everything. Please try again.');
     }
-    setConfirming(false);
+    close();
   };
 
   return (
     <section className="group danger-zone" aria-labelledby="delete-title">
-      <h2 id="delete-title">Delete everything</h2>
+      <h2 id="delete-title">Start over</h2>
       {confirming ? (
         <div className="confirm confirm-panel" role="group" aria-label="Confirm delete everything">
           <p>
-            This deletes every unload, thought, plan and setting on this device. It can&rsquo;t be
-            undone. Make a backup first if you might want them.
+            This deletes every entry, with its thoughts, steps and plans, and every setting on this
+            device, including your safety plan. It can&rsquo;t be undone. Make a backup first if you
+            might want them.
           </p>
           <div className="actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                setConfirming(false);
-              }}
-            >
+            <button ref={cancelRef} type="button" className="btn" onClick={close}>
               Cancel
             </button>
             <button type="button" className="btn danger" onClick={() => void removeAll()}>
@@ -293,21 +313,21 @@ function DeleteSection() {
         </div>
       ) : (
         <button
+          ref={openRef}
           type="button"
           className="btn"
           onClick={() => {
             setStatus(null);
+            focusAfterRender(cancelRef);
             setConfirming(true);
           }}
         >
           Delete everything
         </button>
       )}
-      {status && (
-        <p className="hint" role="status">
-          {status}
-        </p>
-      )}
+      <p className="hint live-slot" role="status">
+        {status ?? ''}
+      </p>
     </section>
   );
 }
