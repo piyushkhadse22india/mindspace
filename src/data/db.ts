@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import type { Dump } from '../domain/dump';
 import type { Feeling } from '../domain/feelings';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
+import { lockGuard } from './lockGuard';
 
 export interface Draft {
   id: 'current';
@@ -52,6 +53,8 @@ export class MindspaceDB extends Dexie {
 
   constructor(name = 'mindspace') {
     super(name);
+    // App lock write guard (ADR 0009): no plain text while locked, no sealed text while unlocked.
+    this.use(lockGuard);
     this.version(1).stores({
       dumps: '++id, createdAt, status',
       drafts: 'id',

@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { isSealed, MIN_LOCK_ITERATIONS, WrongPasscodeError } from '../lib/appLockCrypto';
 import {
@@ -30,6 +31,17 @@ async function seed() {
   await saveResponse(first.id, { kind: 'plan', plannedFor: Date.now() + 86_400_000 });
   await saveDraft('half a thought', false);
   return dumpId;
+}
+
+/**
+ * Writes straight to storage, past the write guard: what an older version (before the guard)
+ * or someone editing the browser's files could have left behind.
+ */
+async function writeAroundGuard(dump: { text: string; createdAt: number }) {
+  const raw = new Dexie('mindspace');
+  await raw.open();
+  await raw.table('dumps').add({ ...dump, source: 'typed', status: 'unsorted' });
+  raw.close();
 }
 
 async function rawValues() {
@@ -104,12 +116,7 @@ describe('locked', () => {
 
   it('seals plain text left behind, on the next unlock', async () => {
     await enableAppLock(PASS, db, ITER);
-    await db.dumps.add({
-      text: 'written plain',
-      source: 'typed',
-      status: 'unsorted',
-      createdAt: 1,
-    });
+    await writeAroundGuard({ text: 'written plain', createdAt: 1 });
     lockNow();
     await unlock(PASS);
     expect((await rawValues()).every(isSealed)).toBe(true);
@@ -165,7 +172,7 @@ describe('backups and erasing with the lock on', () => {
     await seed();
     await enableAppLock(PASS, db, ITER);
     lockNow();
-    await deleteEverything();
+    await deleteEverything(db, { keepSafetyPlan: false });
     expect(getLockStatus()).toBe('disabled');
     expect(await db.settings.count()).toBe(0);
     await saveDump('fresh start', 'typed');
@@ -206,12 +213,7 @@ describe('text that happens to start with the sealed prefix', () => {
 
   it('a prefixed value that does not open is shown as text, not thrown, and turning off keeps it', async () => {
     await enableAppLock(PASS, db, ITER);
-    await db.dumps.add({
-      text: 'enc1:AAAA:BBBB',
-      source: 'typed',
-      status: 'unsorted',
-      createdAt: 1,
-    });
+    await writeAroundGuard({ text: 'enc1:AAAA:BBBB', createdAt: 1 });
     expect((await getHistory())[0]?.dump.text).toBe('enc1:AAAA:BBBB');
     await disableAppLock(PASS);
     expect((await db.dumps.toArray())[0]?.text).toBe('enc1:AAAA:BBBB');
