@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { removeSafetyPlan, saveSafetyPlan } from '../../data/safetyPlan';
 import {
   MAX_CONTACT_NAME,
@@ -8,6 +8,7 @@ import {
   type SafetyPlan,
   type SafetyPlanErrors,
 } from '../../domain/safetyPlan';
+import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { telHref } from './crisisResources';
 
@@ -19,10 +20,13 @@ export function SafetyPlanCard({
   plan,
   onEdit,
   focus,
+  editControl,
 }: {
   plan: SafetyPlan;
   onEdit: () => void;
   focus: boolean;
+  /** Replaces "Edit plan", e.g. while Mindspace is locked (SEC-2). Null shows nothing. */
+  editControl?: ReactNode;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -52,9 +56,13 @@ export function SafetyPlanCard({
           </ul>
         </>
       )}
-      <button type="button" className="btn small" onClick={onEdit}>
-        Edit plan
-      </button>
+      {editControl === undefined ? (
+        <button type="button" className="btn small" onClick={onEdit}>
+          Edit plan
+        </button>
+      ) : (
+        editControl
+      )}
     </section>
   );
 }
@@ -78,12 +86,27 @@ export function SafetyPlanEditor({
   const [errors, setErrors] = useState<SafetyPlanErrors>({});
   const [failed, setFailed] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useFocusAfterRender();
+  const [focusInvalid, setFocusInvalid] = useState(0);
+
+  // A11Y-6: after a failed save, focus the first field marked invalid so its error is read out;
+  // a plan-wide error (role="alert") is announced as it appears and focus goes to the name.
+  useEffect(() => {
+    if (focusInvalid === 0) return;
+    const form = formRef.current;
+    const first = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (first ?? form?.querySelector<HTMLElement>('input'))?.focus();
+  }, [focusInvalid]);
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result = validateSafetyPlan({ contactName: name, contactPhone: phone, helps });
     if (!result.ok) {
       setErrors(result.errors);
+      setFocusInvalid((n) => n + 1);
       return;
     }
     setErrors({});
@@ -109,6 +132,7 @@ export function SafetyPlanEditor({
 
   return (
     <form
+      ref={formRef}
       className="plan-editor"
       onSubmit={(e) => void save(e)}
       aria-labelledby="plan-editor-title"
@@ -210,10 +234,12 @@ export function SafetyPlanEditor({
           <p>Remove your plan from this device?</p>
           <div className="actions">
             <button
+              ref={keepRef}
               type="button"
               className="btn"
               onClick={() => {
                 setConfirmingRemove(false);
+                focusAfterRender(removeRef);
               }}
             >
               Keep it
@@ -230,10 +256,13 @@ export function SafetyPlanEditor({
           </button>
           {plan && (
             <button
+              ref={removeRef}
               type="button"
               className="btn"
               onClick={() => {
                 setConfirmingRemove(true);
+                // The safe choice gets focus first.
+                focusAfterRender(keepRef);
               }}
             >
               Remove plan

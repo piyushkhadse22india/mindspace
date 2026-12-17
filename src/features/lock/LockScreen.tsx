@@ -1,9 +1,10 @@
-import { useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { unlock } from '../../data/appLock';
 import { deleteEverything } from '../../data/history';
 import { WrongPasscodeError } from '../../lib/appLockCrypto';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { Companion } from '../../components/Companion';
+import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import '../../styles/utility.css';
 
 /** No lockout (someone in distress must never be shut out), only a growing pause after 3 misses. */
@@ -30,6 +31,17 @@ export function LockScreen({ onHelp }: Props) {
   const [waiting, setWaiting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [forgot, setForgot] = useState<'closed' | 'explain' | 'confirm'>('closed');
+  // Focus targets as the forgot panel opens and closes, so focus never falls to <body> (A11Y-2).
+  const inputRef = useRef<HTMLInputElement>(null);
+  const forgotRef = useRef<HTMLButtonElement>(null);
+  const forgotTitleRef = useRef<HTMLHeadingElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useFocusAfterRender();
+
+  const closeForgot = () => {
+    setForgot('closed');
+    focusAfterRender(forgotRef);
+  };
 
   useEffect(() => {
     if (!waiting) return;
@@ -62,6 +74,8 @@ export function LockScreen({ onHelp }: Props) {
       );
       if (delay) setWaiting(true);
       setBusy(false);
+      // Unlock was disabled while busy, which drops focus: back to the passcode field.
+      focusAfterRender(inputRef);
     }
   };
 
@@ -80,6 +94,7 @@ export function LockScreen({ onHelp }: Props) {
           Passcode
         </label>
         <input
+          ref={inputRef}
           id={inputId}
           className="text-input"
           type="password"
@@ -107,10 +122,12 @@ export function LockScreen({ onHelp }: Props) {
 
       {forgot === 'closed' && (
         <button
+          ref={forgotRef}
           type="button"
           className="btn link"
           onClick={() => {
             setForgot('explain');
+            focusAfterRender(forgotTitleRef);
           }}
         >
           Forgot your passcode?
@@ -118,21 +135,17 @@ export function LockScreen({ onHelp }: Props) {
       )}
       {forgot !== 'closed' && (
         <section className="notice" aria-labelledby="forgot-title">
-          <h2 id="forgot-title">If you&rsquo;ve forgotten it</h2>
+          <h2 id="forgot-title" ref={forgotTitleRef} tabIndex={-1}>
+            If you&rsquo;ve forgotten it
+          </h2>
           <p>
             Your passcode is the only key to what&rsquo;s saved here. Nobody can recover it,
-            including us. You can erase everything on this device and start over. A backup file can
-            be restored afterwards with its own passphrase.
+            including us. You can erase everything on this device except your safety plan, and start
+            over. A backup file can be restored afterwards with its own passphrase.
           </p>
           {forgot === 'explain' ? (
             <div className="actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setForgot('closed');
-                }}
-              >
+              <button type="button" className="btn" onClick={closeForgot}>
                 Keep trying
               </button>
               <button
@@ -140,6 +153,8 @@ export function LockScreen({ onHelp }: Props) {
                 className="btn"
                 onClick={() => {
                   setForgot('confirm');
+                  // The safe choice gets focus first.
+                  focusAfterRender(cancelRef);
                 }}
               >
                 Erase everything and start over
@@ -151,18 +166,14 @@ export function LockScreen({ onHelp }: Props) {
               role="group"
               aria-label="Confirm erase everything"
             >
+              {/* QA-6: the safety plan is kept (it sits outside the lock and protects in a crisis). */}
               <p>
-                This deletes every unload, thought, plan and setting on this device. It can&rsquo;t
-                be undone.
+                This deletes every entry, with its thoughts, steps and plans, and every setting on
+                this device. Your safety plan stays, so Help now still shows it. It can&rsquo;t be
+                undone.
               </p>
               <div className="actions">
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    setForgot('closed');
-                  }}
-                >
+                <button ref={cancelRef} type="button" className="btn" onClick={closeForgot}>
                   Cancel
                 </button>
                 <button
