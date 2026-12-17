@@ -111,10 +111,13 @@ not built yet: with no count and one line only, it waits for the M6 usability te
 - **Risk:** Low.
 - **RICE:** 40 × 1 × 70% ÷ 0.5 = **56**
 
-### F4 Quick capture: shortcut and share · Now
+### F4 Quick capture: shortcut and share · Now · Built (R20, ADR 0013)
 
 - **Problem:** Capture takes opening the app plus two taps. Finch's widget and DayTape's one-tap
   recording are faster.
+- **Built:** shortcut to `?capture=1`; text-only GET share target; shared text is appended to the
+  Unload draft (never saved until Put it down) and removed from the address; while locked it waits
+  in memory until unlock.
 - **Design:**
   - Add a manifest `shortcuts` entry, "Put something down", which opens Unload with focus in the box.
   - Add a `share_target`, so text shared from any app lands in a new draft.
@@ -125,9 +128,11 @@ not built yet: with no count and one line only, it waits for the M6 usability te
 - **Risk:** Low. Shared text is treated as untrusted plain text, which it already is.
 - **RICE:** 30 × 1 × 80% ÷ 0.5 = **48**
 
-### F5 Name your companion · Now
+### F5 Name your companion · Now · Built (R21)
 
 - **Problem:** The companion is the face of Direction D, but it isn't personal yet.
+- **Built:** set in Your data ("Your companion"), not on the welcome screen, so first run stays one
+  button. Greets on Welcome and Unload: "Hey, it's Pebble." by day, "Pebble's here." at night.
 - **Design:**
   - An optional name, set in the welcome screen or in Your data.
   - The companion uses it in its greetings: "Mo's here."
@@ -283,3 +288,6 @@ Approved for the first release after the Direction D redesign and the release re
 Deferred to Next, unchanged: edit or delete one thought (pulled forward if the release review finds it blocks people), gentle look-back, worry time, light theme, Hindi UI (after native-speaker clinical review of crisis wording), therapist summary.
 
 The not-to-build list above is adopted as product policy.
+
+Status (2026-12-17): 3 Quick capture and 5 Name your companion are built on `feat/capture-name`
+(R20, R21).
