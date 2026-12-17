@@ -70,6 +70,11 @@ const nullable =
   (v) =>
     v === null || check(v);
 const bool: Check = (v) => typeof v === 'boolean';
+/** A field newer than some backups: absent, null, or valid. */
+const optional =
+  (check: Check): Check =>
+  (v) =>
+    v === undefined || v === null || check(v);
 
 const DUMP_FIELDS: Record<keyof Dump, Check> = {
   id: int,
@@ -78,7 +83,7 @@ const DUMP_FIELDS: Record<keyof Dump, Check> = {
   status: oneOf('unsorted', 'sorted'),
   createdAt: finite,
   // Optional: backups made before this field existed don't have it.
-  lighter: (v) => v === undefined || v === null || typeof v === 'boolean',
+  lighter: optional(bool),
 };
 
 const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
@@ -98,6 +103,9 @@ const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
   // Optional: backups made before grounding existed don't have it.
   grounded: (v) => v === undefined || v === null || typeof v === 'boolean',
   respondedAt: nullable(finite),
+  // Optional: backups made before the plan check-in (PRD R17) don't have these.
+  checkIn: optional(oneOf('done', 'rested')),
+  checkInAt: optional(finite),
   createdAt: finite,
   updatedAt: finite,
 };

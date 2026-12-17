@@ -38,6 +38,8 @@ const PROGRESS_FIELDS = [
   'breathed',
   'grounded',
   'respondedAt',
+  'checkIn',
+  'checkInAt',
 ] as const satisfies readonly (keyof Thought)[];
 
 type Progress = Pick<Thought, (typeof PROGRESS_FIELDS)[number]>;
@@ -55,11 +57,13 @@ const NO_PROGRESS: Progress = {
   breathed: null,
   grounded: null,
   respondedAt: null,
+  checkIn: null,
+  checkInAt: null,
 };
 
 function progressOf(t: Thought): Progress {
   const out = { ...NO_PROGRESS } as Record<keyof Progress, unknown>;
-  for (const f of PROGRESS_FIELDS) out[f] = t[f];
+  for (const f of PROGRESS_FIELDS) out[f] = t[f] ?? null;
   return out as Progress;
 }
 
@@ -156,6 +160,8 @@ export async function chooseOutcome(
     breathed: null,
     grounded: null,
     respondedAt: null,
+    checkIn: null,
+    checkInAt: null,
     updatedAt: now(),
   });
   if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);

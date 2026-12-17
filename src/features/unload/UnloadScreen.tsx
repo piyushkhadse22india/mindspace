@@ -4,10 +4,11 @@ import { saveDump } from '../../data/dumps';
 import { hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
 import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain/dump';
 import { appendDictated, type DictationError } from '../../lib/speech';
-import { Companion } from '../../components/Companion';
+import { Companion, type CompanionMood } from '../../components/Companion';
 import { SpeechBubble } from '../../components/SpeechBubble';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { useDictation } from './useDictation';
+import { PlanCheckIn } from './PlanCheckIn';
 import { VoiceNotice } from './VoiceNotice';
 
 const DRAFT_SAVE_DELAY_MS = 400;
@@ -36,6 +37,8 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Set while the plan check-in card is open (PRD R17); otherwise the usual mood.
+  const [checkInMood, setCheckInMood] = useState<CompanionMood | null>(null);
 
   const onFinal = useCallback((dictated: string) => {
     setText((prev) => appendDictated(prev, dictated).slice(0, MAX_DUMP_LENGTH));
@@ -166,7 +169,7 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   return (
     <form className="screen unload" onSubmit={(e) => void submit(e)} aria-labelledby="unload-title">
       <div className="companion-row rise">
-        <Companion mood={night ? 'calm' : 'idle'} animated />
+        <Companion mood={night ? 'calm' : (checkInMood ?? 'idle')} animated />
         <SpeechBubble className="unload-bubble">
           <h1 id="unload-title" ref={headingRef} tabIndex={-1}>
             {night ? 'Still up? What’s on your mind?' : 'What’s on your mind?'}
@@ -178,6 +181,9 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
           </p>
         </SpeechBubble>
       </div>
+
+      {/* Daytime only: at night Unload is capture-only (spec M4). */}
+      {!night && <PlanCheckIn onMood={setCheckInMood} />}
 
       <div className="dump-card">
         <textarea

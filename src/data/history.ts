@@ -35,12 +35,16 @@ export async function getHistory(database: MindspaceDB = db): Promise<HistoryEnt
     }));
 }
 
-/** The Later list: planned thoughts from the start of today onwards, soonest first. */
+/**
+ * The Later list: planned thoughts from the start of today onwards, soonest first. A plan the
+ * person already came back to (Done or Let it rest, PRD R17) isn't coming up any more.
+ */
 export async function getComingUp(now: Date, database: MindspaceDB = db): Promise<Thought[]> {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const planned = await database.thoughts
     .where('plannedFor')
     .aboveOrEqual(startOfToday)
+    .filter((t) => t.checkIn == null)
     .sortBy('plannedFor');
   return Promise.all(planned.map(openThought));
 }
