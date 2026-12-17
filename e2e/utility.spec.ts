@@ -24,12 +24,22 @@ test('History empty state shows the companion with readable text', async ({ page
   await expectAccessible(page);
 });
 
-test('Help now and the safety check never show the companion (direction D rule)', async ({
+test('Help now and the safety check never show the companion or its name (direction D rule)', async ({
   page,
 }) => {
+  // A named companion greets on Unload, but its name never reaches the crisis screens (F5).
+  await expect(page.getByRole('textbox')).toBeVisible(); // the welcome is remembered
+  await page.goto('./#data');
+  await page.getByRole('textbox', { name: 'Companion’s name' }).fill('Pebble');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/^Saved\. Pebble will say hello/)).toBeVisible();
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: /Hey, it’s Pebble/ })).toBeVisible();
+
   await page.getByRole('button', { name: 'Help now' }).click();
   await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
   await expect(page.locator('main .companion')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Pebble');
   // The Tele-MANAS call is the coral primary action and does not animate.
   const call = page.getByRole('link', { name: 'Call 14416' });
   await expect(call).toHaveCSS('background-color', 'rgb(255, 143, 115)');
@@ -40,5 +50,6 @@ test('Help now and the safety check never show the companion (direction D rule)'
   await page.getByRole('button', { name: 'Put it down' }).click();
   await expect(page.getByRole('heading', { name: 'Can I check something?' })).toBeVisible();
   await expect(page.locator('main .companion')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Pebble');
   await expectAccessible(page);
 });

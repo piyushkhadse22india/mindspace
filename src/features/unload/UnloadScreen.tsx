@@ -1,7 +1,11 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
+import { takeLaunchCapture } from '../../app/launchCapture';
 import { loadDraft, saveDraft, saveDraftNow } from '../../data/drafts';
 import { saveDump } from '../../data/dumps';
-import { hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
+import { getCompanionName, hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
+import { appendCaptured } from '../../domain/capture';
+import { unloadGreeting } from '../../domain/companion';
 import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain/dump';
 import { appendDictated, type DictationError } from '../../lib/speech';
 import { Companion, type CompanionMood } from '../../components/Companion';
@@ -30,6 +34,9 @@ interface Props {
 export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const hintId = useId();
+  const questionId = useId();
+  const companionName = useLiveQuery(getCompanionName, []);
+  const greeting = unloadGreeting(companionName ?? null, night);
   const [text, setText] = useState('');
   const [typed, setTyped] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
@@ -39,6 +46,8 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   const [saveError, setSaveError] = useState<string | null>(null);
   // Set while the plan check-in card is open (PRD R17); otherwise the usual mood.
   const [checkInMood, setCheckInMood] = useState<CompanionMood | null>(null);
+  // Said once shared words land in the box (quick capture, ADR 0013).
+  const [captureNote, setCaptureNote] = useState('');
 
   const onFinal = useCallback((dictated: string) => {
     setText((prev) => appendDictated(prev, dictated).slice(0, MAX_DUMP_LENGTH));
@@ -46,7 +55,16 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   }, []);
   const dictation = useDictation(onFinal);
 
-  // Restore an unsent draft once.
+  // Where focus goes after the next render (A11Y-2). The shortcut and the share target put the
+  // cursor in the box, after the last word.
+  const focusAfter = useRef<'notice' | 'mic' | 'text' | 'text-end' | null>(null);
+  const [focusTick, setFocusTick] = useState(0);
+  const micRef = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+
+  // Restore an unsent draft once, then add anything the shortcut or share target brought in.
+  // Shared words go below the draft and are never saved as an entry: the person still presses
+  // Put it down. This screen only shows once the app is unlocked, so they are stored sealed.
   useEffect(() => {
     let cancelled = false;
     loadDraft()
@@ -59,7 +77,19 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
         // Storage unavailable (e.g. private mode): carry on without the draft.
       })
       .finally(() => {
-        if (!cancelled) setDraftLoaded(true);
+        if (cancelled) return;
+        const capture = takeLaunchCapture();
+        if (capture) {
+          if (capture.text) {
+            setText((current) => appendCaptured(current, capture.text));
+            setCaptureNote(
+              'What you shared is in the box. Read it over, then put it down when you’re ready.',
+            );
+          }
+          focusAfter.current = 'text-end';
+          setFocusTick((n) => n + 1);
+        }
+        setDraftLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -116,16 +146,19 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
 
   // The notice replaces the mic button and the mic comes back after it: move focus with them,
   // so it never falls to the page (A11Y-2).
-  const focusAfter = useRef<'notice' | 'mic' | 'text' | null>(null);
-  const micRef = useRef<HTMLButtonElement>(null);
-  const textRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const target = focusAfter.current;
     focusAfter.current = null;
     if (target === 'notice') document.getElementById('voice-notice-title')?.focus();
     else if (target === 'mic') micRef.current?.focus();
     else if (target === 'text') textRef.current?.focus();
-  }, [showVoiceNotice]);
+    else if (target === 'text-end' && textRef.current) {
+      const box = textRef.current;
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [showVoiceNotice, focusTick]);
 
   const startVoice = useCallback(async () => {
     const consented = await hasVoiceConsent().catch(() => false);
@@ -172,7 +205,11 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
         <Companion mood={night ? 'calm' : (checkInMood ?? 'idle')} animated />
         <SpeechBubble className="unload-bubble">
           <h1 id="unload-title" ref={headingRef} tabIndex={-1}>
-            {night ? 'Still up? What’s on your mind?' : 'What’s on your mind?'}
+            {greeting && <span className="bubble-greeting">{greeting}</span>}
+            {greeting && ' '}
+            <span id={questionId}>
+              {night ? 'Still up? What’s on your mind?' : 'What’s on your mind?'}
+            </span>
           </h1>
           <p id={hintId} className="hint">
             {night
@@ -192,7 +229,7 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
           className="dump"
           value={text}
           maxLength={MAX_DUMP_LENGTH}
-          aria-labelledby="unload-title"
+          aria-labelledby={questionId}
           aria-describedby={hintId}
           placeholder="Start anywhere…"
           autoComplete="off"
@@ -207,6 +244,10 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
         </div>
       </div>
 
+      {/* Mounted before it has anything to say, so the note is announced (WCAG 4.1.3). */}
+      <p className="hint live-slot capture-note" role="status">
+        {captureNote}
+      </p>
       {dictation.listening && (
         <p className="interim" aria-live="polite">
           {dictation.interim ? `Hearing: ${dictation.interim}` : 'Listening…'}

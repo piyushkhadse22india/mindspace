@@ -1,3 +1,4 @@
+import { isCompanionName, validateCompanionName } from '../domain/companion';
 import { isNightSetting, type NightSetting } from '../domain/night';
 import { db, type MindspaceDB } from './db';
 
@@ -44,4 +45,26 @@ export async function setNightSetting(
   database: MindspaceDB = db,
 ): Promise<void> {
   await database.settings.put({ key: 'nightMode', value: setting });
+}
+
+/* ---------- Name your companion (roadmap F5) ---------- */
+
+const COMPANION_NAME_KEY = 'companionName';
+
+/** The companion's name, or null when it has none (or the stored value isn't a valid name). */
+export async function getCompanionName(database: MindspaceDB = db): Promise<string | null> {
+  const row = await database.settings.get(COMPANION_NAME_KEY);
+  return isCompanionName(row?.value) ? row.value : null;
+}
+
+/** Saves a valid name (tidied) and returns it; throws on an invalid one. */
+export async function setCompanionName(raw: string, database: MindspaceDB = db): Promise<string> {
+  const result = validateCompanionName(raw);
+  if (!result.ok) throw new Error(`Invalid companion name: ${result.reason}`);
+  await database.settings.put({ key: COMPANION_NAME_KEY, value: result.name });
+  return result.name;
+}
+
+export async function clearCompanionName(database: MindspaceDB = db): Promise<void> {
+  await database.settings.delete(COMPANION_NAME_KEY);
 }

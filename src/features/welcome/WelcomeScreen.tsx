@@ -1,5 +1,8 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { Companion } from '../../components/Companion';
 import { SpeechBubble } from '../../components/SpeechBubble';
+import { getCompanionName } from '../../data/settings';
+import { welcomeGreeting } from '../../domain/companion';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 
 interface Props {
@@ -12,12 +15,15 @@ interface Props {
  */
 export function WelcomeScreen({ onStart }: Props) {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const greeting = welcomeGreeting(useLiveQuery(getCompanionName, []) ?? null);
   return (
     <section className="screen welcome" aria-labelledby="welcome-title">
       <div className="companion-row rise">
         <Companion mood="happy" animated />
         <SpeechBubble>
           <h1 id="welcome-title" ref={headingRef} tabIndex={-1} className="bubble-title">
+            {greeting && <span className="bubble-greeting">{greeting}</span>}
+            {greeting && ' '}
             Welcome to Mindspace
           </h1>
         </SpeechBubble>
