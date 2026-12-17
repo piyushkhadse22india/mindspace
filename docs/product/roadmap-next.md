@@ -49,6 +49,11 @@ Every feature must pass these filters:
 
 ### F1 Plan check-in · Now
 
+**Status:** built (`feat/checkin-cameback`, PRD R17). One card on Unload, daytime only, never while
+locked; oldest due plan first; Done and Let it rest are stored on the thought (`checkIn`,
+`checkInAt`), New time moves `plannedFor` with the Plan quick picks. After one is handled the next
+waits for the next visit to Unload, so a backlog never arrives as a queue. Shown in History.
+
 - **Problem:** Plan currently ends with a calendar file. When the chosen time arrives, the app doesn't
   bring the thought back, so it never truly closes.
 - **Evidence:** Worry postponement, which parks a worry until a set time, has small but consistent
@@ -67,6 +72,13 @@ Every feature must pass these filters:
 - **RICE:** 50 × 2 × 80% ÷ 1 = **80**
 
 ### F2 "This came back" (loop detection) · Now
+
+**Status:** built (`feat/checkin-cameback`, PRD R18), as the PM decision below narrowed it: one line
+on the closing screen after a sort, never a count, never on crisis screens or the post-crisis close,
+and off whenever the entry would trigger the safety check (earlier entries that would trigger it are
+never quoted). Match: at least 3 shared content words and Jaccard ≥ 0.5 after normalising
+(`src/domain/cameBack.ts`), over the last 200 entries. The off switch from the original design is
+not built yet: with no count and one line only, it waits for the M6 usability test.
 
 - **Problem:** Overthinkers loop, but each session starts from scratch.
 - **Evidence:** Every journal competitor surfaces recurring themes: Rosebud's memory, How We Feel's
