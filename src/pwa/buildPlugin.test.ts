@@ -4,10 +4,12 @@ import { join } from 'node:path';
 import { Script } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
+  assertShellComplete,
   buildVersion,
   listFiles,
   precacheList,
   serviceWorkerSource,
+  shellReferences,
   webManifest,
 } from './buildPlugin';
 
@@ -77,5 +79,216 @@ describe('service worker source', () => {
 
   it('is valid JavaScript (compiled, not run)', () => {
     expect(() => new Script(src)).not.toThrow();
+  });
+});
+
+/* ---------- The generated worker, run against fake caches and network (SEC-3) ---------- */
+
+const SCOPE = 'https://example.test/mindspace/';
+const at = (path: string) => new URL(path, SCOPE).href;
+const shell = (script: string) =>
+  `<html><head><script type="module" src="/mindspace/${script}"></script>` +
+  `<link rel="manifest" href="/mindspace/manifest.webmanifest"></head></html>`;
+
+type Listener = (event: Record<string, unknown>) => void;
+interface FakeResponse {
+  ok: boolean;
+  status: number;
+  body: string;
+}
+
+function makeWorker(
+  assets: string[],
+  network: (url: string) => FakeResponse | null,
+  version = 'v2',
+) {
+  const listeners = new Map<string, Listener>();
+  const stores = new Map<string, Map<string, Response>>();
+  const requests: { url: string; cache: string | undefined }[] = [];
+  const respond = (url: string): Response => {
+    const r = network(url);
+    if (!r) throw new TypeError('Failed to fetch');
+    return new Response(r.body, { status: r.status });
+  };
+  const store = (name: string) => {
+    let map = stores.get(name);
+    if (!map) {
+      map = new Map();
+      stores.set(name, map);
+    }
+    return map;
+  };
+  const caches = {
+    open: (name: string) => {
+      const map = store(name);
+      return Promise.resolve({
+        put: (url: string, response: Response) => {
+          map.set(url, response);
+          return Promise.resolve();
+        },
+        keys: () => Promise.resolve([...map.keys()].map((url) => ({ url }))),
+      });
+    },
+    keys: () => Promise.resolve([...stores.keys()]),
+    delete: (name: string) => Promise.resolve(stores.delete(name)),
+    match: (url: string, options: { cacheName: string }) =>
+      Promise.resolve(stores.get(options.cacheName)?.get(url)?.clone()),
+  };
+  class FakeRequest {
+    constructor(
+      readonly url: string,
+      readonly init?: { cache?: string },
+    ) {}
+  }
+  const context = {
+    self: {
+      registration: { scope: SCOPE },
+      location: { origin: new URL(SCOPE).origin },
+      addEventListener: (type: string, fn: Listener) => listeners.set(type, fn),
+      clients: { claim: () => Promise.resolve() },
+      skipWaiting: () => undefined,
+    },
+    caches,
+    fetch: (request: string | FakeRequest) => {
+      const url = typeof request === 'string' ? request : request.url;
+      requests.push({ url, cache: typeof request === 'string' ? undefined : request.init?.cache });
+      try {
+        return Promise.resolve(respond(url));
+      } catch (e) {
+        return Promise.reject(e as Error);
+      }
+    },
+    Request: FakeRequest,
+    Response,
+    URL,
+  };
+  new Script(serviceWorkerSource(version, assets)).runInNewContext(context);
+
+  const fire = async (type: string, extra: Record<string, unknown> = {}) => {
+    const pending: Promise<unknown>[] = [];
+    listeners.get(type)?.({
+      ...extra,
+      waitUntil: (p: Promise<unknown>) => pending.push(p),
+      respondWith: (p: Promise<unknown>) => pending.push(p),
+    });
+    return Promise.all(pending);
+  };
+  return {
+    stores,
+    requests,
+    install: () => fire('install'),
+    activate: () => fire('activate'),
+    navigate: async (path = '') => {
+      const [response] = await fire('fetch', {
+        request: { method: 'GET', url: at(path), mode: 'navigate' },
+      });
+      return (response as Response).text();
+    },
+  };
+}
+
+describe('generated service worker', () => {
+  const assets = ['assets/app-v2.js', 'index.html', 'manifest.webmanifest'];
+  const files: Record<string, string> = {
+    'assets/app-v2.js': 'js',
+    'index.html': shell('assets/app-v2.js'),
+    'manifest.webmanifest': '{}',
+  };
+  const fromBuild = (url: string): FakeResponse | null => {
+    // The host serves index.html for the scope URL itself.
+    const path = url.slice(SCOPE.length).split('#')[0] || 'index.html';
+    const body = files[path];
+    return body === undefined
+      ? { ok: false, status: 404, body: '' }
+      : { ok: true, status: 200, body };
+  };
+
+  it('precaches every file past the HTTP cache', async () => {
+    const sw = makeWorker(assets, fromBuild);
+    await sw.install();
+    expect(sw.requests.map((r) => r.url).sort()).toEqual(assets.map(at).sort());
+    expect(sw.requests.every((r) => r.cache === 'reload')).toBe(true);
+    expect([...(sw.stores.get('mindspace-v2')?.keys() ?? [])].sort()).toEqual(
+      assets.map(at).sort(),
+    );
+  });
+
+  it('fails the install and stores nothing when any file is missing', async () => {
+    const sw = makeWorker(assets, (url) =>
+      url.endsWith('manifest.webmanifest') ? { ok: false, status: 404, body: '' } : fromBuild(url),
+    );
+    await expect(sw.install()).rejects.toThrow(/Precache failed/);
+    expect(sw.stores.has('mindspace-v2')).toBe(false);
+  });
+
+  it('refuses a stale index.html that refers to an older build', async () => {
+    // The scenario in SEC-3: index.html from the previous deploy, assets from this one.
+    const sw = makeWorker(assets, (url) =>
+      url === at('index.html')
+        ? { ok: true, status: 200, body: shell('assets/app-v1.js') }
+        : fromBuild(url),
+    );
+    await expect(sw.install()).rejects.toThrow(/Stale app shell/);
+    expect(sw.stores.has('mindspace-v2')).toBe(false);
+  });
+
+  it('serves the cached shell offline once the whole version is cached', async () => {
+    let online = true;
+    const sw = makeWorker(assets, (url) => (online ? fromBuild(url) : null));
+    await sw.install();
+    await sw.activate();
+    online = false;
+    expect(await sw.navigate('#help')).toBe(files['index.html']);
+  });
+
+  it('goes to the network for navigations while the cache is incomplete', async () => {
+    const sw = makeWorker(assets, fromBuild);
+    await sw.install();
+    sw.stores.get('mindspace-v2')?.delete(at('assets/app-v2.js')); // evicted
+    sw.requests.length = 0;
+    expect(await sw.navigate()).toBe(files['index.html']);
+    expect(sw.requests.map((r) => r.url)).toEqual([at('')]);
+  });
+
+  it('falls back to the cached shell when the cache is incomplete and the network is down', async () => {
+    let online = true;
+    const sw = makeWorker(assets, (url) => (online ? fromBuild(url) : null));
+    await sw.install();
+    sw.stores.get('mindspace-v2')?.delete(at('assets/app-v2.js'));
+    online = false;
+    expect(await sw.navigate()).toBe(files['index.html']);
+  });
+
+  it('keeps the previous version when the new one fails to install', async () => {
+    const old = makeWorker(assets, fromBuild, 'v1');
+    await old.install();
+    const next = makeWorker(assets, () => null, 'v2');
+    // Same browser: the new worker sees the old cache.
+    for (const [name, map] of old.stores) next.stores.set(name, map);
+    await expect(next.install()).rejects.toThrow();
+    expect([...next.stores.keys()]).toEqual(['mindspace-v1']);
+  });
+});
+
+describe('app shell references', () => {
+  const html = shell('assets/a.js').replace(
+    '</head>',
+    '<link rel="icon" href="https://other.test/x.png"></head>',
+  );
+
+  it('lists same-origin files the shell refers to', () => {
+    expect(shellReferences(html, at('index.html'))).toEqual([
+      at('assets/a.js'),
+      at('manifest.webmanifest'),
+    ]);
+  });
+
+  it('fails the build when the shell refers to a file that is not precached', () => {
+    expect(() => {
+      assertShellComplete(html, '/mindspace/', ['assets/a.js', 'manifest.webmanifest']);
+    }).not.toThrow();
+    expect(() => {
+      assertShellComplete(html, '/mindspace/', ['manifest.webmanifest']);
+    }).toThrow(/assets\/a\.js/);
   });
 });
