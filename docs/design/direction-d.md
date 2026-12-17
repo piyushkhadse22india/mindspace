@@ -22,7 +22,7 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 2. **Tactile.** Raised things sit on a solid ledge and sink when pressed, so taps feel physical.
 3. **A companion, not a chatbot.** The pebble is decorative and never speaks for itself. Its words
    live in visible speech bubbles, and it never gives advice or reassurance.
-4. **Warm amber marks the main moment** (mic, chosen answer, progress). Outcome colours carry meaning only.
+4. **Warm amber marks the main moment** (mic, progress). Chosen tiles and ticked boxes use the light ink of the primary button, so amber never collides with Act. Outcome colours carry meaning only.
 5. **Help now stays plain.** It's a flat coral pill with no ledge, animation or companion.
 
 ## Tokens (in `src/styles/global.css`)
@@ -35,7 +35,7 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 | `--ledge`                               | `#0a1826`                               | Solid shadow under raised things                    |
 | `--ink` / `--ink-soft` / `--muted`      | `#eef3f7` / `#b7c7d4` / `#a9bccb`       | Text, AA on all surfaces                            |
 | `--primary` (+ `--primary-ledge`)       | `#eef3f7` (`#8fa5b8`)                   | Main action button                                  |
-| `--amber` (+ `--amber-ledge`)           | `#ffd48a` (`#b88f4e`)                   | Mic, chosen tile, progress                          |
+| `--amber` (+ `--amber-ledge`)           | `#ffd48a` (`#b88f4e`)                   | Mic, progress                                       |
 | `--help` / `--on-help`                  | `#ff8f73` / `#1a1420`                   | Help now only                                       |
 | `--act` `--plan` `--soothe` `--release` | `#ffd48a` `#9cbcff` `#8fe0c9` `#cbbcff` | Outcome fills (dark text) and outcome text on night |
 | `--*-tint`                              | dark mixes                              | Quiet outcome backgrounds                           |
@@ -54,7 +54,7 @@ Other tokens:
 | Component        | API                                                                                          | Notes                                                                                    |
 | ---------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `Button`         | `variant: 'primary' \| 'accent' \| 'quiet' \| 'link'`, `size: 'md' \| 'small'`, button props | Wraps `.btn`; `className="btn primary"` still works                                      |
-| `ChoiceGroup`    | unchanged API, plus `columns?`                                                               | Native radios drawn as chunky tiles; amber when chosen; opt-in haptic tap                |
+| `ChoiceGroup`    | unchanged API, plus `columns?`                                                               | Native radios drawn as chunky tiles; light ink when chosen; opt-in haptic tap            |
 | `Card`           | `className?`                                                                                 | Raised surface (`.d-card`)                                                               |
 | `SpeechBubble`   | `className?`                                                                                 | The companion's words; real text                                                         |
 | `ProgressBar`    | `value`, `max`, `label`                                                                      | `role="progressbar"` with its label                                                      |
@@ -104,6 +104,6 @@ default and turned on in Your data. Tiles call it when an answer is chosen.
 | Soothe                                   | Feeling tiles (`columns={3}`); breathing: the companion (or the orb) grows and shrinks with the breath; reduced motion shows words only                                                                                                  |
 | Release                                  | Canvas D-Release: the leaf on a night stream, lilac `GlowBackdrop`, companion `calm` on the bank, "Let it drift away"                                                                                                                    |
 | History                                  | Entries as raised cards; outcome shown as a small coloured chip; empty state with companion `idle`                                                                                                                                       |
-| Your data                                | Sections as raised cards; inputs inset; danger button coral-red with ledge                                                                                                                                                               |
+| Your data                                | Sections as raised cards; inputs inset; danger button muted rose (`--danger`) with ledge, never Help-now coral                                                                                                                           |
 | Help now, safety plan form, safety check | Plain, no companion and no glow; keep current layout and wording (safety-critical)                                                                                                                                                       |
 | Lock screen                              | Companion `sleepy` (static); passcode field inset; Help now reachable                                                                                                                                                                    |

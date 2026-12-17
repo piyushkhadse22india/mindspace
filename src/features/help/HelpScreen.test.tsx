@@ -1,6 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLockState } from '../../data/appLock';
 import { db } from '../../data/db';
 import { getSafetyPlan, removeSafetyPlan, saveSafetyPlan } from '../../data/safetyPlan';
 import { HelpScreen } from './HelpScreen';
@@ -10,6 +11,11 @@ const PLAN = {
   contactPhone: '+919876543210',
   helps: ['Walk outside', 'Music'],
 };
+
+// Most tests run with no app lock; the SEC-2 tests below set the lock state themselves.
+beforeEach(() => {
+  resetLockState('disabled');
+});
 
 describe('HelpScreen: safety plan (safety-critical)', () => {
   it('offers to make a plan below the helplines when there is none', async () => {
@@ -116,6 +122,102 @@ describe('HelpScreen: safety plan (safety-critical)', () => {
     await user.click(screen.getByRole('button', { name: 'Save plan' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t save your plan/);
     expect(screen.getByLabelText('Thing that helps 1')).toHaveValue('Music');
+  });
+});
+
+describe('HelpScreen: the plan while Mindspace is locked (SEC-2, H-20, H-21)', () => {
+  it('stays readable and callable, but changing it needs the passcode', async () => {
+    const user = userEvent.setup();
+    await saveSafetyPlan(PLAN);
+    resetLockState('locked');
+    const onBack = vi.fn();
+    render(<HelpScreen onBack={onBack} />);
+    const plan = await screen.findByRole('region', { name: 'Your plan' });
+    expect(within(plan).getByRole('link', { name: 'Call Asha' })).toHaveAttribute(
+      'href',
+      'tel:+919876543210',
+    );
+    expect(within(plan).getByText('Walk outside')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit plan' })).toBeNull();
+    // Unlocking goes through the lock screen (Back to Mindspace shows it).
+    await user.click(within(plan).getByRole('button', { name: 'Unlock to change your plan' }));
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Call 14416' })).toBeInTheDocument();
+  });
+
+  it('cannot make a new plan while locked either', async () => {
+    resetLockState('locked');
+    render(<HelpScreen onBack={vi.fn()} />);
+    expect(
+      await screen.findByRole('button', { name: 'Unlock to change your plan' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make a plan' })).toBeNull();
+  });
+
+  it('closes an open editor if Mindspace locks while it is open', async () => {
+    const user = userEvent.setup();
+    await saveSafetyPlan(PLAN);
+    render(<HelpScreen onBack={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit plan' }));
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+    act(() => {
+      resetLockState('locked');
+    });
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Call Asha' })).toBeInTheDocument();
+  });
+
+  it('shows no edit control while the lock state is still unknown', async () => {
+    await saveSafetyPlan(PLAN);
+    resetLockState('unknown');
+    render(<HelpScreen onBack={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: 'Call Asha' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit plan|Unlock to change/ })).toBeNull();
+  });
+});
+
+describe('HelpScreen: focus and errors in the plan editor (A11Y-2, A11Y-6)', () => {
+  it('moves focus to the first invalid field when saving fails validation', async () => {
+    const user = userEvent.setup();
+    render(<HelpScreen onBack={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Make a plan' }));
+    await user.type(screen.getByLabelText('Name'), 'Asha');
+    await user.type(screen.getByLabelText('Phone number'), 'call her');
+    await user.click(screen.getByRole('button', { name: 'Save plan' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Phone number')).toHaveFocus();
+    });
+  });
+
+  it('keeps focus on a control through remove, keep and removed', async () => {
+    const user = userEvent.setup();
+    await saveSafetyPlan(PLAN);
+    render(<HelpScreen onBack={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit plan' }));
+    await user.click(screen.getByRole('button', { name: 'Remove plan' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Keep it' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Remove plan' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Remove plan' }));
+    await user.click(screen.getByRole('button', { name: 'Remove plan' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Your plan' })).toHaveFocus();
+    });
+    expect(screen.getByRole('button', { name: 'Make a plan' })).toBeInTheDocument();
+  });
+
+  it('returns focus to "Your plan" when a new plan is cancelled', async () => {
+    const user = userEvent.setup();
+    render(<HelpScreen onBack={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Make a plan' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Your plan' })).toHaveFocus();
+    });
   });
 });
 

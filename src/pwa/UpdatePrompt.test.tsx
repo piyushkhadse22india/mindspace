@@ -40,4 +40,18 @@ describe('UpdatePrompt', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(apply).not.toHaveBeenCalled();
   });
+
+  it('waits while suppressed (Help now, the safety check), then shows (QA-7)', () => {
+    const apply = vi.fn();
+    const { rerender } = render(<UpdatePrompt suppressed />);
+    act(() => {
+      setUpdateReady(apply);
+    });
+    expect(screen.queryByRole('status')).toBeNull();
+    rerender(<UpdatePrompt suppressed={false} />);
+    expect(screen.getByRole('status')).toHaveTextContent('A new version of Mindspace is ready.');
+    rerender(<UpdatePrompt suppressed />);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(apply).not.toHaveBeenCalled();
+  });
 });

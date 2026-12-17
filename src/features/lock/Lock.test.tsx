@@ -35,10 +35,14 @@ describe('retryDelayMs', () => {
 
 describe('Lock screen', () => {
   it('hides everything private, on every view but Help now', async () => {
-    const user = userEvent.setup();
     expect(await lockedApp()).toHaveFocus();
     expect(screen.queryByRole('textbox', { name: /what’s on your mind/i })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'History' }));
+    // UX-9: no dead History tap while locked; the #history link still shows only the lock.
+    expect(screen.queryByRole('button', { name: 'History' })).toBeNull();
+    act(() => {
+      window.location.hash = '#history';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
     expect(screen.getByRole('heading', { name: 'Mindspace is locked' })).toBeInTheDocument();
     expect(screen.queryByText('A private worry about money')).toBeNull();
   });
@@ -101,6 +105,52 @@ describe('Lock screen', () => {
   });
 });
 
+describe('Lock screen: words and focus (QA-6, UX-23, A11Y-2)', () => {
+  it('says the safety plan stays when erasing, and never says "unload"', async () => {
+    const user = userEvent.setup();
+    await lockedApp();
+    await user.click(screen.getByRole('button', { name: 'Forgot your passcode?' }));
+    await user.click(screen.getByRole('button', { name: 'Erase everything and start over' }));
+    const confirm = screen.getByRole('group', { name: 'Confirm erase everything' });
+    expect(confirm).toHaveTextContent('Your safety plan stays');
+    expect(confirm).toHaveTextContent('every entry');
+    expect(screen.getByRole('main')).not.toHaveTextContent(/unload/i);
+  });
+
+  it('moves focus through the forgot panel and back, never to the page', async () => {
+    const user = userEvent.setup();
+    await lockedApp();
+    await user.click(screen.getByRole('button', { name: 'Forgot your passcode?' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'If you’ve forgotten it' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Keep trying' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Forgot your passcode?' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Forgot your passcode?' }));
+    await user.click(screen.getByRole('button', { name: 'Erase everything and start over' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Forgot your passcode?' })).toHaveFocus();
+    });
+  });
+
+  it('puts focus back in the passcode field after a wrong passcode', async () => {
+    const user = userEvent.setup();
+    await lockedApp();
+    await user.type(screen.getByLabelText('Passcode'), 'wrong passcode');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That passcode isn’t right.');
+    await waitFor(() => {
+      expect(screen.getByLabelText('Passcode')).toHaveFocus();
+    });
+  });
+});
+
 describe('App lock settings', () => {
   async function openData() {
     window.location.hash = '#data';
@@ -155,6 +205,34 @@ describe('App lock settings', () => {
     ).toBeInTheDocument();
     expect((await db.dumps.toArray())[0]?.text).toBe('Something private');
   }, 60_000);
+
+  it('links the mismatch error, and moves focus into and out of the forms (A11Y-2, A11Y-7)', async () => {
+    const user = userEvent.setup();
+    await openData();
+    const again = screen.getByLabelText('Type the new passcode again');
+    await user.type(screen.getByLabelText('New passcode'), 'correct horse');
+    await user.type(again, 'correct');
+    expect(again).toHaveAttribute('aria-invalid', 'true');
+    expect(again).toHaveAccessibleDescription('The passcodes don’t match.');
+
+    await enableAppLock(PASS, db, MIN_LOCK_ITERATIONS);
+    await user.click(await screen.findByRole('button', { name: 'Change passcode' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Current passcode')).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Change passcode' })).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Turn off app lock' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Current passcode')).toHaveFocus();
+    });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Turn off app lock' })).toHaveFocus();
+    });
+  });
 
   it('Lock now shows the lock screen', async () => {
     const user = userEvent.setup();

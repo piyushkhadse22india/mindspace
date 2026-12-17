@@ -42,10 +42,12 @@ function Eyes({ mood }: { mood: CompanionMood }) {
   );
 }
 
-const MOUTHS: Record<CompanionMood, string> = {
+/** Every mouth curves upwards: no mood may read as glum or judging (UX-13). */
+export const MOUTHS: Record<CompanionMood, string> = {
   idle: 'M43 62q6 5 12 0',
   happy: 'M41 61q8 8 16 0',
-  curious: 'M43 63h12',
+  // Curious: a soft, open smile, as if about to ask something kind.
+  curious: 'M43.5 61q5.5 1 11 0q-1 6.5-5.5 6.5t-5.5-6.5z',
   calm: 'M44 62q5 4 10 0',
   sleepy: 'M45 63q4 2 8 0',
 };
@@ -81,7 +83,25 @@ export function Companion({
           strokeLinecap="round"
         />
         <Eyes mood={mood} />
-        <path d={MOUTHS[mood]} fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+        <path
+          className="companion-mouth"
+          d={MOUTHS[mood]}
+          fill={mood === 'curious' ? INK : 'none'}
+          stroke={INK}
+          strokeWidth={mood === 'curious' ? 2 : 3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {mood === 'curious' && (
+          // One softly raised brow: interested, not puzzled.
+          <path
+            d="M55 40q5-4 10-1"
+            fill="none"
+            stroke={INK}
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+        )}
         {mood === 'sleepy' && (
           <path
             d="M76 14h8l-8 9h8"

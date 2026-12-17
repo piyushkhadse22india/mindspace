@@ -72,7 +72,7 @@ describe('History', () => {
     await seedSorted();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
-    const [first] = await screen.findAllByRole('combobox', { name: 'Way out' });
+    const [first] = await screen.findAllByRole('combobox', { name: /^Way out / });
     if (!first) throw new Error('no select');
     await user.selectOptions(first, 'Release');
     await waitFor(async () => {
@@ -87,7 +87,7 @@ describe('History', () => {
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
     const firstDelete = async () => {
-      const [button] = await screen.findAllByRole('button', { name: /^Delete from/ });
+      const [button] = await screen.findAllByRole('button', { name: /^Delete the entry from/ });
       if (!button) throw new Error('no delete');
       return button;
     };
@@ -192,7 +192,7 @@ describe('Your data', () => {
     await user.clear(screen.getByLabelText('Its passphrase'));
     await user.type(screen.getByLabelText('Its passphrase'), 'a long passphrase');
     await user.click(screen.getByRole('button', { name: 'Restore' }));
-    expect(await screen.findByText('Added 1 unload.')).toBeInTheDocument();
+    expect(await screen.findByText('Added 1 entry.')).toBeInTheDocument();
     expect(await db.thoughts.count()).toBe(2);
   }, 30_000);
 
@@ -222,7 +222,7 @@ describe('Your data', () => {
     const user = userEvent.setup();
     await openData(user);
     await waitFor(() => {
-      expect(screen.getByRole('radio', { name: 'Automatic, 10 pm to 6 am' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Automatic' })).toBeChecked();
     });
     await user.click(screen.getByRole('radio', { name: 'Off' }));
     await waitFor(async () => {

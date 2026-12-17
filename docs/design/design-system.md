@@ -35,7 +35,8 @@ end-to-end tests for all three themes.
 | `--primary` / `--on-primary` | ink / white       | light / dark     | warm light / dark | The one main button, selected answers |
 | `--help` / `--on-help`       | `#b93a1d` / white | `#ff9a7f` / ink  | `#ff9a7f` / ink   | **Help now only**                     |
 | `--focus`                    | `#3a63e8`         | `#8fa8ff`        | `#c9b2ff`         | Focus ring                            |
-| `--error` / `--on-error`     | `#a1261b` / white | `#ff9b91` / dark | `#ff9b91` / dark  | Errors, destructive confirm           |
+| `--error` / `--on-error`     | `#a1261b` / white | `#ff9b91` / dark | `#ff9b91` / dark  | Errors                                |
+| `--danger` / `--on-danger`   | —                 | `#e3a6b8` / dark | `#e3a6b8` / dark  | Destructive confirm (muted rose)      |
 
 Outcome colours (text colour plus a background tint): `--act`/`--act-tint`,
 `--plan`/`--plan-tint`, `--soothe`/`--soothe-tint`, `--release`/`--release-tint`. Act is amber,

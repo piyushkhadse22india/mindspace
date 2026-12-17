@@ -1,6 +1,15 @@
-import { useId, useState } from 'react';
-import { changePasscode, disableAppLock, enableAppLock, lockNow } from '../../data/appLock';
+import { useId, useRef, useState, type Ref } from 'react';
+import { describedByError, FieldError } from '../../components/FieldError';
+import { useFocusAfterRender } from '../../components/useFocusAfterRender';
+import {
+  changePasscode,
+  disableAppLock,
+  enableAppLock,
+  lockNow,
+  PasscodePausedError,
+} from '../../data/appLock';
 import { MIN_PASSCODE_LENGTH, WrongPasscodeError } from '../../lib/appLockCrypto';
+import { waitMessage } from './LockScreen';
 import { useLockStatus } from './useLockStatus';
 
 type Mode = 'idle' | 'change' | 'off';
@@ -11,11 +20,16 @@ function PasswordField({
   value,
   onChange,
   autoComplete,
+  inputRef,
+  error,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   autoComplete: 'new-password' | 'current-password';
+  inputRef?: Ref<HTMLInputElement>;
+  /** An error about this field: linked to it and announced (A11Y-7). */
+  error?: { id: string; message: string | null };
 }) {
   const id = useId();
   return (
@@ -32,7 +46,10 @@ function PasswordField({
         onChange={(e) => {
           onChange(e.target.value);
         }}
+        ref={inputRef}
+        {...(error ? describedByError(error.id, error.message) : {})}
       />
+      {error && <FieldError id={error.id} message={error.message} />}
     </>
   );
 }
@@ -46,12 +63,30 @@ export function AppLockSettings() {
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
+  const mismatchId = useId();
+  // Focus targets, so focus never falls to <body> when a form opens or closes (A11Y-2).
+  const firstFieldRef = useRef<HTMLInputElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  const offRef = useRef<HTMLButtonElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const focusAfterRender = useFocusAfterRender();
 
   const reset = () => {
     setCurrent('');
     setNext('');
     setAgain('');
     setMode('idle');
+  };
+
+  const open = (next: Mode) => {
+    setStatus(null);
+    setMode(next);
+    focusAfterRender(firstFieldRef);
+  };
+
+  const cancel = () => {
+    focusAfterRender(mode === 'off' ? offRef : changeRef);
+    reset();
   };
 
   const run = async (action: () => Promise<void>, done: string) => {
@@ -61,13 +96,19 @@ export function AppLockSettings() {
       await action();
       reset();
       setStatus({ ok: true, text: done });
+      // The form that had focus is gone: the result is the next sensible place.
+      focusAfterRender(statusRef);
     } catch (e) {
+      // The button was disabled while busy, which drops focus: go back to the passcode field.
+      focusAfterRender(mode === 'idle' ? statusRef : firstFieldRef);
       setStatus({
         ok: false,
         text:
           e instanceof WrongPasscodeError
             ? 'That passcode isn’t right.'
-            : 'Something went wrong. Nothing was changed; please try again.',
+            : e instanceof PasscodePausedError
+              ? waitMessage(e.waitMs)
+              : 'Something went wrong. Nothing was changed; please try again.',
       });
     } finally {
       setBusy(false);
@@ -75,7 +116,8 @@ export function AppLockSettings() {
   };
 
   const newOk = next.length >= MIN_PASSCODE_LENGTH && next === again;
-  const mismatch = again.length > 0 && next !== again;
+  const mismatch = again.length > 0 && next !== again ? 'The passcodes don’t match.' : null;
+  const mismatchError = { id: mismatchId, message: mismatch };
 
   return (
     <section className="group" aria-labelledby="app-lock-title">
@@ -103,8 +145,8 @@ export function AppLockSettings() {
             value={again}
             onChange={setAgain}
             autoComplete="new-password"
+            error={mismatchError}
           />
-          {mismatch && <p className="error">The passcodes don&rsquo;t match.</p>}
           <div className="actions">
             <button
               type="button"
@@ -133,21 +175,21 @@ export function AppLockSettings() {
                 Lock now
               </button>
               <button
+                ref={changeRef}
                 type="button"
                 className="btn"
                 onClick={() => {
-                  setStatus(null);
-                  setMode('change');
+                  open('change');
                 }}
               >
                 Change passcode
               </button>
               <button
+                ref={offRef}
                 type="button"
                 className="btn"
                 onClick={() => {
-                  setStatus(null);
-                  setMode('off');
+                  open('off');
                 }}
               >
                 Turn off app lock
@@ -161,6 +203,7 @@ export function AppLockSettings() {
                 value={current}
                 onChange={setCurrent}
                 autoComplete="current-password"
+                inputRef={firstFieldRef}
               />
               <PasswordField
                 label="New passcode"
@@ -173,10 +216,10 @@ export function AppLockSettings() {
                 value={again}
                 onChange={setAgain}
                 autoComplete="new-password"
+                error={mismatchError}
               />
-              {mismatch && <p className="error">The passcodes don&rsquo;t match.</p>}
               <div className="actions">
-                <button type="button" className="btn" onClick={reset}>
+                <button type="button" className="btn" onClick={cancel}>
                   Cancel
                 </button>
                 <button
@@ -197,9 +240,10 @@ export function AppLockSettings() {
                 value={current}
                 onChange={setCurrent}
                 autoComplete="current-password"
+                inputRef={firstFieldRef}
               />
               <div className="actions">
-                <button type="button" className="btn" onClick={reset}>
+                <button type="button" className="btn" onClick={cancel}>
                   Cancel
                 </button>
                 <button
@@ -220,11 +264,14 @@ export function AppLockSettings() {
           )}
         </>
       )}
-      {status && (
-        <p className={status.ok ? 'hint' : 'error'} role="status">
-          {status.text}
-        </p>
-      )}
+      <p
+        ref={statusRef}
+        className={`${status?.ok === false ? 'error' : 'hint'} live-slot`}
+        role="status"
+        tabIndex={-1}
+      >
+        {status?.text ?? ''}
+      </p>
     </section>
   );
 }

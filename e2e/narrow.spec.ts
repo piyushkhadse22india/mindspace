@@ -16,6 +16,11 @@ async function expectHelpOnScreen(page: Page, where: string) {
   expect(box.height, where).toBeGreaterThanOrEqual(44);
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(scrollWidth, `${where}: no sideways scroll`).toBeLessThanOrEqual(320);
+  // A11Y-12: the wordmark fits whole, never clipped to "mindspac". Measure with the real font.
+  await page.evaluate(() => document.fonts.ready);
+  const brand = page.getByRole('button', { name: 'Mindspace' });
+  const cut = await brand.evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(cut, `${where}: wordmark fits`).toBe(false);
 }
 
 test('Help now stays fully on screen at 320 px across the app', async ({ page }) => {

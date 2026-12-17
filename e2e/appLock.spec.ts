@@ -116,4 +116,9 @@ test('app lock: the safety plan stays readable on Help now while locked (H-19 wi
   await expect(plan.getByText('Call Asha and go for a walk')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
   await expectAccessible(page);
+
+  // SEC-2: whoever holds the locked phone can read and call, but not change the plan.
+  await expect(page.getByRole('button', { name: 'Edit plan' })).toHaveCount(0);
+  await plan.getByRole('button', { name: 'Unlock to change your plan' }).click();
+  await expect(page.getByRole('heading', { name: 'Mindspace is locked' })).toBeVisible();
 });
