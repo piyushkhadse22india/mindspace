@@ -298,9 +298,21 @@ p {
     gap: var(--space-1);
   }
 
-  .nav-btn,
-  .help-btn {
+  .nav .nav-btn,
+  .nav .help-btn {
     padding: 0 var(--space-3);
+  }
+}
+
+/* At the very narrowest phones, leave the wordmark room even before the web font arrives (A11Y-12). */
+@media (max-width: 340px) {
+  .app-header > .brand {
+    font-size: 16px;
+  }
+
+  .nav .nav-btn,
+  .nav .help-btn {
+    padding: 0 var(--space-2);
   }
 }
 
