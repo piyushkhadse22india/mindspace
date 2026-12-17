@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowReducer, initialFlow, type Flow } from './flow';
+import { flowReducer, initialFlow, isInSession, isPlainScreen, type Flow } from './flow';
 
 const summary = { act: 1, plan: 0, soothe: 0, release: 0 };
 
@@ -25,12 +25,13 @@ describe('flowReducer', () => {
     expect(flowReducer(check, { type: 'went-to-help' })).toEqual({
       screen: 'closed',
       summary: null,
+      afterCrisis: true,
     });
   });
 
   it('moves separate → sort → closed with a summary', () => {
     const sort = flowReducer({ screen: 'separate', dumpId: 2 }, { type: 'separated' });
-    expect(sort).toEqual({ screen: 'sort', dumpId: 2 });
+    expect(sort).toEqual({ screen: 'sort', dumpId: 2, at: null });
     expect(flowReducer(sort, { type: 'sorted', summary })).toEqual({
       screen: 'closed',
       summary,
@@ -42,6 +43,7 @@ describe('flowReducer', () => {
     expect(flowReducer(initialFlow, { type: 'resume', dumpId: 3, separated: true })).toEqual({
       screen: 'sort',
       dumpId: 3,
+      at: null,
     });
     expect(flowReducer(initialFlow, { type: 'resume', dumpId: 3, separated: false })).toEqual({
       screen: 'separate',
@@ -71,6 +73,7 @@ describe('flowReducer', () => {
     expect(flowReducer(check, { type: 'went-to-help' })).toEqual({
       screen: 'closed',
       summary: null,
+      afterCrisis: true,
     });
   });
 
@@ -91,5 +94,53 @@ describe('flowReducer', () => {
       screen: 'closed',
       summary: null,
     });
+  });
+
+  it('ignores a late "sorted" once the close is showing, keeping "Lighter than before?" (QA-2)', () => {
+    const closed = flowReducer(
+      { screen: 'sort', dumpId: 2, at: null },
+      { type: 'sorted', summary },
+    );
+    expect(closed).toEqual({ screen: 'closed', summary, sortedDumpId: 2 });
+    expect(flowReducer(closed, { type: 'sorted', summary })).toBe(closed);
+  });
+
+  it('remembers the card or step inside Sort (QA-1, QA-12)', () => {
+    const sort: Flow = { screen: 'sort', dumpId: 2, at: null };
+    expect(flowReducer(sort, { type: 'sort-at', at: { index: 1, view: 'step' } })).toEqual({
+      screen: 'sort',
+      dumpId: 2,
+      at: { index: 1, view: 'step' },
+    });
+    expect(flowReducer(initialFlow, { type: 'sort-at', at: { index: 1, view: 'card' } })).toBe(
+      initialFlow,
+    );
+  });
+
+  it('steps back one place at a time and never leaves mid-session (UX-2)', () => {
+    const step: Flow = { screen: 'sort', dumpId: 5, at: { index: 1, view: 'step' } };
+    const card1 = flowReducer(step, { type: 'back' });
+    expect(card1).toEqual({ screen: 'sort', dumpId: 5, at: { index: 1, view: 'card' } });
+    const card0 = flowReducer(card1, { type: 'back' });
+    expect(card0).toEqual({ screen: 'sort', dumpId: 5, at: { index: 0, view: 'card' } });
+    const separate = flowReducer(card0, { type: 'back' });
+    expect(separate).toEqual({ screen: 'separate', dumpId: 5 });
+    expect(flowReducer(separate, { type: 'back' })).toEqual(initialFlow);
+
+    const check: Flow = { screen: 'safety-check', dumpId: 5, night: false };
+    expect(flowReducer(check, { type: 'back' })).toBe(check);
+    expect(flowReducer({ screen: 'closed', summary }, { type: 'back' })).toEqual(initialFlow);
+    expect(flowReducer(initialFlow, { type: 'back' })).toBe(initialFlow);
+    const loading: Flow = { screen: 'sort', dumpId: 5, at: null };
+    expect(flowReducer(loading, { type: 'back' })).toBe(loading);
+  });
+
+  it('knows which screens are a session and which stay plain', () => {
+    expect(isInSession(initialFlow)).toBe(false);
+    expect(isInSession({ screen: 'separate', dumpId: 1 })).toBe(true);
+    expect(isPlainScreen({ screen: 'safety-check', dumpId: 1, night: false })).toBe(true);
+    expect(isPlainScreen({ screen: 'closed', summary: null, afterCrisis: true })).toBe(true);
+    expect(isPlainScreen({ screen: 'closed', summary: null })).toBe(false);
+    expect(isPlainScreen(initialFlow)).toBe(false);
   });
 });

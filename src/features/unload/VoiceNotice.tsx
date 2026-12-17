@@ -7,7 +7,9 @@ interface Props {
 export function VoiceNotice({ onAccept, onDecline }: Props) {
   return (
     <section className="notice" aria-labelledby="voice-notice-title">
-      <h2 id="voice-notice-title">Before you speak</h2>
+      <h2 id="voice-notice-title" tabIndex={-1}>
+        Before you speak
+      </h2>
       <p>
         Your browser turns your voice into text using its own online speech service (Google in
         Chrome, Apple in Safari). Mindspace never receives your audio, and the text is saved only on

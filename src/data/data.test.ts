@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { db } from './db';
 import { loadDraft, saveDraft } from './drafts';
-import { DumpValidationError, recordLighter, saveDump } from './dumps';
+import { DumpValidationError, getLighter, recordLighter, saveDump } from './dumps';
 import { hasVoiceConsent, recordVoiceConsent, VOICE_NOTICE_VERSION } from './settings';
 import { MAX_DUMP_LENGTH } from '../domain/dump';
 
@@ -73,13 +73,14 @@ describe('voice consent', () => {
 });
 
 describe('recordLighter', () => {
-  it('stores the answer on the unload and refuses unknown unloads', async () => {
+  it('stores the first answer only, and refuses unknown unloads (asked once, QA-2)', async () => {
     const id = await saveDump('A worry', 'typed');
     expect((await db.dumps.get(id))?.lighter).toBeUndefined();
+    expect(await getLighter(id)).toBeNull();
     await recordLighter(id, true);
     expect((await db.dumps.get(id))?.lighter).toBe(true);
     await recordLighter(id, false);
-    expect((await db.dumps.get(id))?.lighter).toBe(false);
+    expect(await getLighter(id)).toBe(true);
     await expect(recordLighter(424242, true)).rejects.toThrow();
   });
 });

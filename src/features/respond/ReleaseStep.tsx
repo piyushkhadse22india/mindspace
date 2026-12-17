@@ -1,59 +1,56 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Companion } from '../../components/Companion';
 import { GlowBackdrop } from '../../components/GlowBackdrop';
 import { saveResponse } from '../../data/responses';
-import { prefersReducedMotion } from '../../lib/motion';
-import { SAVE_ERROR, StepLayout } from './StepLayout';
+import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
 
 interface Props {
   thoughtId: number;
   thought: string;
   onDone: () => void;
+  onSkip: () => void;
 }
 
-/** How long the leaf drifts before the flow moves on (shorter when motion is reduced). */
-export const DRIFT_MS = 2200;
-export const DRIFT_REDUCED_MS = 900;
-
 /**
- * Release (Direction D): the thought rides a leaf on a night stream, and "Let it rest" lets the
+ * Release (Direction D): the thought rides a leaf on a night stream, and "Release it" lets the
  * stream carry it off: a picture of decentering ("leaves on a stream"). The companion watches
- * calmly from the bank. Saving happens first; the drift is only the goodbye.
+ * calmly from the bank. Saving happens first; the drift is only the goodbye. Nothing moves on by
+ * itself: the person continues when they're ready (WCAG 2.2.1, A11Y-8).
  */
-export function ReleaseStep({ thoughtId, thought, onDone }: Props) {
+export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [released, setReleased] = useState(false);
-  // Continue and the drift timer must never both move on.
+  const continueRef = useRef<HTMLButtonElement>(null);
+  // "Release it" saves once; Continue moves on once.
+  const busy = useRef(false);
   const finished = useRef(false);
-  const finish = useCallback(() => {
-    if (finished.current) return;
-    finished.current = true;
-    onDone();
-  }, [onDone]);
 
   const release = async () => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       await saveResponse(thoughtId, { kind: 'release' });
       setReleased(true);
     } catch {
+      busy.current = false;
       setError(SAVE_ERROR);
     }
   };
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    onDone();
+  };
 
-  // After the leaf has drifted off, carry on as before.
+  // The button that was pressed is replaced: keep focus on the next thing to do (A11Y-2).
   useEffect(() => {
-    if (!released) return;
-    const timer = setTimeout(finish, prefersReducedMotion() ? DRIFT_REDUCED_MS : DRIFT_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [released, finish]);
+    if (released) continueRef.current?.focus();
+  }, [released]);
 
   return (
-    <StepLayout title="Put it on a leaf" error={error} outcome="release" className="release">
+    <StepLayout title="Let it drift away" error={error} outcome="release" className="release">
       <GlowBackdrop tone="lilac" />
       <p className="calm">I&rsquo;m noticing the thought that&hellip;</p>
-      <p className="hint">Watch it drift downstream. You don&rsquo;t have to follow it.</p>
 
       <div className="stream" data-released={released ? 'true' : 'false'}>
         <svg
@@ -99,6 +96,7 @@ export function ReleaseStep({ thoughtId, thought, onDone }: Props) {
         </div>
       </div>
 
+      <p className="hint">Watch it drift downstream. You don&rsquo;t have to follow it.</p>
       <div aria-live="polite">
         {released && (
           <div className="released rise">
@@ -108,18 +106,18 @@ export function ReleaseStep({ thoughtId, thought, onDone }: Props) {
         )}
       </div>
 
-      <div className="actions">
+      <div className="actions step-actions">
         {released ? (
-          <button type="button" className="btn primary" onClick={finish}>
+          <button ref={continueRef} type="button" className="btn primary" onClick={finish}>
             Continue
           </button>
         ) : (
           <>
-            <button type="button" className="btn" onClick={onDone}>
-              Not now
-            </button>
             <button type="button" className="btn release-btn" onClick={() => void release()}>
-              Let it rest
+              Release it
+            </button>
+            <button type="button" className="btn" onClick={onSkip}>
+              {SKIP_LABEL}
             </button>
           </>
         )}

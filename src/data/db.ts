@@ -5,7 +5,8 @@ import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { lockGuard } from './lockGuard';
 
 export interface Draft {
-  id: 'current';
+  /** 'current': the Unload box. 'separate': the working thought cards (src/data/drafts.ts). */
+  id: 'current' | 'separate';
   text: string;
   usedVoice: boolean;
   updatedAt: number;

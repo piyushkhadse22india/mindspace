@@ -126,6 +126,18 @@ describe('History', () => {
     expect(await screen.findByText('Felt lighter afterwards.')).toBeInTheDocument();
   });
 
+  it('UX-10: History offers a clear way back to put something down', async () => {
+    const user = userEvent.setup();
+    await saveDump('An earlier worry', 'typed');
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'History' }));
+    await user.click(await screen.findByRole('button', { name: 'Put something down' }));
+    expect(
+      await screen.findByRole('textbox', { name: /what’s on your mind/i }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+  });
+
   it('shows a calm empty state', async () => {
     const user = userEvent.setup();
     render(<App />);

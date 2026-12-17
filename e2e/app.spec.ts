@@ -64,7 +64,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('radio', { name: 'Tomorrow morning' }).click();
   await expect(page.getByText(/^Tomorrow at/)).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save plan' }).click();
+  await page.getByRole('button', { name: 'Plan it' }).click();
 
   await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
   await page.getByRole('radio', { name: 'No', exact: true }).click();
@@ -81,7 +81,9 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('button', { name: 'Stop' }).click();
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
-  await expect(page.getByText('2 thoughts: 1 planned for later, 1 to soothe.')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: '2 thoughts: 1 planned for later, 1 to soothe.' }),
+  ).toBeVisible();
   await expect(page.getByText('Lighter than before?')).toBeVisible();
   await expectAccessible(page);
 
@@ -101,15 +103,18 @@ test('Act and Release steps are accessible and save', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'One small step' })).toBeVisible();
   await page.getByRole('textbox', { name: /one small step/ }).fill('Open the email');
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Save step' }).click();
+  await page.getByRole('button', { name: 'Act on it' }).click();
 
   await page.getByRole('radio', { name: 'No', exact: true }).click();
   await page.getByRole('radio', { name: 'Manageable', exact: true }).click();
   await page.getByRole('button', { name: 'Release it' }).click();
   await expect(page.getByText('I’m noticing the thought that…')).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Let it rest' }).click();
-  await expect(page.getByText('2 thoughts: 1 to act on, 1 released.')).toBeVisible();
+  await page.getByRole('button', { name: 'Release it' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(
+    page.getByRole('list', { name: '2 thoughts: 1 to act on, 1 released.' }),
+  ).toBeVisible();
 });
 
 test('heavy words lead to a direct question and Help now', async ({ page }) => {

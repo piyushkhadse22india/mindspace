@@ -2,12 +2,16 @@ import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { db, MindspaceDB } from './db';
 import { saveDump } from './dumps';
+import { saveResponse } from './responses';
 import {
   chooseOutcome,
   findUnsortedDump,
   getThoughts,
+  isThoughtDone,
   saveAnswers,
   saveThoughts,
+  settleDump,
+  skipStep,
   summarise,
   ThoughtsValidationError,
 } from './thoughts';
@@ -25,6 +29,23 @@ describe('saveThoughts', () => {
       [0, 'Rent', null, null],
       [1, 'Exam\nresults', null, null],
     ]);
+  });
+
+  it('keeps answers, way out and step for thoughts whose text is unchanged', async () => {
+    const { dumpId, thoughts } = await dumpWithThoughts(['keep me', 'edit me']);
+    const [keep, edit] = thoughts;
+    if (!keep?.id || !edit?.id) throw new Error('missing ids');
+    await saveAnswers(keep.id, { influence: 'yes', timing: 'later' });
+    await chooseOutcome(keep.id, 'plan', true);
+    await saveResponse(keep.id, { kind: 'plan', plannedFor: Date.now() + 3_600_000 });
+    await chooseOutcome(edit.id, 'act', true);
+
+    await saveThoughts(dumpId, ['keep me', 'edited now']);
+    const [kept, edited] = await getThoughts(dumpId);
+    expect(kept).toMatchObject({ text: 'keep me', influence: 'yes', outcome: 'plan' });
+    expect(kept?.plannedFor).not.toBeNull();
+    expect(kept?.respondedAt).not.toBeNull();
+    expect(edited).toMatchObject({ text: 'edited now', outcome: null, respondedAt: null });
   });
 
   it('replaces earlier thoughts for the same dump only', async () => {
@@ -50,7 +71,7 @@ describe('saveThoughts', () => {
 });
 
 describe('answers and outcomes', () => {
-  it('saves partial answers and marks the dump sorted once every thought has a way out', async () => {
+  it('saves partial answers; the dump is sorted only once every step is done or skipped', async () => {
     const { dumpId, thoughts } = await dumpWithThoughts(['first worry', 'second worry']);
     const [first, second] = thoughts;
     if (!first?.id || !second?.id) throw new Error('missing ids');
@@ -58,10 +79,16 @@ describe('answers and outcomes', () => {
     await saveAnswers(first.id, { influence: 'yes' });
     expect((await db.thoughts.get(first.id))?.influence).toBe('yes');
 
-    expect(await chooseOutcome(first.id, 'plan', true)).toBe(false);
+    await chooseOutcome(first.id, 'plan', true);
+    await chooseOutcome(second.id, 'release', false);
+    // Every thought has a way out, but the steps are still open (QA-1).
+    expect(await settleDump(dumpId)).toBe(false);
     expect((await db.dumps.get(dumpId))?.status).toBe('unsorted');
 
-    expect(await chooseOutcome(second.id, 'release', false)).toBe(true);
+    await skipStep(first.id);
+    expect(await settleDump(dumpId)).toBe(false);
+    await saveResponse(second.id, { kind: 'release' });
+    expect(await settleDump(dumpId)).toBe(true);
     expect((await db.dumps.get(dumpId))?.status).toBe('sorted');
     expect(summarise(await getThoughts(dumpId))).toEqual({
       act: 0,
@@ -71,10 +98,24 @@ describe('answers and outcomes', () => {
     });
   });
 
+  it('choosing again clears the earlier step, so an old plan never lingers', async () => {
+    const { thoughts } = await dumpWithThoughts(['a worry']);
+    const [t] = thoughts;
+    if (!t?.id) throw new Error('missing id');
+    await chooseOutcome(t.id, 'plan', true);
+    await saveResponse(t.id, { kind: 'plan', plannedFor: Date.now() + 3_600_000 });
+    expect(isThoughtDone((await db.thoughts.get(t.id)) ?? t)).toBe(true);
+    await chooseOutcome(t.id, 'act', false);
+    const after = await db.thoughts.get(t.id);
+    expect(after).toMatchObject({ outcome: 'act', plannedFor: null, respondedAt: null });
+    expect(isThoughtDone(after ?? t)).toBe(false);
+  });
+
   it('refuses an unknown thought', async () => {
     await expect(chooseOutcome(424242, 'act', true)).rejects.toBeInstanceOf(
       ThoughtsValidationError,
     );
+    await expect(skipStep(424242)).rejects.toBeInstanceOf(ThoughtsValidationError);
   });
 });
 

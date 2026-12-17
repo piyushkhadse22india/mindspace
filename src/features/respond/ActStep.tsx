@@ -1,25 +1,31 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { saveResponse } from '../../data/responses';
 import { MAX_STEP_LENGTH } from '../../domain/feelings';
-import { SAVE_ERROR, StepLayout } from './StepLayout';
+import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
 
 interface Props {
   thoughtId: number;
   thought: string;
   onDone: () => void;
+  onSkip: () => void;
 }
 
-export function ActStep({ thoughtId, thought, onDone }: Props) {
+export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const inputId = useId();
   const [step, setStep] = useState('');
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A double tap saves once and moves on once (QA-2).
+  const busy = useRef(false);
 
   const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       await saveResponse(thoughtId, { kind: 'act', step, stepDone: done });
       onDone();
     } catch {
+      busy.current = false;
       setError(SAVE_ERROR);
     }
   };
@@ -57,17 +63,17 @@ export function ActStep({ thoughtId, thought, onDone }: Props) {
         />
         <span>I&rsquo;ve already done it</span>
       </label>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onDone}>
-          Not now
-        </button>
+      <div className="actions step-actions">
         <button
           type="button"
           className="btn primary"
           disabled={step.trim().length === 0}
           onClick={() => void save()}
         >
-          Save step
+          Act on it
+        </button>
+        <button type="button" className="btn" onClick={onSkip}>
+          {SKIP_LABEL}
         </button>
       </div>
     </StepLayout>

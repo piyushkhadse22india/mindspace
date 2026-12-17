@@ -1,7 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLockState } from '../../data/appLock';
 import { db } from '../../data/db';
+import { DRAFT_FALLBACK_KEY } from '../../data/drafts';
 import { hasVoiceConsent } from '../../data/settings';
 import type { Recognition } from '../../lib/speech';
 import { UnloadScreen } from './UnloadScreen';
@@ -52,10 +54,17 @@ describe('UnloadScreen: voice', () => {
     render(<UnloadScreen onSaved={onSaved} />);
 
     await user.click(await screen.findByRole('button', { name: 'Speak' }));
-    expect(screen.getByRole('heading', { name: 'Before you speak' })).toBeInTheDocument();
+    // The notice replaces the mic button: focus moves to it, then back to the mic (A11Y-2).
+    const notice = await screen.findByRole('heading', { name: 'Before you speak' });
+    await waitFor(() => {
+      expect(notice).toHaveFocus();
+    });
     await user.click(screen.getByRole('button', { name: 'Use voice' }));
 
     const stop = await screen.findByRole('button', { name: 'Stop voice' });
+    await waitFor(() => {
+      expect(stop).toHaveFocus();
+    });
     expect(stop).toHaveAttribute('aria-pressed', 'true');
     expect(await hasVoiceConsent()).toBe(true);
 
@@ -80,6 +89,7 @@ describe('UnloadScreen: voice', () => {
     await user.click(await screen.findByRole('button', { name: 'Speak' }));
     await user.click(screen.getByRole('button', { name: 'I’ll type' }));
     expect(screen.queryByRole('heading', { name: 'Before you speak' })).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveFocus();
     expect(FakeRecognition.instance).toBeUndefined();
     expect(await hasVoiceConsent()).toBe(false);
   });
@@ -138,6 +148,34 @@ describe('UnloadScreen: failures', () => {
     await user.click(box);
     await user.paste('a'.repeat(19_000));
     expect(screen.getByText('1000 characters left in this one.')).toBeInTheDocument();
+  });
+
+  it('also keeps a synchronous copy as the page closes, so no last words are lost (QA-3)', async () => {
+    resetLockState('disabled');
+    const user = userEvent.setup();
+    render(<UnloadScreen onSaved={vi.fn()} />);
+    await user.type(await screen.findByRole('textbox'), 'the last words');
+    window.dispatchEvent(new Event('pagehide'));
+    // Written before any IndexedDB work could finish.
+    expect(localStorage.getItem(DRAFT_FALLBACK_KEY)).toContain('the last words');
+    localStorage.clear();
+  });
+
+  it('writes no draft once "Put it down" is pressed, even if the page is then hidden (UX-1)', async () => {
+    resetLockState('disabled');
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const { unmount } = render(<UnloadScreen onSaved={onSaved} />);
+    await user.type(await screen.findByRole('textbox'), 'put down for good');
+    await user.click(screen.getByRole('button', { name: 'Put it down' }));
+    window.dispatchEvent(new Event('pagehide'));
+    unmount();
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await db.drafts.get('current')).toBeUndefined();
+    expect(localStorage.getItem(DRAFT_FALLBACK_KEY)).toBeNull();
   });
 
   it('saves the draft at once when the app is hidden', async () => {

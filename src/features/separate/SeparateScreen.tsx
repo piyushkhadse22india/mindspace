@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Companion } from '../../components/Companion';
 import { SpeechBubble } from '../../components/SpeechBubble';
 import '../../styles/flow.css';
+import { clearSeparateDraft, loadSeparateDraft, saveSeparateDraft } from '../../data/drafts';
 import { getDump, getThoughts, saveThoughts } from '../../data/thoughts';
 import { joinThoughts, MAX_THOUGHTS, splitAt, splitIntoThoughts } from '../../domain/split';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
@@ -33,11 +34,13 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
     const abort = new AbortController();
     void (async () => {
       try {
-        const existing = await getThoughts(dumpId);
-        const dump = existing.length ? null : await getDump(dumpId);
-        const texts = existing.length
-          ? existing.map((t) => t.text)
-          : splitIntoThoughts(dump?.text ?? '');
+        // Cards being edited come back exactly as they were left (QA-4).
+        const draft = await loadSeparateDraft(dumpId).catch(() => null);
+        const existing = draft ? [] : await getThoughts(dumpId);
+        const dump = draft || existing.length ? null : await getDump(dumpId);
+        const texts =
+          draft ??
+          (existing.length ? existing.map((t) => t.text) : splitIntoThoughts(dump?.text ?? ''));
         if (!abort.signal.aborted) setCards(toCards(texts.length ? texts : ['']));
       } catch {
         if (!abort.signal.aborted) setError('Couldn’t open what you put down. Please try again.');
@@ -48,7 +51,18 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
     };
   }, [dumpId]);
 
-  // Move focus to a card created by a split or join, so keyboard users stay oriented.
+  // Keep every edit, split, join and removal as it happens, so leaving loses nothing (QA-4).
+  const edited = useRef(false);
+  useEffect(() => {
+    if (!cards || !edited.current) return;
+    saveSeparateDraft(
+      dumpId,
+      cards.map((c) => c.text),
+    ).catch(() => undefined);
+  }, [cards, dumpId]);
+
+  // Move focus to a card created by a split or join, or next to a removed one, so keyboard and
+  // screen-reader users stay oriented (A11Y-2).
   useEffect(() => {
     if (focusKey.current === null) return;
     fields.current.get(focusKey.current)?.focus();
@@ -82,18 +96,24 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
     );
   }
 
-  const update = (key: number, text: string) => {
-    setCards(cards.map((c) => (c.key === key ? { ...c, text } : c)));
+  const change = (next: Card[]) => {
+    edited.current = true;
+    setCards(next);
   };
-  const remove = (key: number) => {
-    setCards(cards.filter((c) => c.key !== key));
+  const update = (key: number, text: string) => {
+    change(cards.map((c) => (c.key === key ? { ...c, text } : c)));
+  };
+  const remove = (index: number) => {
+    const neighbour = cards[index - 1] ?? cards[index + 1];
+    if (neighbour) focusKey.current = neighbour.key;
+    change(cards.filter((_, i) => i !== index));
   };
   const joinNext = (index: number) => {
     const a = cards[index];
     const b = cards[index + 1];
     if (!a || !b) return;
     focusKey.current = a.key;
-    setCards([
+    change([
       ...cards.slice(0, index),
       { ...a, text: joinThoughts(a.text, b.text) },
       ...cards.slice(index + 2),
@@ -113,12 +133,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
     const [created] = toCards([right]);
     if (!created) return;
     focusKey.current = created.key;
-    setCards([
-      ...cards.slice(0, index),
-      { ...card, text: left },
-      created,
-      ...cards.slice(index + 1),
-    ]);
+    change([...cards.slice(0, index), { ...card, text: left }, created, ...cards.slice(index + 1)]);
   };
 
   const allFilled = cards.every((c) => c.text.trim().length > 0);
@@ -131,6 +146,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
         dumpId,
         cards.map((c) => c.text),
       );
+      await clearSeparateDraft(dumpId).catch(() => undefined);
       onSeparated();
     } catch {
       setError('Couldn’t save these. Your cards are still here; please try again.');
@@ -188,7 +204,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
                 className="btn small"
                 disabled={cards.length === 1}
                 onClick={() => {
-                  remove(card.key);
+                  remove(i);
                 }}
                 aria-label={`Remove thought ${i + 1}`}
               >
@@ -203,7 +219,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
           {error}
         </p>
       )}
-      <div className="actions">
+      <div className="actions separate-actions">
         <button type="button" className="btn" onClick={onSaveWithoutSorting}>
           Just save it
         </button>

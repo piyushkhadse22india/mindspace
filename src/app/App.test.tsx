@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../data/db';
 import { saveDraft } from '../data/drafts';
+import { setUpdateReady } from '../pwa/updates';
 import { App } from './App';
 
 // Fix the clock at midday so these tests never run in night mode (night tests set their own time).
@@ -45,7 +46,7 @@ describe('App: unload flow', () => {
     expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Plan it' }));
     expect(await screen.findByRole('heading', { name: 'Park it with a time' })).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    await user.click(screen.getByRole('button', { name: 'Skip this step' }));
 
     // Thought 2: choose another way than suggested
     expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
@@ -58,12 +59,15 @@ describe('App: unload flow', () => {
       await screen.findByRole('textbox', { name: /one small step/ }),
       'Text my friend',
     );
-    await user.click(screen.getByRole('button', { name: 'Save step' }));
+    await user.click(screen.getByRole('button', { name: 'Act on it' }));
 
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toHaveFocus();
-    expect(screen.getByText('2 thoughts: 1 to act on, 1 planned for later.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Yes' }));
-    expect(await screen.findByText('Thanks. That stays on this device.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('list', { name: '2 thoughts: 1 to act on, 1 planned for later.' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1 to act on')).toHaveClass('outcome-chip', 'outcome-act');
+    await user.click(await screen.findByRole('button', { name: 'Yes' }));
+    expect(await screen.findByText('Thanks. That stays on this device.')).toHaveFocus();
     await waitFor(async () => {
       expect((await db.dumps.toArray())[0]?.lighter).toBe(true);
     });
@@ -149,7 +153,7 @@ describe('App: unload flow', () => {
     await user.click(screen.getByRole('radio', { name: 'A little' }));
     await user.click(screen.getByRole('radio', { name: 'Now' }));
     await user.click(screen.getByRole('button', { name: 'Act on it' }));
-    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    await user.click(await screen.findByRole('button', { name: 'Skip this step' }));
     await screen.findByRole('heading', { name: 'Thought 2 of 2' });
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
 
@@ -226,9 +230,63 @@ describe('App: safety check (hazard H-10)', () => {
       await user.click(await screen.findByRole('button', { name: answer }));
       expect(screen.getByRole('link', { name: 'Call 14416' })).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));
-      expect(await screen.findByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
+      // A plain, quiet close: no companion, no glow, no breezy words (UX-3, UX-11).
+      expect(
+        await screen.findByRole('heading', { name: 'Your words are saved.' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Look after yourself first.')).toBeInTheDocument();
+      expect(screen.queryByText('You don’t need to hold this right now.')).toBeNull();
+      expect(document.querySelector('.companion')).toBeNull();
+      expect(document.querySelector('.glow-backdrop')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Help now' })).toBeInTheDocument();
     },
   );
+
+  it('keeps the safety check plain: no glow and no update prompt (UX-11, QA-7)', async () => {
+    const user = userEvent.setup();
+    setUpdateReady(vi.fn());
+    await unload(user, 'I keep thinking about suicide.');
+    await screen.findByRole('heading', { name: 'Can I check something?' });
+    expect(document.querySelector('.glow-backdrop')).toBeNull();
+    expect(screen.queryByText('A new version of Mindspace is ready.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(screen.queryByText('A new version of Mindspace is ready.')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));
+    await user.click(await screen.findByRole('button', { name: 'Back to the start' }));
+    expect(await screen.findByText('A new version of Mindspace is ready.')).toBeInTheDocument();
+    expect(document.querySelector('.glow-backdrop')).not.toBeNull();
+    act(() => {
+      setUpdateReady(null);
+    });
+  });
+
+  it('never animates the safety check or Help now (UX-7)', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    const start = vi.fn((cb: () => void) => {
+      cb();
+    });
+    Object.defineProperty(document, 'startViewTransition', { value: start, configurable: true });
+    try {
+      await unload(user, 'I keep thinking about suicide.');
+      await screen.findByRole('heading', { name: 'Can I check something?' });
+      await user.click(screen.getByRole('button', { name: 'I’m not sure' }));
+      await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));
+      await screen.findByRole('heading', { name: 'Your words are saved.' });
+      expect(start).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Back to the start' }));
+      expect(start).not.toHaveBeenCalled();
+      // Ordinary screen changes still move.
+      await user.click(await screen.findByRole('button', { name: 'History' }));
+      expect(start).toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'startViewTransition');
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('"No" continues to the thought cards', async () => {
     const user = userEvent.setup();
@@ -283,7 +341,7 @@ describe('App: Help now', () => {
     await user.click(await screen.findByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('radio', { name: 'Now' }));
     await user.click(screen.getByRole('button', { name: 'Act on it' }));
-    await user.click(await screen.findByRole('button', { name: 'Not now' }));
+    await user.click(await screen.findByRole('button', { name: 'Skip this step' }));
     await screen.findByRole('heading', { name: 'Thought 2 of 2' });
     await user.click(screen.getByRole('button', { name: 'Help now' }));
     await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));

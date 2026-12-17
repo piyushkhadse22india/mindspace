@@ -1,15 +1,48 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { SortAt } from '../../app/flow';
+import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
-import { saveThoughts } from '../../data/thoughts';
+import { saveResponse } from '../../data/responses';
+import { chooseOutcome, getThoughts, saveThoughts } from '../../data/thoughts';
 import { SortScreen, SUGGESTION_MOOD } from './SortScreen';
 
-async function renderSort(texts = ['Slides for Monday', 'Rent is due']) {
+/** Holds `at` the way the app's flow does, so cards and steps move as they do in the app. */
+function Harness({ dumpId, onSorted }: { dumpId: number; onSorted: () => void }) {
+  const [at, setAt] = useState<SortAt | null>(null);
+  return (
+    <SortScreen
+      dumpId={dumpId}
+      at={at}
+      onPlace={setAt}
+      onMove={setAt}
+      onBack={() => {
+        setAt((a) =>
+          a?.view === 'step'
+            ? { index: a.index, view: 'card' }
+            : a && { index: a.index - 1, view: 'card' },
+        );
+      }}
+      onSorted={onSorted}
+      onGone={vi.fn()}
+    />
+  );
+}
+
+async function seed(texts = ['Slides for Monday', 'Rent is due']) {
   const dumpId = await saveDump(texts.join(' '), 'typed');
   await saveThoughts(dumpId, texts);
-  render(<SortScreen dumpId={dumpId} onSorted={vi.fn()} />);
-  await screen.findByRole('heading', { name: /Thought 1 of/ });
+  return dumpId;
+}
+
+async function renderSort(texts?: string[]) {
+  const dumpId = await seed(texts);
+  const onSorted = vi.fn();
+  render(<Harness dumpId={dumpId} onSorted={onSorted} />);
+  await screen.findByRole('heading', { name: /Thought \d of/ });
+  return { dumpId, onSorted };
 }
 
 describe('Sort (Direction D)', () => {
@@ -53,5 +86,141 @@ describe('Sort (Direction D)', () => {
     for (const o of ['act', 'plan', 'soothe', 'release']) {
       expect(document.querySelector(`.btn.outcome.outcome-${o}`)).toBeInTheDocument();
     }
+  });
+});
+
+describe('Sort: suggestion and choices', () => {
+  it('announces the suggestion through a status that exists before it (A11Y-5)', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('Suggestion: Plan. Park it with a time to deal with it.');
+    // The card itself is no longer a live region full of buttons.
+    expect(
+      screen.getByRole('heading', { name: 'Try: Plan' }).closest('section'),
+    ).not.toHaveAttribute('aria-live');
+  });
+
+  it('puts the suggested action first, before "Choose another way" (UX-5)', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await user.click(screen.getByRole('radio', { name: 'Strong' }));
+    const card = screen.getByRole('heading', { name: 'Try: Soothe' }).closest('section');
+    const labels = [...(card?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+    expect(labels).toEqual(['Soothe first', 'Choose another way']);
+  });
+
+  it('moves focus to the list and back, and a new answer shows the new suggestion (A11Y-2, QA-8)', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Now' }));
+    await user.click(screen.getByRole('button', { name: 'Choose another way' }));
+    expect(screen.getByRole('heading', { name: 'Which way out fits?' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Back to the suggestion' }));
+    expect(screen.getByRole('heading', { name: 'Try: Act' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Choose another way' }));
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    expect(screen.queryByRole('heading', { name: 'Which way out fits?' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
+  });
+
+  it('a double tap on the suggested action chooses once and opens one step (QA-2)', async () => {
+    const user = userEvent.setup();
+    const { dumpId } = await renderSort();
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Now' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Act on it' }));
+    expect(await screen.findByRole('heading', { name: 'One small step' })).toBeInTheDocument();
+    const [first, second] = await getThoughts(dumpId);
+    expect(first?.outcome).toBe('act');
+    expect(second?.outcome).toBeNull();
+  });
+
+  it('Back shows the way out already chosen, with Continue and Change (QA-8)', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await user.click(screen.getByRole('radio', { name: 'Strong' }));
+    await user.click(screen.getByRole('button', { name: 'Choose another way' }));
+    await user.click(screen.getByRole('button', { name: /^Act/ }));
+    await user.click(await screen.findByRole('button', { name: 'Skip this step' }));
+    await screen.findByRole('heading', { name: 'Thought 2 of 2' });
+
+    await user.click(screen.getByRole('button', { name: 'Back to the previous thought' }));
+    expect(await screen.findByRole('heading', { name: 'You chose: Act' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Try: Soothe' })).toBeNull();
+    expect(screen.getByText('Done for now.')).toBeInTheDocument();
+
+    // Continue goes past a finished thought to the next open one.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Back to the previous thought' }));
+    await user.click(await screen.findByRole('button', { name: 'Change' }));
+    expect(screen.getByRole('heading', { name: 'Try: Soothe' })).toHaveFocus();
+  });
+});
+
+describe('Sort: steps are part of the thought (QA-1)', () => {
+  it('resumes on the open step, not the next card', async () => {
+    const dumpId = await seed();
+    const [first] = await getThoughts(dumpId);
+    if (first?.id === undefined) throw new Error('no thought');
+    await chooseOutcome(first.id, 'plan', true);
+    render(<Harness dumpId={dumpId} onSorted={vi.fn()} />);
+    expect(await screen.findByRole('heading', { name: 'Park it with a time' })).toBeInTheDocument();
+  });
+
+  it('keeps the entry unsorted until the last step is done, then closes once', async () => {
+    const user = userEvent.setup();
+    const { dumpId, onSorted } = await renderSort(['Only one worry']);
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    await user.click(screen.getByRole('radio', { name: 'Manageable' }));
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
+    await screen.findByRole('heading', { name: 'Let it drift away' });
+    expect((await db.dumps.get(dumpId))?.status).toBe('unsorted');
+
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
+    await user.click(await screen.findByRole('button', { name: 'Continue' }));
+    await waitFor(() => {
+      expect(onSorted).toHaveBeenCalledOnce();
+    });
+    expect((await db.dumps.get(dumpId))?.status).toBe('sorted');
+  });
+
+  it('marks a skipped step as done, so it is not asked again', async () => {
+    const user = userEvent.setup();
+    const { dumpId, onSorted } = await renderSort(['Only one worry']);
+    await user.click(screen.getByRole('radio', { name: 'Yes' }));
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await user.click(await screen.findByRole('button', { name: 'Skip this step' }));
+    await waitFor(() => {
+      expect(onSorted).toHaveBeenCalledWith({ act: 0, plan: 1, soothe: 0, release: 0 });
+    });
+    const [t] = await getThoughts(dumpId);
+    expect(t).toMatchObject({ outcome: 'plan', plannedFor: null });
+    expect(t?.respondedAt).not.toBeNull();
+  });
+
+  it('closes at once when every thought was already done', async () => {
+    const dumpId = await seed(['Done already']);
+    const [t] = await getThoughts(dumpId);
+    if (t?.id === undefined) throw new Error('no thought');
+    await chooseOutcome(t.id, 'release', true);
+    await saveResponse(t.id, { kind: 'release' });
+    const onSorted = vi.fn();
+    render(<Harness dumpId={dumpId} onSorted={onSorted} />);
+    await waitFor(() => {
+      expect(onSorted).toHaveBeenCalledOnce();
+    });
+    expect((await db.dumps.get(dumpId))?.status).toBe('sorted');
   });
 });

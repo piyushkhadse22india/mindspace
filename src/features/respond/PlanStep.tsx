@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { saveResponse } from '../../data/responses';
 import {
@@ -11,7 +11,7 @@ import {
   type QuickPick,
 } from '../../domain/plan';
 import { downloadTextFile } from '../../lib/download';
-import { SAVE_ERROR, StepLayout } from './StepLayout';
+import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
 
 type Pick = QuickPick | 'custom';
 
@@ -24,37 +24,54 @@ interface Props {
   thoughtId: number;
   thought: string;
   onDone: () => void;
+  onSkip: () => void;
 }
 
-export function PlanStep({ thoughtId, thought, onDone }: Props) {
+const PASSED = 'Choose a time that hasn’t passed yet.';
+
+/** The planned time for a pick, from a given moment. */
+function timeFor(pick: Pick | null, custom: string, now: Date): number | null {
+  if (pick === null) return null;
+  if (pick === 'custom') return custom ? new Date(custom).getTime() : null;
+  return quickPickTime(pick, now).getTime();
+}
+
+export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const customId = useId();
-  const now = useMemo(() => new Date(), []);
+  const messageId = useId();
+  // Quick picks are worked out from this moment; refreshed if Save comes after it has moved on.
+  const [now, setNow] = useState(() => new Date());
   const [pick, setPick] = useState<Pick | null>(null);
   const [custom, setCustom] = useState('');
   const [addToCalendar, setAddToCalendar] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A double tap saves once and moves on once (QA-2).
+  const busy = useRef(false);
 
-  const plannedFor: number | null =
-    pick === null
-      ? null
-      : pick === 'custom'
-        ? custom
-          ? new Date(custom).getTime()
-          : null
-        : quickPickTime(pick, now).getTime();
+  const plannedFor = timeFor(pick, custom, now);
   const valid = plannedFor !== null && isValidPlannedTime(plannedFor, now.getTime());
 
   const save = async () => {
-    if (plannedFor === null || !valid) return;
+    if (busy.current || plannedFor === null || !valid) return;
+    // The screen may have been open a while (QA-15). If the time has passed, or a quick pick now
+    // means another time, show the new state instead of saving a time the person didn't see.
+    const at = new Date();
+    const fresh = timeFor(pick, custom, at);
+    if (fresh !== plannedFor || !isValidPlannedTime(fresh, at.getTime())) {
+      setNow(at);
+      return;
+    }
+    busy.current = true;
     try {
-      await saveResponse(thoughtId, { kind: 'plan', plannedFor });
+      await saveResponse(thoughtId, { kind: 'plan', plannedFor: fresh });
     } catch {
+      busy.current = false;
       setError(SAVE_ERROR);
       return;
     }
     if (addToCalendar) {
       const file = buildCalendarFile(
-        new Date(plannedFor),
+        new Date(fresh),
         new Date(),
         `${crypto.randomUUID()}@mindspace`,
       );
@@ -88,17 +105,22 @@ export function PlanStep({ thoughtId, thought, onDone }: Props) {
             type="datetime-local"
             value={custom}
             min={toDateTimeLocal(now)}
+            aria-invalid={plannedFor !== null && !valid}
+            aria-describedby={messageId}
             onChange={(e) => {
               setCustom(e.target.value);
             }}
           />
         </>
       )}
-      {plannedFor !== null && (
-        <p className={valid ? 'hint' : 'error'} aria-live="polite">
-          {valid ? describePlannedTime(plannedFor, now) : 'Choose a time that hasn’t passed yet.'}
-        </p>
-      )}
+      {/* Always mounted, so a new message is announced (A11Y-7). */}
+      <p
+        id={messageId}
+        className={plannedFor !== null && !valid ? 'error' : 'hint'}
+        aria-live="polite"
+      >
+        {plannedFor === null ? '' : valid ? describePlannedTime(plannedFor, now) : PASSED}
+      </p>
       <label className="check">
         <input
           type="checkbox"
@@ -109,12 +131,18 @@ export function PlanStep({ thoughtId, thought, onDone }: Props) {
         />
         <span>Also add it to my calendar (the thought itself stays here)</span>
       </label>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onDone}>
-          Not now
+      <div className="actions step-actions">
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!valid}
+          aria-describedby={messageId}
+          onClick={() => void save()}
+        >
+          Plan it
         </button>
-        <button type="button" className="btn primary" disabled={!valid} onClick={() => void save()}>
-          Save plan
+        <button type="button" className="btn" onClick={onSkip}>
+          {SKIP_LABEL}
         </button>
       </div>
     </StepLayout>
