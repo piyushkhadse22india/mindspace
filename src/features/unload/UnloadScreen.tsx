@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
-import { loadDraft, saveDraft } from '../../data/drafts';
+import { loadDraft, saveDraft, saveDraftNow } from '../../data/drafts';
 import { saveDump } from '../../data/dumps';
 import { hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
 import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain/dump';
@@ -63,48 +63,78 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
     };
   }, []);
 
-  // Keep the draft on the device so nothing is lost if the app closes.
-  useEffect(() => {
-    if (!draftLoaded) return;
-    const timer = setTimeout(() => {
-      saveDraft(text, usedVoice).catch(() => undefined);
-    }, DRAFT_SAVE_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text, usedVoice, draftLoaded]);
-
-  // Write the draft immediately when this screen closes or the app is hidden,
-  // so the debounce above can never lose the last few words.
+  // Once "Put it down" is pressed, nothing may write the draft again: the save clears it for good
+  // (UX-1). `latest` also gives the page-close handlers the newest words.
   const latest = useRef({ text, usedVoice, draftLoaded, submitted: false });
   useEffect(() => {
     latest.current = { ...latest.current, text, usedVoice, draftLoaded };
   }, [text, usedVoice, draftLoaded]);
 
+  // Keep the draft on the device so nothing is lost if the app closes.
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    const flush = () => {
+    if (!draftLoaded || latest.current.submitted) return;
+    const timer = setTimeout(() => {
+      draftTimer.current = null;
+      if (!latest.current.submitted) saveDraft(text, usedVoice).catch(() => undefined);
+    }, DRAFT_SAVE_DELAY_MS);
+    draftTimer.current = timer;
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [text, usedVoice, draftLoaded]);
+
+  // Write the draft at once when this screen closes or the app is hidden, so the debounce above
+  // can never lose the last few words. The page may close before an IndexedDB write finishes,
+  // so a synchronous copy goes to localStorage too (only with the app lock off; QA-3).
+  useEffect(() => {
+    const flush = (sync: boolean) => {
       const { text: t, usedVoice: v, draftLoaded: loaded, submitted } = latest.current;
-      if (loaded && !submitted) saveDraft(t, v).catch(() => undefined);
+      if (!loaded || submitted) return;
+      if (sync) saveDraftNow(t, v);
+      saveDraft(t, v).catch(() => undefined);
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') flush(true);
+    };
+    const onPageHide = () => {
+      flush(true);
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onPageHide);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', flush);
-      flush();
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onPageHide);
+      flush(false);
     };
   }, []);
+
+  // The notice replaces the mic button and the mic comes back after it: move focus with them,
+  // so it never falls to the page (A11Y-2).
+  const focusAfter = useRef<'notice' | 'mic' | 'text' | null>(null);
+  const micRef = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (target === 'notice') document.getElementById('voice-notice-title')?.focus();
+    else if (target === 'mic') micRef.current?.focus();
+    else if (target === 'text') textRef.current?.focus();
+  }, [showVoiceNotice]);
 
   const startVoice = useCallback(async () => {
     const consented = await hasVoiceConsent().catch(() => false);
     if (consented) dictation.start();
-    else setShowVoiceNotice(true);
+    else {
+      focusAfter.current = 'notice';
+      setShowVoiceNotice(true);
+    }
   }, [dictation]);
 
   const acceptVoice = async () => {
+    focusAfter.current = 'mic';
     setShowVoiceNotice(false);
     await recordVoiceConsent().catch(() => undefined);
     dictation.start();
@@ -118,13 +148,16 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
     event.preventDefault();
     if (!canSave) return;
     dictation.stop();
+    // Stop every draft write before saving, so none can land after the save clears the draft.
+    latest.current.submitted = true;
+    if (draftTimer.current !== null) clearTimeout(draftTimer.current);
     setSaving(true);
     setSaveError(null);
     try {
       const dumpId = await saveDump(text, source);
-      latest.current.submitted = true;
       onSaved(dumpId, text);
     } catch {
+      latest.current.submitted = false;
       setSaveError('Couldn’t save just now. Your words are still here; please try again.');
       setSaving(false);
     }
@@ -148,6 +181,7 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
 
       <div className="dump-card">
         <textarea
+          ref={textRef}
           id="dump-text"
           className="dump"
           value={text}
@@ -192,6 +226,7 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
         <VoiceNotice
           onAccept={() => void acceptVoice()}
           onDecline={() => {
+            focusAfter.current = 'text';
             setShowVoiceNotice(false);
           }}
         />
@@ -200,6 +235,7 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
       <div className="unload-actions">
         {dictation.supported && !showVoiceNotice && (
           <button
+            ref={micRef}
             type="button"
             className="btn accent mic-btn"
             aria-pressed={dictation.listening}
