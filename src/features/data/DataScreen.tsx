@@ -13,6 +13,7 @@ import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { HapticsSetting } from '../../components/HapticsSetting';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import { AppLockSettings } from '../lock/AppLockSettings';
+import { CompanionNameSetting } from './CompanionNameSetting';
 import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
@@ -27,7 +28,7 @@ const RESTORE_ERRORS: Record<BackupErrorCode, string> = {
   'too-large': 'That file is too large to be a Mindspace backup.',
 };
 
-/** Backup, restore, night mode and deleting everything (spec M4, ADR 0008). */
+/** The companion's name, night mode, backup, restore and deleting everything (spec M4, ADR 0008). */
 export function DataScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const night = useLiveQuery(getNightSetting, []);
@@ -38,6 +39,8 @@ export function DataScreen() {
         Your data
       </h1>
       <p className="hint">Everything stays on this device unless you make a backup.</p>
+
+      <CompanionNameSetting />
 
       <section className="group" aria-labelledby="night-title">
         <h2 id="night-title">Night mode</h2>

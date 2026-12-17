@@ -231,6 +231,15 @@
   flex: 1;
 }
 
+.companion-name-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.companion-name-form > .actions .btn {
+  flex: 1;
+}
+
 .screen.data .text-input {
   background: var(--surface-sunken);
 }

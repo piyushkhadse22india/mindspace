@@ -7,11 +7,19 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
+import { CAPTURE_FLAG } from '../domain/capture';
 
 export const SW_FILE = 'sw.js';
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
-/** Colours match the Direction D night background (--bg in src/styles/global.css), so the splash and status bar don't flash light (QA-14). */
+/**
+ * Colours match the Direction D night background (--bg in src/styles/global.css), so the splash
+ * and status bar don't flash light (QA-14).
+ *
+ * Quick capture (ADR 0013): a "Put something down" shortcut opens Unload with the cursor in the
+ * box, and a text-only GET share target puts shared words into the Unload draft (never saved
+ * until the person presses Put it down). Both land on the start URL, which the worker serves.
+ */
 export function webManifest(base: string) {
   return {
     name: 'Mindspace',
@@ -30,6 +38,20 @@ export function webManifest(base: string) {
       { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    shortcuts: [
+      {
+        name: 'Put something down',
+        short_name: 'Put down',
+        description: 'Open Mindspace ready to write.',
+        url: `${base}?${CAPTURE_FLAG}=1`,
+        icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+      },
+    ],
+    share_target: {
+      action: base,
+      method: 'GET',
+      params: { title: 'title', text: 'text', url: 'url' },
+    },
   };
 }
 
