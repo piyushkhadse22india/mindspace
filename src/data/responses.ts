@@ -7,7 +7,14 @@ import { db, type MindspaceDB, type Thought } from './db';
 export type Response =
   | { kind: 'act'; step: string; stepDone: boolean }
   | { kind: 'plan'; plannedFor: number }
-  | { kind: 'soothe'; feeling: Feeling | null; breathed: boolean }
+  | {
+      kind: 'soothe';
+      feeling: Feeling | null;
+      /** Breathing: true for the full minute, false when stopped; null when grounding instead. */
+      breathed: boolean | null;
+      /** 5-4-3-2-1 grounding: true when finished, false when stopped; null when breathing instead. */
+      grounded: boolean | null;
+    }
   | { kind: 'release' };
 
 export class ResponseValidationError extends Error {
@@ -35,7 +42,14 @@ function toPatch(response: Response, now: number): Partial<Thought> {
       if (response.feeling !== null && !isFeeling(response.feeling)) {
         throw new ResponseValidationError('Unknown feeling');
       }
-      return { feeling: response.feeling, breathed: response.breathed };
+      if (response.breathed !== null && response.grounded !== null) {
+        throw new ResponseValidationError('Soothe is either breathing or grounding, not both');
+      }
+      return {
+        feeling: response.feeling,
+        breathed: response.breathed,
+        grounded: response.grounded,
+      };
     case 'release':
       return {};
   }

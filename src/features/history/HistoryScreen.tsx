@@ -306,6 +306,7 @@ function ThoughtRow({
     details.push(`Planned: ${describePlannedTime(thought.plannedFor, now)}`);
   if (thought.feeling) details.push(`Felt ${thought.feeling}`);
   if (thought.breathed) details.push('Breathed for a minute');
+  if (thought.grounded) details.push('Grounded with 5-4-3-2-1');
 
   return (
     <li className="thought-row">

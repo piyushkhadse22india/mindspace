@@ -55,6 +55,7 @@ Each is grounded in the research summarised in the plan; changes need a reason o
 | R14 | Installable, offline | Web app manifest and service worker; works with no network                                                                    | M5 ✅     |
 | R15 | App lock             | Passcode, data encrypted at rest with a key derived from it                                                                   | M5 ✅     |
 | R16 | Lighter check        | After a completed sort, an optional one-tap "Lighter than before?" stored on the unload, on the device only; shown in History | M5 ✅     |
+| R19 | Grounding in Soothe  | Soothe offers 5-4-3-2-1 grounding beside breathing: a sense per screen, skippable, Stop any time, offline; shown in History   | F3 ✅     |
 
 ## Non-goals for version 1
 

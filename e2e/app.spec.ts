@@ -71,7 +71,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('radio', { name: 'Strong', exact: true }).click();
   await page.getByRole('button', { name: 'Soothe first' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Name it, then breathe' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Name it, then settle' })).toBeVisible();
   await page.getByRole('radio', { name: 'Anxious' }).click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Breathe for a minute' }).click();

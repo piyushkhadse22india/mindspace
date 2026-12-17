@@ -1,0 +1,146 @@
+/* ==========================================================================
+   Soothe (Direction D): two equal ways to settle, and 5-4-3-2-1 grounding.
+   Uses only the foundation tokens in src/styles/global.css. See docs/design/direction-d.md.
+   ========================================================================== */
+
+/* ---------- Two equal choices: breathe or ground ---------- */
+.settle {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.settle-q {
+  font-weight: var(--weight-strong);
+  color: var(--ink-soft);
+}
+
+/* Both choices share one look (the Soothe fill, dark ink, a ledge), so neither reads as the
+   default. Two lines: the choice, then what it is. */
+.btn.settle-choice {
+  --on-fill: #1a1420;
+  width: 100%;
+  white-space: normal;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  text-align: left;
+  /* Fill the line before wrapping: balance splits the short description oddly. */
+  text-wrap: pretty;
+  background: var(--soothe);
+  color: var(--on-fill);
+  box-shadow: 0 var(--ledge-size) 0 rgba(0, 0, 0, 0.35);
+}
+
+.btn.settle-choice strong {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
+  color: var(--on-fill);
+}
+
+.btn.settle-choice span {
+  font-weight: var(--weight-medium);
+  color: var(--on-fill);
+}
+
+.btn.settle-choice:active:not(:disabled) {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.btn.settle-choice:focus-visible {
+  outline-color: var(--focus);
+}
+
+/* ---------- Grounding: one sense per screen ---------- */
+.grounding .ground-progress {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+/* The count is the focal point, like the companion while breathing. Decorative: the heading
+   carries the number for screen readers. */
+.grounding .ground-number {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+  font-size: clamp(88px, 28vw, 128px);
+  font-weight: var(--weight-heading);
+  line-height: 1;
+  color: var(--soothe);
+  font-variant-numeric: tabular-nums;
+}
+
+.grounding .ground-guide {
+  text-align: center;
+  color: var(--ink);
+}
+
+.grounding .ground-dots-label {
+  text-align: center;
+  font-size: var(--text-sm);
+}
+
+.ground-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+/* 48 px targets (WCAG 2.5.8 needs 24; we keep the app's 44 px minimum) with a smaller dot. */
+.ground-dot {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.ground-dot span {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 2px var(--muted),
+    0 3px 0 var(--ledge);
+  transition:
+    background var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.ground-dot[aria-pressed='true'] span {
+  background: var(--soothe);
+  box-shadow:
+    inset 0 0 0 2px var(--soothe),
+    0 3px 0 var(--ledge);
+}
+
+.ground-dot:active span {
+  transform: translateY(2px);
+}
+
+.grounding .step-actions {
+  align-self: center;
+  width: min(100%, 360px);
+}
+
+.grounding .step-actions .btn.link.ground-stop {
+  align-self: center;
+  width: auto;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ground-dot span {
+    transition: none;
+  }
+
+  .ground-dot:active span {
+    transform: none;
+  }
+}

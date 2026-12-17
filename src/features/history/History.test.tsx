@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLockState } from '../../data/appLock';
 import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
+import { saveResponse } from '../../data/responses';
 import { chooseOutcome, getThoughts, saveThoughts } from '../../data/thoughts';
 import { HistoryScreen, snippet } from './HistoryScreen';
 
@@ -55,6 +56,27 @@ describe('History: way out selects (A11Y-10)', () => {
     await waitFor(() => {
       expect(status).toHaveTextContent('Way out changed to Release.');
     });
+  });
+});
+
+describe('History: Soothe details', () => {
+  it('says when a thought was grounded with 5-4-3-2-1, and not when grounding stopped', async () => {
+    const id = await saveDump('Racing mind. Can’t sleep.', 'typed');
+    await saveThoughts(id, ['Racing mind.', 'Can’t sleep.']);
+    const [a, b] = await getThoughts(id);
+    if (a?.id === undefined || b?.id === undefined) throw new Error('no thoughts');
+    await chooseOutcome(a.id, 'soothe', true);
+    await saveResponse(a.id, {
+      kind: 'soothe',
+      feeling: 'anxious',
+      breathed: null,
+      grounded: true,
+    });
+    await chooseOutcome(b.id, 'soothe', true);
+    await saveResponse(b.id, { kind: 'soothe', feeling: null, breathed: null, grounded: false });
+    renderHistory();
+    expect(await screen.findByText('Felt anxious · Grounded with 5-4-3-2-1')).toBeInTheDocument();
+    expect(screen.getAllByText(/Grounded with 5-4-3-2-1/)).toHaveLength(1);
   });
 });
 

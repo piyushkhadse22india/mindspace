@@ -36,6 +36,7 @@ const PROGRESS_FIELDS = [
   'plannedFor',
   'feeling',
   'breathed',
+  'grounded',
   'respondedAt',
 ] as const satisfies readonly (keyof Thought)[];
 
@@ -52,6 +53,7 @@ const NO_PROGRESS: Progress = {
   plannedFor: null,
   feeling: null,
   breathed: null,
+  grounded: null,
   respondedAt: null,
 };
 
@@ -152,6 +154,7 @@ export async function chooseOutcome(
     plannedFor: null,
     feeling: null,
     breathed: null,
+    grounded: null,
     respondedAt: null,
     updatedAt: now(),
   });

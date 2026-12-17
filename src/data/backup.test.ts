@@ -156,6 +156,48 @@ describe('restoring crafted or damaged files (SEC-10, SEC-11)', () => {
     expect(await db.thoughts.count()).toBe(0);
   });
 
+  it('round-trips a grounded Soothe response (F3)', async () => {
+    const a = await saveDump('Can’t switch off', 'typed');
+    await saveThoughts(a, ['Can’t switch off']);
+    const [t] = await getThoughts(a);
+    if (t?.id === undefined) throw new Error('no thought');
+    await chooseOutcome(t.id, 'soothe', true);
+    await saveResponse(t.id, { kind: 'soothe', feeling: 'tired', breathed: null, grounded: true });
+    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
+
+    expect(await restoreBackup(file, PASS)).toEqual({ added: 1, skipped: 0 });
+    const [restored] = await db.thoughts.toArray();
+    expect(restored).toMatchObject({ feeling: 'tired', breathed: null, grounded: true });
+  });
+
+  it('restores backups made before grounding existed, without adding the field', async () => {
+    // thought() has no grounded key, like every backup made before F3.
+    const file = await fileOf([dump(1, 'old backup')], [thought(1, 'old thought')]);
+    expect(await restoreBackup(file, PASS)).toEqual({ added: 1, skipped: 0 });
+    const [restored] = await db.thoughts.toArray();
+    expect(restored?.text).toBe('old thought');
+    expect(restored && 'grounded' in restored).toBe(false);
+    // History treats the missing field as "not grounded".
+    expect((await getHistory())[0]?.thoughts[0]?.grounded ?? null).toBeNull();
+  });
+
+  it('keeps a null or boolean grounded and refuses anything else', async () => {
+    for (const grounded of [null, false, true]) {
+      const p = parsePayload(
+        JSON.stringify({
+          schemaVersion: 3,
+          dumps: [dump(1, 'x')],
+          thoughts: [{ ...thought(1, 'y'), grounded }],
+        }),
+      );
+      expect(p.thoughts[0]?.grounded).toBe(grounded);
+    }
+    const bad = await fileOf([dump(1, 'x')], [{ ...thought(1, 'y'), grounded: 'yes' }]);
+    await expect(restoreBackup(bad, PASS)).rejects.toThrow('invalid grounded');
+    expect(await db.dumps.count()).toBe(0);
+  });
+
   it('normalises restored text like a normal save, and counts what it added', async () => {
     const file = await fileOf(
       [dump(1, '  dump A\u0007\r\nsecond line  '), dump(2, 'dump B')],

@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { Companion } from '../../components/Companion';
 import { saveResponse } from '../../data/responses';
 import { breathingState } from '../../domain/breathing';
 import { FEELINGS, type Feeling } from '../../domain/feelings';
 import { useElapsed } from '../../lib/useElapsed';
+import { Grounding } from './Grounding';
 import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
+import './soothe.css';
 
 const FEELING_OPTIONS = FEELINGS.map((f) => ({
   value: f,
@@ -19,18 +21,25 @@ interface Props {
   onSkip: () => void;
 }
 
+type Stage = 'feeling' | 'breathing' | 'grounding';
+
+/**
+ * Soothe: name the feeling (optional), then one of two equal ways to settle: a minute of paced
+ * breathing, or 5-4-3-2-1 grounding (F3). Finishing or stopping either one saves the response.
+ */
 export function SootheStep({ thoughtId, thought, onDone, onSkip }: Props) {
-  const [stage, setStage] = useState<'feeling' | 'breathing'>('feeling');
+  const [stage, setStage] = useState<Stage>('feeling');
   const [feeling, setFeeling] = useState<Feeling | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // A double tap on Stop or Continue saves once and moves on once (QA-2).
+  const ids = useId();
+  // A double tap on Stop, Done or Continue saves once and moves on once (QA-2).
   const busy = useRef(false);
 
-  const finish = async (breathed: boolean) => {
+  const finish = async (result: { breathed: boolean | null; grounded: boolean | null }) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      await saveResponse(thoughtId, { kind: 'soothe', feeling, breathed });
+      await saveResponse(thoughtId, { kind: 'soothe', feeling, ...result });
       onDone();
     } catch {
       busy.current = false;
@@ -39,12 +48,19 @@ export function SootheStep({ thoughtId, thought, onDone, onSkip }: Props) {
   };
 
   if (stage === 'breathing') {
-    return <Breathing error={error} onFinish={(b) => void finish(b)} />;
+    return (
+      <Breathing error={error} onFinish={(breathed) => void finish({ breathed, grounded: null })} />
+    );
+  }
+  if (stage === 'grounding') {
+    return (
+      <Grounding error={error} onFinish={(grounded) => void finish({ breathed: null, grounded })} />
+    );
   }
 
   return (
     <StepLayout
-      title="Name it, then breathe"
+      title="Name it, then settle"
       thought={thought}
       error={error}
       outcome="soothe"
@@ -58,16 +74,39 @@ export function SootheStep({ thoughtId, thought, onDone, onSkip }: Props) {
         onChange={setFeeling}
         columns={3}
       />
-      <div className="actions step-actions">
+      {/* Two equal choices: same size, same colour, neither is the default. */}
+      <div className="settle" role="group" aria-labelledby={`${ids}-q`}>
+        <p id={`${ids}-q`} className="settle-q">
+          Naming it is optional. Then choose one:
+        </p>
         <button
           type="button"
-          className="btn primary"
+          className="btn settle-choice"
+          aria-describedby={`${ids}-breathe`}
           onClick={() => {
             setStage('breathing');
           }}
         >
-          {feeling ? 'Breathe for a minute' : 'Skip to breathing'}
+          <strong>Breathe for a minute</strong>
+          <span id={`${ids}-breathe`} aria-hidden="true">
+            Slow breaths: in for 4, out for 6.
+          </span>
         </button>
+        <button
+          type="button"
+          className="btn settle-choice"
+          aria-describedby={`${ids}-ground`}
+          onClick={() => {
+            setStage('grounding');
+          }}
+        >
+          <strong>Ground yourself</strong>
+          <span id={`${ids}-ground`} aria-hidden="true">
+            Notice what&rsquo;s around you, 5 to 1.
+          </span>
+        </button>
+      </div>
+      <div className="actions step-actions">
         <button type="button" className="btn" onClick={onSkip}>
           {SKIP_LABEL}
         </button>
