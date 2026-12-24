@@ -16,8 +16,9 @@ Mindspace turns a brain dump into separate thoughts and helps each one find a wa
 
 ## Status
 
-Ready for the first usability test (M6): every planned requirement (R1–R21) is built, reviewed by
-four independent reviewers and fixed, in the Direction D night-companion design. See the
+Ready for the first usability test (M6): every planned requirement (R1–R21) is built, in the
+Direction D night-companion design. The release review covered R1–R16; R17–R21 came later and have had
+a lighter review. See the
 [release readiness report](docs/quality/release-readiness.md), the
 [roadmap](docs/product/roadmap.md) and the [release checklist](docs/product/release-checklist.md).
 Public launch waits on the owner actions listed in the readiness report.

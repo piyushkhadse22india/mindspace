@@ -5,6 +5,7 @@ import { App } from '../../app/App';
 import { setLaunchCapture } from '../../app/launchCapture';
 import { enableAppLock, lockNow, resetLockState, unlock } from '../../data/appLock';
 import { db } from '../../data/db';
+import { MAX_DUMP_LENGTH } from '../../domain/dump';
 import { DRAFT_FALLBACK_KEY, saveDraft, settleDraftWrites } from '../../data/drafts';
 import { MIN_LOCK_ITERATIONS } from '../../lib/appLockCrypto';
 import { UnloadScreen } from './UnloadScreen';
@@ -56,6 +57,17 @@ describe('quick capture on the Unload screen', () => {
     await waitFor(async () => {
       expect(await draftText()).toBe('Already here\n\nShared from another app');
     });
+  });
+
+  it('says so when not all of the shared words fit below a long draft', async () => {
+    await saveDraft('a'.repeat(MAX_DUMP_LENGTH - 5), false);
+    setLaunchCapture({ text: 'Too long to fit' });
+    render(<UnloadScreen onSaved={vi.fn()} />);
+    await waitFor(() => {
+      expect(screen.getByText(/^Not all of what you shared fits/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/What you shared is in the box/)).toBeNull();
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toHaveLength(MAX_DUMP_LENGTH);
   });
 
   it('is used once: another visit to Unload doesn’t add it again', async () => {

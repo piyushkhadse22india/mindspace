@@ -280,6 +280,15 @@ describe('generated service worker', () => {
     expect(sw.requests.map((r) => r.url)).toEqual([at('')]);
   });
 
+  it('never sends shared words to the host, even when the cache is incomplete', async () => {
+    const sw = makeWorker(assets, fromBuild);
+    await sw.install();
+    sw.stores.get('mindspace-v2')?.delete(at('assets/app-v2.js')); // evicted
+    sw.requests.length = 0;
+    expect(await sw.navigate('?title=Note&text=a%20private%20worry')).toBe(files['index.html']);
+    expect(sw.requests.map((r) => r.url)).toEqual([at('')]);
+  });
+
   it('falls back to the cached shell when the cache is incomplete and the network is down', async () => {
     let online = true;
     const sw = makeWorker(assets, (url) => (online ? fromBuild(url) : null));

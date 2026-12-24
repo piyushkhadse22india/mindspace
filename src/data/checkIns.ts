@@ -1,5 +1,6 @@
 import { isValidPlannedTime } from '../domain/plan';
-import { openThought } from './appLock';
+import { needsSafetyCheck } from '../domain/safety';
+import { openDump, openThought } from './appLock';
 import { db, type CheckIn, type MindspaceDB, type Thought } from './db';
 
 /**
@@ -27,18 +28,30 @@ export function isDueCheckIn(
 /**
  * The one thought to offer back, oldest planned time first, or null. Never a list and never a
  * count (H-14, H-23). Opens the thought's text, so it throws while Mindspace is locked.
+ *
+ * A thought is passed over when it, or the entry it came from, would trigger the safety check:
+ * words about suicide or self-harm are never quoted back beside "Done" and "Let it rest" (H-23).
+ * The plan itself stays in History.
  */
 export async function getDueCheckIn(
   now: number = Date.now(),
   database: MindspaceDB = db,
 ): Promise<Thought | null> {
   // Thoughts without a plan (plannedFor null) aren't in the index at all.
+  // The index returns the rest oldest planned time first.
   const due = await database.thoughts
     .where('plannedFor')
     .belowOrEqual(now)
     .filter((t) => isDueCheckIn(t, now))
-    .first();
-  return due ? openThought(due) : null;
+    .toArray();
+  for (const sealed of due) {
+    const thought = await openThought(sealed);
+    if (needsSafetyCheck(thought.text)) continue;
+    const dump = await database.dumps.get(thought.dumpId);
+    if (dump && needsSafetyCheck((await openDump(dump)).text)) continue;
+    return thought;
+  }
+  return null;
 }
 
 /**

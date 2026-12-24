@@ -34,8 +34,12 @@ leak past the app lock.
 
 ## Consequences
 
-- No dependency, no CSP change, no network request: the share is a same-origin navigation that the
-  worker already answers from the cached shell, so sharing works offline.
+- No dependency and no CSP change. The share is a same-origin navigation that the worker answers
+  from the cached shell, so sharing works offline. If the browser has evicted part of the cache, the
+  worker asks the host for the page **without the query** (amended 2026-12-24), so shared words are
+  not sent. Remaining gap: with no worker at all (site data cleared but the app still installed),
+  the browser itself requests the full address and the host sees the shared text.
+- When the shared text doesn't fit below the draft, the status says so instead of cutting it quietly.
 - Rendered only as textarea text by React: markup in shared text stays text (tested).
 - If the page is closed while locked, the shared text is gone; the person can share again. We
   accept that rather than store it unsealed.

@@ -69,6 +69,28 @@ describe('getDueCheckIn', () => {
   });
 });
 
+// Safety: words about suicide or self-harm are never quoted back beside "Let it rest" (H-23).
+describe('getDueCheckIn and the safety check', () => {
+  it('passes over a thought that would trigger the safety check, and offers the next', async () => {
+    const crisis = await plan('I want to die', 1);
+    const next = await plan('Call the bank', 2);
+    expect((await getDueCheckIn(T0 + 10 * HOUR))?.id).toBe(next);
+    // The plan is left as it was: still in Coming up, not marked as handled.
+    expect((await db.thoughts.get(crisis))?.checkIn ?? null).toBeNull();
+    expect((await getComingUp(new Date(T0))).map((t) => t.id)).toContain(crisis);
+  });
+
+  it('passes over a harmless thought from an entry that would trigger it', async () => {
+    const dumpId = await saveDump('Call the bank. I want to die.', 'typed', db, () => T0);
+    await saveThoughts(dumpId, ['Call the bank', 'Feeling low']);
+    const [t] = await getThoughts(dumpId);
+    if (t?.id === undefined) throw new Error('no thought');
+    await chooseOutcome(t.id, 'plan', true);
+    await saveResponse(t.id, { kind: 'plan', plannedFor: T0 + HOUR }, db, () => T0);
+    expect(await getDueCheckIn(T0 + 10 * HOUR)).toBeNull();
+  });
+});
+
 describe('recordCheckIn', () => {
   it('stores done or rested with the time, and keeps the first answer', async () => {
     const id = await plan('Email the tutor', 1);
