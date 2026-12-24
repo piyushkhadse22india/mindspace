@@ -541,6 +541,12 @@
   background: var(--release);
 }
 
+/* "This came back" (PRD R18): one gentle line, never a count. */
+.screen.closed .came-back {
+  max-width: 34ch;
+  overflow-wrap: anywhere;
+}
+
 /* A fixed slot, so answering "Lighter than before?" never shifts the screen. */
 .lighter-slot {
   display: grid;
