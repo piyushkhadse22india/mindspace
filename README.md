@@ -16,10 +16,11 @@ Mindspace turns a brain dump into separate thoughts and helps each one find a wa
 
 ## Status
 
-Milestones 1–4 are merged: unload by typing or voice, thought cards, two-tap sorting, the Act, Plan,
-Soothe and Release steps, History, encrypted backup and night mode. Milestone 5 (safety plan, app lock
-with encryption at rest, install and offline) is in progress; milestone 6 is the first usability test.
-See the [roadmap](docs/product/roadmap.md) and the [release checklist](docs/product/release-checklist.md).
+Ready for the first usability test (M6): every planned requirement (R1–R21) is built, reviewed by
+four independent reviewers and fixed, in the Direction D night-companion design. See the
+[release readiness report](docs/quality/release-readiness.md), the
+[roadmap](docs/product/roadmap.md) and the [release checklist](docs/product/release-checklist.md).
+Public launch waits on the owner actions listed in the readiness report.
 
 ## Run it locally
 
