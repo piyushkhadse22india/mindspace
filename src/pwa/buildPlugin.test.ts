@@ -12,6 +12,7 @@ import {
   shellReferences,
   webManifest,
 } from './buildPlugin';
+import { parseLaunchCapture } from '../domain/capture';
 
 describe('web app manifest', () => {
   it('is installable under the project path with standalone display and maskable icon', () => {
@@ -30,6 +31,35 @@ describe('web app manifest', () => {
       'icons/maskable-512.png',
     ]);
     expect(m.icons.find((i) => 'purpose' in i)?.purpose).toBe('maskable');
+  });
+
+  it('offers a "Put something down" shortcut to the start URL with the capture flag (F4)', () => {
+    const m = webManifest('/mindspace/');
+    expect(m.shortcuts).toHaveLength(1);
+    expect(m.shortcuts[0]).toMatchObject({
+      name: 'Put something down',
+      url: '/mindspace/?capture=1',
+    });
+    expect(parseLaunchCapture(new URL(m.shortcuts[0]?.url ?? '', SCOPE).search)).toEqual({
+      text: '',
+    });
+  });
+
+  it('is a text-only GET share target inside the scope, read by the capture parser (F4)', () => {
+    const m = webManifest('/mindspace/');
+    expect(m.share_target).toEqual({
+      action: '/mindspace/',
+      method: 'GET',
+      params: { title: 'title', text: 'text', url: 'url' },
+    });
+    // No files and no POST: nothing but text can be shared in.
+    expect(m.share_target).not.toHaveProperty('enctype');
+    expect(m.share_target.params).not.toHaveProperty('files');
+    const shared = new URL(m.share_target.action, SCOPE);
+    for (const [key, param] of Object.entries(m.share_target.params)) {
+      shared.searchParams.set(param, key === 'url' ? 'https://x.test/' : key);
+    }
+    expect(parseLaunchCapture(shared.search)).toEqual({ text: 'title\ntext\nhttps://x.test/' });
   });
 });
 

@@ -1,0 +1,158 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Quick capture (roadmap F4, ADR 0013) and Name your companion (F5) in the real build.
+ * CAPTURE_SHOTS=<dir> saves Pixel 7 screenshots of the new screens.
+ */
+const SHOTS = process.env.CAPTURE_SHOTS;
+
+async function shot(page: Page, name: string) {
+  if (SHOTS && test.info().project.name === 'mobile') {
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
+  }
+}
+
+async function expectAccessible(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+/** How many entries are stored, read straight from IndexedDB. */
+async function storedDumps(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open('mindspace');
+        open.onerror = () => {
+          reject(new Error('open failed'));
+        };
+        open.onsuccess = () => {
+          const database = open.result;
+          const req = database.transaction('dumps', 'readonly').objectStore('dumps').count();
+          req.onsuccess = () => {
+            database.close();
+            resolve(req.result);
+          };
+        };
+      }),
+  );
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
+});
+
+test('the manifest offers the shortcut and a text-only share target', async ({ request }) => {
+  const manifest = (await (await request.get('./manifest.webmanifest')).json()) as {
+    shortcuts: { name: string; url: string }[];
+    share_target: { action: string; method: string; params: Record<string, string> };
+  };
+  expect(manifest.shortcuts).toEqual([
+    expect.objectContaining({ name: 'Put something down', url: '/mindspace/?capture=1' }),
+  ]);
+  expect(manifest.share_target).toEqual({
+    action: '/mindspace/',
+    method: 'GET',
+    params: { title: 'title', text: 'text', url: 'url' },
+  });
+});
+
+test('shared text lands in the box, unsaved, and the address is cleaned', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click(); // first-run welcome
+  await page.getByRole('textbox').fill('Something from before.');
+  // Let the draft save before the share opens the app again.
+  await page.waitForTimeout(600);
+
+  const shared = 'Rent went up again <b>not bold</b>';
+  await page.goto(
+    `./?title=${encodeURIComponent('Rent')}&text=${encodeURIComponent(shared)}&url=${encodeURIComponent('https://example.com/rent')}`,
+  );
+  const box = page.getByRole('textbox', { name: 'What’s on your mind?' });
+  await expect(box).toHaveValue(`Something from before.\n\n${shared}\nhttps://example.com/rent`);
+  await expect(box).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'What you shared' })).toHaveText(
+    'What you shared is in the box. Read it over, then put it down when you’re ready.',
+  );
+  await expect(page).toHaveURL(/\/mindspace\/$/);
+  await expect(page.locator('b')).toHaveCount(0);
+  expect(await storedDumps(page)).toBe(0);
+  await expectAccessible(page);
+  await shot(page, 'capture-shared');
+
+  // A reload doesn't add it twice: the address no longer carries it.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(box).toHaveValue(`Something from before.\n\n${shared}\nhttps://example.com/rent`);
+  expect(await storedDumps(page)).toBe(0);
+
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await expect(page.getByRole('heading', { name: 'Here’s what you put down' })).toBeVisible();
+  expect(await storedDumps(page)).toBe(1);
+});
+
+test('the shortcut opens Unload with the cursor in the box', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('textbox')).toBeVisible(); // past the welcome, remembered
+  await page.goto('./?capture=1');
+  await expect(page.getByRole('textbox', { name: 'What’s on your mind?' })).toBeFocused();
+  await expect(page).toHaveURL(/\/mindspace\/$/);
+});
+
+test('sharing works offline once installed', async ({ page, context }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+  await page.goto(`./?text=${encodeURIComponent('No signal, still sharing')}`);
+  await expect(page.getByRole('textbox')).toHaveValue('No signal, still sharing');
+  await expect(page).toHaveURL(/\/mindspace\/$/);
+  await context.setOffline(false);
+});
+
+test('shared text waits behind the first-run welcome', async ({ page }) => {
+  await page.goto(`./?text=${encodeURIComponent('First thing I shared')}`);
+  await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toBeVisible();
+  await expect(page).toHaveURL(/\/mindspace\/$/);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue('First thing I shared');
+  expect(await storedDumps(page)).toBe(0);
+});
+
+test('companion name: set in Your data, greets on Unload, accessible', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('textbox')).toBeVisible();
+  await page.goto('./#data');
+  const field = page.getByRole('textbox', { name: 'Companion’s name' });
+  await field.fill('Pebble!');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await field.fill('Pebble');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('Saved. Pebble will say hello when you open Mindspace.'),
+  ).toBeVisible();
+  await field.scrollIntoViewIfNeeded();
+  await expectAccessible(page);
+  await shot(page, 'companion-setting');
+
+  await page.goto('./');
+  await expect(
+    page.getByRole('heading', { name: 'Hey, it’s Pebble. What’s on your mind?' }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await shot(page, 'companion-greeting');
+
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 23, 30));
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Pebble’s here. Still up? What’s on your mind?' }),
+  ).toBeVisible();
+  await shot(page, 'companion-greeting-night');
+});

@@ -58,6 +58,8 @@ Each is grounded in the research summarised in the plan; changes need a reason o
 | R17 | Plan check-in        | Once a plan's time has passed, Unload (daytime, unlocked) shows one card for the oldest: Done, New time or Let it rest; no count; never required                     | F1 ✅     |
 | R18 | This came back       | After a sort, one line names an earlier close match from another entry and the way out chosen then; on-device word overlap; never a count; off with the safety check | F2 ✅     |
 | R19 | Grounding in Soothe  | Soothe offers 5-4-3-2-1 grounding beside breathing: a sense per screen, skippable, Stop any time, offline; shown in History                                          | F3 ✅     |
+| R20 | Quick capture        | Shortcut opens Unload ready to type; shared text joins the draft, unsaved until Put it down; waits for unlock (F4)                                                   | Rel 1 ✅  |
+| R21 | Name your companion  | Optional name (≤ 20 letters) in Your data; greets on Welcome and Unload only, never on crisis or lock screens (F5)                                                   | Rel 1 ✅  |
 
 ## Non-goals for version 1
 

@@ -18,3 +18,4 @@ points to it.
 | [0010](0010-offline-service-worker.md)      | A small generated service worker for install and offline  | Accepted |
 | [0011](0011-self-hosted-font.md)            | Self-hosted Nunito for Direction D                        | Accepted |
 | [0012](0012-release-review-hardening.md)    | Security hardening from the release review                | Accepted |
+| [0013](0013-quick-capture.md)               | Quick capture: manifest shortcut and GET share target     | Accepted |
