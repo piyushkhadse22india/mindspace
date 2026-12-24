@@ -4,7 +4,7 @@ import { takeLaunchCapture } from '../../app/launchCapture';
 import { loadDraft, saveDraft, saveDraftNow } from '../../data/drafts';
 import { saveDump } from '../../data/dumps';
 import { getCompanionName, hasVoiceConsent, recordVoiceConsent } from '../../data/settings';
-import { appendCaptured } from '../../domain/capture';
+import { appendCaptured, capturedFits } from '../../domain/capture';
 import { unloadGreeting } from '../../domain/companion';
 import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain/dump';
 import { appendDictated, type DictationError } from '../../lib/speech';
@@ -67,9 +67,11 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
   // Put it down. This screen only shows once the app is unlocked, so they are stored sealed.
   useEffect(() => {
     let cancelled = false;
+    let restored = '';
     loadDraft()
       .then((draft) => {
         if (cancelled || !draft) return;
+        restored = draft.text;
         setText((current) => (current ? current : draft.text));
         setUsedVoice(draft.usedVoice);
       })
@@ -82,8 +84,11 @@ export function UnloadScreen({ onSaved, onResume, night = false }: Props) {
         if (capture) {
           if (capture.text) {
             setText((current) => appendCaptured(current, capture.text));
+            // Say so when some of it didn't fit: never let words go missing quietly (R3).
             setCaptureNote(
-              'What you shared is in the box. Read it over, then put it down when you’re ready.',
+              capturedFits(textRef.current?.value || restored, capture.text)
+                ? 'What you shared is in the box. Read it over, then put it down when you’re ready.'
+                : 'Not all of what you shared fits. Put this down first, then share the rest.',
             );
           }
           focusAfter.current = 'text-end';

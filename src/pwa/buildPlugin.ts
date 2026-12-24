@@ -182,12 +182,17 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
-/** The cached shell only when the whole version is cached; otherwise the network, then the shell. */
+/**
+ * The cached shell only when the whole version is cached; otherwise the network, then the shell.
+ * The query is never sent: it can hold words shared from another app (ADR 0013). The page still
+ * sees the full address, because a navigation keeps the URL it asked for.
+ */
 async function navigate(request, options) {
   const shell = await caches.match(SHELL, options);
   if (shell && (await cacheComplete())) return shell;
+  const url = new URL(request.url);
   try {
-    return await fetch(request);
+    return await fetch(url.search ? url.origin + url.pathname : request);
   } catch (error) {
     if (shell) return shell;
     throw error;

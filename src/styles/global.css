@@ -384,10 +384,11 @@ p {
   overflow-wrap: break-word;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  /* Not background-color: the text colour changes at once, so a fading background left the label
+     unreadable for a moment when a button became available. */
   transition:
     transform var(--duration-fast) var(--ease),
     box-shadow var(--duration-fast) var(--ease),
-    background-color var(--duration-fast) var(--ease),
     filter var(--duration-fast) var(--ease);
 }
 

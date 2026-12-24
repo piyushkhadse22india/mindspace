@@ -6,6 +6,13 @@ import { db } from '../../data/db';
 import { getSafetyPlan, removeSafetyPlan, saveSafetyPlan } from '../../data/safetyPlan';
 import { HelpScreen } from './HelpScreen';
 
+/** Focus moves just after the screen appears, so wait for it instead of checking once. */
+async function expectFocus(element: HTMLElement) {
+  await waitFor(() => {
+    expect(element).toHaveFocus();
+  });
+}
+
 const PLAN = {
   contactName: 'Asha',
   contactPhone: '+919876543210',
@@ -57,7 +64,7 @@ describe('HelpScreen: safety plan (safety-critical)', () => {
     await user.type(screen.getByLabelText('Thing that helps 1'), 'Walk outside');
     await user.click(screen.getByRole('button', { name: 'Save plan' }));
 
-    expect(await screen.findByRole('heading', { name: 'Your plan' })).toHaveFocus();
+    await expectFocus(await screen.findByRole('heading', { name: 'Your plan' }));
     expect(await getSafetyPlan()).toEqual({
       contactName: 'Asha',
       contactPhone: '+919876543210',

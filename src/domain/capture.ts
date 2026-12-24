@@ -59,9 +59,18 @@ export function withoutCaptureParams(href: string): string {
   );
 }
 
-/** Adds shared text below what is already in the box, within the dump length. */
-export function appendCaptured(existing: string, shared: string): string {
+function joinCaptured(existing: string, shared: string): string {
   if (!shared) return existing;
   const base = existing.trimEnd();
-  return (base ? `${base}\n\n${shared}` : shared).slice(0, MAX_DUMP_LENGTH);
+  return base ? `${base}\n\n${shared}` : shared;
+}
+
+/** Adds shared text below what is already in the box, within the dump length. */
+export function appendCaptured(existing: string, shared: string): string {
+  return joinCaptured(existing, shared).slice(0, MAX_DUMP_LENGTH);
+}
+
+/** Whether all of the shared text fits below what is already in the box. */
+export function capturedFits(existing: string, shared: string): boolean {
+  return joinCaptured(existing, shared).length <= MAX_DUMP_LENGTH;
 }

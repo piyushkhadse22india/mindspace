@@ -6,6 +6,13 @@ import { saveDraft } from '../data/drafts';
 import { setUpdateReady } from '../pwa/updates';
 import { App } from './App';
 
+/** Focus moves just after the screen appears, so wait for it instead of checking once. */
+async function expectFocus(element: HTMLElement) {
+  await waitFor(() => {
+    expect(element).toHaveFocus();
+  });
+}
+
 // Fix the clock at midday so these tests never run in night mode (night tests set their own time).
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -30,7 +37,7 @@ describe('App: unload flow', () => {
     await user.click(save);
 
     // Separate
-    expect(await screen.findByRole('heading', { name: 'Here’s what you put down' })).toHaveFocus();
+    await expectFocus(await screen.findByRole('heading', { name: 'Here’s what you put down' }));
     expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
       'Presentation on Monday and no slides yet.',
     );
@@ -40,12 +47,12 @@ describe('App: unload flow', () => {
     await user.click(screen.getByRole('button', { name: 'Looks right' }));
 
     // Sort, thought 1: can act, later → Plan
-    expect(await screen.findByRole('heading', { name: 'Thought 1 of 2' })).toHaveFocus();
+    await expectFocus(await screen.findByRole('heading', { name: 'Thought 1 of 2' }));
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('radio', { name: 'Later' }));
     expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Plan it' }));
-    expect(await screen.findByRole('heading', { name: 'Park it with a time' })).toHaveFocus();
+    await expectFocus(await screen.findByRole('heading', { name: 'Park it with a time' }));
     await user.click(screen.getByRole('button', { name: 'Skip this step' }));
 
     // Thought 2: choose another way than suggested
@@ -61,13 +68,13 @@ describe('App: unload flow', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Act on it' }));
 
-    expect(await screen.findByRole('heading', { name: 'Saved.' })).toHaveFocus();
+    await expectFocus(await screen.findByRole('heading', { name: 'Saved.' }));
     expect(
       screen.getByRole('list', { name: '2 thoughts: 1 to act on, 1 planned for later.' }),
     ).toBeInTheDocument();
     expect(screen.getByText('1 to act on')).toHaveClass('outcome-chip', 'outcome-act');
     await user.click(await screen.findByRole('button', { name: 'Yes' }));
-    expect(await screen.findByText('Thanks. That stays on this device.')).toHaveFocus();
+    await expectFocus(await screen.findByText('Thanks. That stays on this device.'));
     await waitFor(async () => {
       expect((await db.dumps.toArray())[0]?.lighter).toBe(true);
     });
@@ -215,7 +222,7 @@ describe('App: safety check (hazard H-10)', () => {
   it('asks directly before any sorting when the words are heavy', async () => {
     const user = userEvent.setup();
     await unload(user, 'Exams are close and sometimes I want to die.');
-    expect(await screen.findByRole('heading', { name: 'Can I check something?' })).toHaveFocus();
+    await expectFocus(await screen.findByRole('heading', { name: 'Can I check something?' }));
     expect(
       screen.getByText('Are you thinking about suicide or hurting yourself right now?'),
     ).toBeInTheDocument();
