@@ -53,3 +53,57 @@ test('Help now and the safety check never show the companion or its name (direct
   await expect(page.locator('body')).not.toContainText('Pebble');
   await expectAccessible(page);
 });
+
+/** Quiet buttons and tiles whose fill is the same as the card behind them: they'd look like text. */
+async function hiddenControls(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const opaque = (el: Element) => {
+      const bg = getComputedStyle(el).backgroundColor;
+      return bg === 'transparent' || /, 0\)$/.test(bg) ? null : bg;
+    };
+    return [...document.querySelectorAll<HTMLElement>('main .btn, main .pill span')]
+      .filter((el) => el.checkVisibility() && opaque(el) !== null)
+      .filter((el) => {
+        let behind = el.parentElement;
+        while (behind && opaque(behind) === null) behind = behind.parentElement;
+        return behind !== null && opaque(behind) === opaque(el);
+      })
+      .map((el) => el.textContent.trim());
+  });
+}
+
+test('buttons stand out from the card they sit on', async ({ page }) => {
+  await page.getByRole('textbox').fill('Call the landlord.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Later', exact: true }).click();
+  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('radio', { name: 'This evening' }).click();
+  await page.getByRole('button', { name: 'Plan it' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
+  expect(await hiddenControls(page)).toEqual([]);
+
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByText('Call the landlord.').first()).toBeVisible();
+  expect(await hiddenControls(page)).toEqual([]);
+
+  await page.goto('./#data');
+  await expect(page.getByRole('heading', { name: 'Your companion' })).toBeVisible();
+  expect(await hiddenControls(page)).toEqual([]);
+
+  await page.goto('./#help');
+  await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
+  expect(await hiddenControls(page)).toEqual([]);
+
+  // The plan check-in card, once the plan's time has passed.
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 20, 0));
+  await page.goto('./');
+  await page.reload();
+  const card = page.getByRole('region', { name: 'You planned to come back to:' });
+  await expect(card).toBeVisible();
+  expect(await hiddenControls(page)).toEqual([]);
+  await card.getByRole('button', { name: 'New time' }).click();
+  expect(await hiddenControls(page)).toEqual([]);
+  await expectAccessible(page);
+});

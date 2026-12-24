@@ -22,14 +22,14 @@ PRD requirements R1–R21, all merged, with automated tests:
 
 ## Evidence
 
-| Check                               | Result                                                                                                                                                                                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit and component tests            | 501 passing; CI also enforces coverage (last measured: 96% of lines, 91% of branches)                                                                                                                                                                  |
-| Browser tests (Pixel 7 and desktop) | 98 passing. They include axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
-| Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                    |
-| Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                    |
-| Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                         |
-| Release review, R17–R21             | Built **after** that review. The project manager reviewed the code on 2026-12-24 and fixed three findings (below). No separate QA, accessibility or product/UX review yet                                                                              |
+| Check                               | Result                                                                                                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit and component tests            | 501 passing; CI also enforces coverage (last measured: 96% of lines, 91% of branches)                                                                                                                                                                   |
+| Browser tests (Pixel 7 and desktop) | 100 passing. They include axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
+| Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                     |
+| Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                     |
+| Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                          |
+| Release review, R17–R21             | Built **after** that review. The project manager reviewed the code on 2026-12-24 and fixed four findings (below). No separate QA, accessibility or product/UX review yet                                                                                |
 
 All reviews were done by AI agents. No clinician, security professional or person using a screen
 reader has reviewed the app yet.
@@ -43,6 +43,8 @@ reader has reviewed the app yet.
    were sent to the host in the page address. The query is no longer sent (ADR 0013).
 3. **Trust:** when shared words didn't fit below a long draft, the app still said they were in the
    box. It now says that not all of them fit.
+4. **Look:** quiet buttons on cards ("Done", "Clear", "Delete everything") had the same fill as the card,
+   so they looked like plain text. They now have their own fill, checked by a browser test.
 
 ## Known and accepted
 

@@ -13,6 +13,7 @@
 .screen.help .plan,
 .screen.help .plan-empty,
 .screen.help .plan-editor {
+  --control: var(--control-on-card);
   display: grid;
   gap: var(--space-3);
   padding: var(--space-5) var(--space-4);
@@ -347,6 +348,7 @@
 }
 
 .screen.safety .question {
+  --control: var(--control-on-card);
   padding: var(--space-5) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -384,6 +386,7 @@
 }
 
 .screen.lock .lock-form {
+  --control: var(--control-on-card);
   gap: var(--space-3);
   padding: var(--space-5) var(--space-4);
   background: var(--surface);

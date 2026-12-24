@@ -15,6 +15,8 @@
   --bg: #0f2233; /* night */
   --surface: #18304a; /* raised cards, tiles, quiet buttons */
   --surface-sunken: #13283c; /* disabled and inset areas */
+  --control-on-card: #274766; /* buttons and tiles sitting on a raised card */
+  --control: var(--surface); /* fill of quiet buttons and tiles; cards switch it */
   --bubble: #1c3349; /* companion speech bubble */
   --ledge: #0a1826; /* the chunky shadow under raised things */
   --line: #2b4762;
@@ -113,6 +115,7 @@ html.night {
   --bg: #0b1823;
   --surface: #142838;
   --surface-sunken: #102131;
+  --control-on-card: #213d52;
   --bubble: #172c3e;
   --ledge: #060f17;
   --line: #233c52;
@@ -372,7 +375,7 @@ p {
   font-weight: var(--weight-heading);
   line-height: 1.25;
   color: var(--ink);
-  background: var(--surface);
+  background: var(--control);
   border: 0;
   border-radius: var(--radius-md);
   box-shadow: 0 var(--ledge-size) 0 var(--ledge);
@@ -714,7 +717,7 @@ p {
   font-weight: var(--weight-heading);
   line-height: 1.25;
   overflow-wrap: anywhere;
-  background: var(--surface);
+  background: var(--control);
   border-radius: var(--radius-md);
   box-shadow: 0 var(--ledge-size) 0 var(--ledge);
   transition:
@@ -751,6 +754,7 @@ p {
 .card,
 .line,
 .entry {
+  --control: var(--control-on-card);
   background: var(--surface);
   border: 0;
   border-radius: var(--radius-lg);
@@ -950,6 +954,7 @@ p {
 
 /* ---------- Sort ---------- */
 .suggestion {
+  --control: var(--control-on-card);
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-5);
@@ -1336,6 +1341,7 @@ p {
 
 /* Update prompt */
 .update-prompt {
+  --control: var(--control-on-card);
   position: fixed;
   left: 50%;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -1511,6 +1517,8 @@ p {
 
 /* Card: the raised surface. */
 .d-card {
+  /* Controls on a card need their own fill, or only their ledge shows that they're buttons. */
+  --control: var(--control-on-card);
   padding: var(--space-5);
   background: var(--surface);
   border-radius: var(--radius-lg);
