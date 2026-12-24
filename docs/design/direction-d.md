@@ -27,18 +27,19 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 
 ## Tokens (in `src/styles/global.css`)
 
-| Token                                   | Value                                   | Use                                                 |
-| --------------------------------------- | --------------------------------------- | --------------------------------------------------- |
-| `--bg`                                  | `#0f2233`                               | Night ground                                        |
-| `--surface`                             | `#18304a`                               | Raised cards, tiles, quiet buttons                  |
-| `--bubble`                              | `#1c3349`                               | Speech bubble, current nav item                     |
-| `--ledge`                               | `#0a1826`                               | Solid shadow under raised things                    |
-| `--ink` / `--ink-soft` / `--muted`      | `#eef3f7` / `#b7c7d4` / `#a9bccb`       | Text, AA on all surfaces                            |
-| `--primary` (+ `--primary-ledge`)       | `#eef3f7` (`#8fa5b8`)                   | Main action button                                  |
-| `--amber` (+ `--amber-ledge`)           | `#ffd48a` (`#b88f4e`)                   | Mic, progress                                       |
-| `--help` / `--on-help`                  | `#ff8f73` / `#1a1420`                   | Help now only                                       |
-| `--act` `--plan` `--soothe` `--release` | `#ffd48a` `#9cbcff` `#8fe0c9` `#cbbcff` | Outcome fills (dark text) and outcome text on night |
-| `--*-tint`                              | dark mixes                              | Quiet outcome backgrounds                           |
+| Token                                   | Value                                   | Use                                                                     |
+| --------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------- |
+| `--bg`                                  | `#0f2233`                               | Night ground                                                            |
+| `--surface`                             | `#18304a`                               | Raised cards, tiles, quiet buttons                                      |
+| `--control-on-card`                     | `#274766`                               | Quiet buttons and tiles that sit on a card (`--control` switches to it) |
+| `--bubble`                              | `#1c3349`                               | Speech bubble, current nav item                                         |
+| `--ledge`                               | `#0a1826`                               | Solid shadow under raised things                                        |
+| `--ink` / `--ink-soft` / `--muted`      | `#eef3f7` / `#b7c7d4` / `#a9bccb`       | Text, AA on all surfaces                                                |
+| `--primary` (+ `--primary-ledge`)       | `#eef3f7` (`#8fa5b8`)                   | Main action button                                                      |
+| `--amber` (+ `--amber-ledge`)           | `#ffd48a` (`#b88f4e`)                   | Mic, progress                                                           |
+| `--help` / `--on-help`                  | `#ff8f73` / `#1a1420`                   | Help now only                                                           |
+| `--act` `--plan` `--soothe` `--release` | `#ffd48a` `#9cbcff` `#8fe0c9` `#cbbcff` | Outcome fills (dark text) and outcome text on night                     |
+| `--*-tint`                              | dark mixes                              | Quiet outcome backgrounds                                               |
 
 The night variant (`html.night`, 10 pm to 6 am) is dimmer and warmer and still meets AA. Night
 mode's behaviour is unchanged.
