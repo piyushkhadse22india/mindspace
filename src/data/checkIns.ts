@@ -26,7 +26,7 @@ export function isDueCheckIn(
 
 /**
  * The one thought to offer back, oldest planned time first, or null. Never a list and never a
- * count (H-14, H-22). Opens the thought's text, so it throws while Mindspace is locked.
+ * count (H-14, H-23). Opens the thought's text, so it throws while Mindspace is locked.
  */
 export async function getDueCheckIn(
   now: number = Date.now(),
