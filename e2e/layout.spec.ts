@@ -110,14 +110,17 @@ test('Saved fits a short phone: the question and both answers are on screen', as
   await toStep(page, ['No', 'Manageable'], 'Release it');
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await expect(page.getByText('Lighter than before?')).toBeInViewport();
-  for (const name of ['Yes', 'Not really', 'Done for now']) {
+  /** The button a finger would hit there. Asked again until the screen change has finished. */
+  const hit = async (name: string) => {
     const box = await page.getByRole('button', { name, exact: true }).boundingBox();
-    if (!box) throw new Error(`${name}: not on screen`);
-    const top = await page.evaluate(
+    if (!box) return null;
+    return page.evaluate(
       ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent,
       [box.x + box.width / 2, box.y + box.height / 2] as const,
     );
-    expect(top, 'nothing covers it').toBe(name);
+  };
+  for (const name of ['Yes', 'Not really', 'Done for now']) {
+    await expect.poll(() => hit(name), { message: 'nothing covers it' }).toBe(name);
   }
 });
 
