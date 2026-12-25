@@ -88,7 +88,8 @@ test.describe('from the first frame', () => {
       requestAnimationFrame(look);
     });
     await page.reload();
-    await page.getByRole('textbox').waitFor();
+    // Says what is there instead, if it isn't Unload.
+    await expect(page.locator('body')).toContainText('What’s on your mind?', { timeout: 10_000 });
     await page.waitForTimeout(300);
     const seen = await page.evaluate(() => [
       ...new Set((window as unknown as { seen: string[] }).seen),
