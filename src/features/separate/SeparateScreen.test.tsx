@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { loadEditDrafts, saveEditDraft } from '../../data/drafts';
 import { saveDump } from '../../data/dumps';
 import { getThoughts, saveThoughts } from '../../data/thoughts';
 import { MAX_THOUGHTS } from '../../domain/split';
@@ -71,6 +72,45 @@ describe('Separate: thoughts to read, one at a time to edit (U7)', () => {
     await user.click(button('Edit thought 1'));
     await user.type(screen.getByRole('textbox'), ' I want to die.');
     await user.click(button('Looks right'));
+    await waitFor(() => {
+      expect(onSeparated).toHaveBeenCalledWith(true);
+    });
+  });
+
+  it.each([
+    ['a whole entry', undefined, 'Rent is paid. Sleep is bad.'],
+    ['one thought', ['Rent is due soon.', 'Sleep is bad.'], 'Rent is paid.'],
+  ])('starts from a correction left unfinished in History: %s', async (_, thoughts, text) => {
+    const dumpId = await saveDump('Rent is due soon. Sleep is bad.', 'typed');
+    if (thoughts) await saveThoughts(dumpId, thoughts);
+    const [first] = await getThoughts(dumpId);
+    await saveEditDraft({ dumpId, thoughtId: first?.id ?? null, text });
+    const onSeparated = vi.fn();
+    render(
+      <SeparateScreen dumpId={dumpId} onSeparated={onSeparated} onSaveWithoutSorting={vi.fn()} />,
+    );
+    expect(await screen.findByText('Rent is paid.')).toBeInTheDocument();
+    expect(screen.queryByText('Rent is due soon.')).toBeNull();
+    await userEvent.setup().click(button('Looks right'));
+    await waitFor(() => {
+      expect(onSeparated).toHaveBeenCalledWith(false);
+    });
+    expect((await getThoughts(dumpId)).map((t) => t.text)).toEqual([
+      'Rent is paid.',
+      'Sleep is bad.',
+    ]);
+    expect(await loadEditDrafts()).toEqual([]);
+  });
+
+  it('asks the safety question about such a correction, too', async () => {
+    const dumpId = await saveDump('Rent is due soon.', 'typed');
+    await saveEditDraft({ dumpId, thoughtId: null, text: 'I want to die.' });
+    const onSeparated = vi.fn();
+    render(
+      <SeparateScreen dumpId={dumpId} onSeparated={onSeparated} onSaveWithoutSorting={vi.fn()} />,
+    );
+    await screen.findByText('I want to die.');
+    await userEvent.setup().click(button('Looks right'));
     await waitFor(() => {
       expect(onSeparated).toHaveBeenCalledWith(true);
     });

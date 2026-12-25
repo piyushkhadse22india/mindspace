@@ -74,6 +74,8 @@ test.describe('from the first frame', () => {
   test('a light page never opens dark first', async ({ page }) => {
     await page.goto('./');
     await button(page, 'Start').click();
+    // Once Unload shows, the start is stored: a reload before that shows the welcome again.
+    await page.getByRole('textbox').waitFor();
     await setLight(page);
     await page.addInitScript(() => {
       const seen: string[] = [];
@@ -88,7 +90,8 @@ test.describe('from the first frame', () => {
       requestAnimationFrame(look);
     });
     await page.reload();
-    await page.getByRole('textbox').waitFor();
+    // Says what is there instead, if it isn't Unload.
+    await expect(page.locator('body')).toContainText('What’s on your mind?', { timeout: 10_000 });
     await page.waitForTimeout(300);
     const seen = await page.evaluate(() => [
       ...new Set((window as unknown as { seen: string[] }).seen),

@@ -62,3 +62,5 @@ account or settings changes no one else can make.
 - [ ] 👤 Decide whether to use a custom domain; if yes, enable HSTS
 - [ ] Launch copy (`docs/marketing/launch-post.md`) checked for medical claims, and every number in it is true
 - [ ] A way for people to report problems (GitHub issues or an email address) stated in the app and README
+
+The app stores come after this list: see the [store launch plan](store-launch.md).

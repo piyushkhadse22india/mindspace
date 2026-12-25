@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ActionDock } from '../../components/ActionDock';
 import { SpeechBubble } from '../../components/SpeechBubble';
 import { TouchCompanion } from '../../components/TouchCompanion';
-import { clearSeparateDraft, loadSeparateDraft, saveSeparateDraft } from '../../data/drafts';
+import {
+  clearSeparateDraft,
+  loadEditDrafts,
+  loadSeparateDraft,
+  saveSeparateDraft,
+} from '../../data/drafts';
 import { getDump, getThoughts, saveThoughts } from '../../data/thoughts';
 import { joinThoughts, MAX_THOUGHTS, splitAt, splitIntoThoughts } from '../../domain/split';
 import { needsSafetyCheck } from '../../domain/safety';
@@ -48,9 +53,15 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
         const draft = await loadSeparateDraft(dumpId).catch(() => null);
         const existing = draft ? [] : await getThoughts(dumpId);
         const dump = draft || existing.length ? null : await getDump(dumpId);
+        // A correction left unfinished in History shows here, instead of the words it was for.
+        const edits = draft ? [] : (await loadEditDrafts()).filter((e) => e.dumpId === dumpId);
+        const corrected = (thoughtId: number | null, text: string) =>
+          edits.find((e) => e.thoughtId === thoughtId && e.text.trim())?.text ?? text;
         const texts =
           draft ??
-          (existing.length ? existing.map((t) => t.text) : splitIntoThoughts(dump?.text ?? ''));
+          (existing.length
+            ? existing.map((t) => corrected(t.id ?? null, t.text))
+            : splitIntoThoughts(corrected(null, dump?.text ?? '')));
         if (abort.signal.aborted) return;
         const loaded = toCards(texts.length ? texts : ['']);
         setCards(loaded);
