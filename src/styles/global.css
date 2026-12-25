@@ -166,6 +166,8 @@ body {
 }
 
 .app {
+  /* Its own layer, so the glow (z-index -1) sits behind everything in it, never below the page. */
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -245,9 +247,9 @@ p {
 }
 
 /* ---------- Header ---------- */
+/* No z-index: it would lift the glow, which lives in here, above the page's text (A11Y2-1). */
 .app-header {
   position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -327,6 +329,33 @@ p {
   gap: var(--space-3);
   padding-block: var(--space-3) var(--space-6);
   min-width: 0;
+}
+
+/* Finishing buttons, docked in thumb reach (ActionDock). A direct child of .screen. */
+.action-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  margin-inline: calc(-1 * var(--space));
+  padding: var(--space-5) var(--space) var(--space-3);
+  background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
+}
+
+.action-dock > .btn {
+  width: 100%;
+}
+
+.action-dock > .btn.link {
+  width: auto;
+  justify-self: center;
+}
+
+/* The focused control is never hidden behind the dock (WCAG 2.4.11). */
+.screen:has(.action-dock) :focus-visible {
+  scroll-margin-block-end: 160px;
 }
 
 .actions,
@@ -816,6 +845,15 @@ p {
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   color: var(--ink-soft);
+}
+
+/* The box and its buttons. The plan check-in card sits below it, outside the form. */
+.unload-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .dump-card {
@@ -1361,7 +1399,7 @@ p {
   z-index: 10;
 }
 
-/* Plan check-in (PRD R17): one quiet card above the box, plan-tinted, never loud. */
+/* Plan check-in (PRD R17): one quiet card below the box, plan-tinted, never loud. */
 .check-in-slot {
   margin-top: var(--space-3);
 }
@@ -1380,6 +1418,12 @@ p {
 }
 
 .check-in-thought {
+  /* A long thought is cut to three lines; History has it all. */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   font-weight: var(--weight-strong);
   overflow-wrap: anywhere;
 }

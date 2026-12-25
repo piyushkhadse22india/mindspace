@@ -29,6 +29,7 @@ async function seed() {
   if (first?.id === undefined) throw new Error('no thought');
   await saveResponse(first.id, { kind: 'act', step: 'Open the file', stepDone: false });
   await saveResponse(first.id, { kind: 'plan', plannedFor: Date.now() + 86_400_000 });
+  await db.thoughts.update(first.id, { outcome: 'plan' });
   await saveDraft('half a thought', false);
   return dumpId;
 }

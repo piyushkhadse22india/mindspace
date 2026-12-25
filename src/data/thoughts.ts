@@ -1,4 +1,5 @@
 import { normaliseDumpText, MAX_DUMP_LENGTH } from '../domain/dump';
+import { entryNeedsSafetyCheck } from '../domain/safety';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
 import { openDump, openThought, sealField } from './appLock';
@@ -207,16 +208,29 @@ export function summarise(thoughts: readonly Thought[]): OutcomeSummary {
   return summary;
 }
 
-/** The most recent dump still waiting to be sorted, if any, and whether it was already separated. */
-export async function findUnsortedDump(
-  database: MindspaceDB = db,
-): Promise<{ dumpId: number; separated: boolean } | null> {
+export interface UnsortedDump {
+  dumpId: number;
+  /** Whether it was already separated into thoughts. */
+  separated: boolean;
+  /** Whether its words, or a thought edited since, call for the safety question first (H-10). */
+  needsSafetyCheck: boolean;
+}
+
+/**
+ * The most recent dump still waiting to be sorted, if any. Opens its text for the safety check,
+ * so it throws while Mindspace is locked (Unload isn't shown then).
+ */
+export async function findUnsortedDump(database: MindspaceDB = db): Promise<UnsortedDump | null> {
   const dump = await database.dumps
     .orderBy('createdAt')
     .reverse()
     .filter((d) => d.status === 'unsorted')
     .first();
   if (dump?.id === undefined) return null;
-  const separated = (await database.thoughts.where('dumpId').equals(dump.id).count()) > 0;
-  return { dumpId: dump.id, separated };
+  const thoughts = await getThoughts(dump.id, database);
+  return {
+    dumpId: dump.id,
+    separated: thoughts.length > 0,
+    needsSafetyCheck: entryNeedsSafetyCheck(await openDump(dump), thoughts),
+  };
 }

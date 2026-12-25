@@ -8,6 +8,8 @@ import {
   getHistory,
   type HistoryEntry,
 } from '../../data/history';
+import type { UnsortedDump } from '../../data/thoughts';
+import { entryNeedsSafetyCheck } from '../../domain/safety';
 import { describePlannedTime } from '../../domain/plan';
 import { OUTCOME_ORDER, OUTCOMES, type Outcome } from '../../domain/routing';
 import { matchesQuery, queryWords } from '../../domain/search';
@@ -17,7 +19,7 @@ import { SpeechBubble } from '../../components/SpeechBubble';
 import '../../styles/utility.css';
 
 interface Props {
-  onSort: (dumpId: number, separated: boolean) => void;
+  onSort: (entry: UnsortedDump) => void;
   onOpenData: () => void;
   /** Back to writing. History is otherwise a dead end for a first-timer (UX-10). */
   onPutDown?: () => void;
@@ -197,7 +199,7 @@ function Entry({
 }: {
   entry: HistoryEntry;
   now: Date;
-  onSort: (dumpId: number, separated: boolean) => void;
+  onSort: (entry: UnsortedDump) => void;
   onDeleted: (dumpId: number) => void;
   onAnnounce: (text: string) => void;
 }) {
@@ -269,7 +271,11 @@ function Entry({
               type="button"
               className="btn small"
               onClick={() => {
-                onSort(dump.id, thoughts.length > 0);
+                onSort({
+                  dumpId: dump.id,
+                  separated: thoughts.length > 0,
+                  needsSafetyCheck: entryNeedsSafetyCheck(dump, thoughts),
+                });
               }}
             >
               Sort this
@@ -308,7 +314,7 @@ function ThoughtRow({
   const textId = `${selectId}-text`;
   const details: string[] = [];
   if (thought.step) details.push(`Step: ${thought.step}${thought.stepDone ? ' (done)' : ''}`);
-  if (thought.plannedFor !== null)
+  if (thought.outcome === 'plan' && thought.plannedFor !== null)
     details.push(`Planned: ${describePlannedTime(thought.plannedFor, now)}`);
   if (thought.checkIn) details.push(CHECK_IN_DETAILS[thought.checkIn]);
   if (thought.feeling) details.push(`Felt ${thought.feeling}`);

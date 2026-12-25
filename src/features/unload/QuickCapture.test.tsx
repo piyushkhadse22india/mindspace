@@ -49,7 +49,7 @@ describe('quick capture on the Unload screen', () => {
     const end = (box as HTMLTextAreaElement).value.length;
     expect((box as HTMLTextAreaElement).selectionStart).toBe(end);
     expect(screen.getByRole('status')).toHaveTextContent(
-      'What you shared is in the box. Read it over, then put it down when you’re ready.',
+      'Shared text is in the box. Add to it if you like, then put it down.',
     );
     // It is a draft, not an entry: nothing is saved until Put it down.
     expect(onSaved).not.toHaveBeenCalled();
@@ -64,10 +64,49 @@ describe('quick capture on the Unload screen', () => {
     setLaunchCapture({ text: 'Too long to fit' });
     render(<UnloadScreen onSaved={vi.fn()} />);
     await waitFor(() => {
-      expect(screen.getByText(/^Not all of what you shared fits/)).toBeInTheDocument();
+      expect(screen.getByText(/^Not all of the shared text fits/)).toBeInTheDocument();
     });
-    expect(screen.queryByText(/What you shared is in the box/)).toBeNull();
+    expect(screen.queryByText(/Shared text is in the box/)).toBeNull();
     expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toHaveLength(MAX_DUMP_LENGTH);
+  });
+
+  it('takes shared words out again in one tap, and offers that only until something is typed', async () => {
+    const user = userEvent.setup();
+    await saveDraft('Already here', false);
+    setLaunchCapture({ text: 'Not mine at all' });
+    const { unmount } = render(<UnloadScreen onSaved={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Take it out' }));
+    const box = screen.getByRole('textbox');
+    expect(box).toHaveValue('Already here');
+    expect(box).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Take it out' })).toBeNull();
+    unmount();
+
+    setLaunchCapture({ text: 'Shared again' });
+    render(<UnloadScreen onSaved={vi.fn()} />);
+    await screen.findByRole('button', { name: 'Take it out' });
+    await user.type(screen.getByRole('textbox'), '!');
+    expect(screen.queryByRole('button', { name: 'Take it out' })).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('never adds the same words twice', async () => {
+    await saveDraft('Already here\n\nSame words', false);
+    setLaunchCapture({ text: 'Same words' });
+    render(<UnloadScreen onSaved={vi.fn()} />);
+    await screen.findByText(/^Shared text is in the box/);
+    expect(screen.getByRole('textbox')).toHaveValue('Already here\n\nSame words');
+    expect(screen.queryByRole('button', { name: 'Take it out' })).toBeNull();
+  });
+
+  it('says so when the shared words didn’t arrive, or were cut before they got here', async () => {
+    setLaunchCapture({ text: '', lost: true });
+    const { unmount } = render(<UnloadScreen onSaved={vi.fn()} />);
+    expect(await screen.findByText(/didn’t arrive. Please share it again/)).toBeInTheDocument();
+    unmount();
+    setLaunchCapture({ text: 'The first part', truncated: true });
+    render(<UnloadScreen onSaved={vi.fn()} />);
+    expect(await screen.findByText(/^Not all of the shared text fits/)).toBeInTheDocument();
   });
 
   it('is used once: another visit to Unload doesn’t add it again', async () => {

@@ -7,6 +7,14 @@ import {
 } from './companion';
 
 describe('validateCompanionName', () => {
+  it('accepts the invisible joiners some scripts need, only between letters (QA2-12)', () => {
+    for (const name of ['می\u200cنا', 'ශ්\u200dරී']) {
+      expect(validateCompanionName(name)).toEqual({ ok: true, name });
+    }
+    expect(validateCompanionName('Laddoo\u200d').ok).toBe(false);
+    expect(validateCompanionName('\u200c').ok).toBe(false);
+  });
+
   it('accepts letters in any script, with single spaces and hyphens', () => {
     for (const name of ['Pebble', 'Mo', 'Mary-Jane', 'Old Owl', 'चंदा', 'Zoë', 'こころ', 'Ølé']) {
       expect(validateCompanionName(name)).toEqual({ ok: true, name });

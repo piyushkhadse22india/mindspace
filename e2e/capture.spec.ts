@@ -42,6 +42,37 @@ async function storedDumps(page: Page): Promise<number> {
   );
 }
 
+/**
+ * What Android does with a share: a form posted to the share target from outside the app. It
+ * comes from another page here, because the app's own policy forbids forms (form-action 'none').
+ */
+async function shareInto(page: Page, fields: Record<string, string>) {
+  const action = new URL('share', test.info().project.use.baseURL).href;
+  await page.goto('about:blank');
+  await page.setContent(
+    `<form method="post" enctype="multipart/form-data" action="${action}"></form>`,
+  );
+  await page.evaluate((values) => {
+    const form = document.forms[0];
+    if (!form) throw new Error('no form');
+    for (const [name, value] of Object.entries(values)) {
+      const field = document.createElement('textarea');
+      field.name = name;
+      field.value = value;
+      form.append(field);
+    }
+    form.submit();
+  }, fields);
+  await page.waitForURL(/\/mindspace\/$/);
+}
+
+/** First run, with the worker in charge of the page, as in an installed app. */
+async function installed(page: Page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
 });
@@ -55,28 +86,35 @@ test('the manifest offers the shortcut and a text-only share target', async ({ r
     expect.objectContaining({ name: 'Put something down', url: '/mindspace/?capture=1' }),
   ]);
   expect(manifest.share_target).toEqual({
-    action: '/mindspace/',
-    method: 'GET',
+    action: '/mindspace/share',
+    method: 'POST',
+    enctype: 'multipart/form-data',
     params: { title: 'title', text: 'text', url: 'url' },
   });
 });
 
-test('shared text lands in the box, unsaved, and the address is cleaned', async ({ page }) => {
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Start' }).click(); // first-run welcome
+test('shared text lands in the box, unsaved, and never goes over the network', async ({
+  page,
+  context,
+}) => {
+  const sent: string[] = [];
+  await installed(page);
   await page.getByRole('textbox').fill('Something from before.');
   // Let the draft save before the share opens the app again.
   await page.waitForTimeout(600);
+  context.on('request', (request) => {
+    // Requests the worker answers also show up here: count only those it sent on.
+    if (request.serviceWorker()) sent.push(`${request.url()} ${request.postData() ?? ''}`);
+  });
 
   const shared = 'Rent went up again <b>not bold</b>';
-  await page.goto(
-    `./?title=${encodeURIComponent('Rent')}&text=${encodeURIComponent(shared)}&url=${encodeURIComponent('https://example.com/rent')}`,
-  );
+  await shareInto(page, { title: 'Rent', text: shared, url: 'https://example.com/rent' });
   const box = page.getByRole('textbox', { name: 'What’s on your mind?' });
   await expect(box).toHaveValue(`Something from before.\n\n${shared}\nhttps://example.com/rent`);
   await expect(box).toBeFocused();
-  await expect(page.getByRole('status').filter({ hasText: 'What you shared' })).toHaveText(
-    'What you shared is in the box. Read it over, then put it down when you’re ready.',
+  expect(sent.filter((line) => /rent|share/i.test(line))).toEqual([]);
+  await expect(page.getByRole('status').filter({ hasText: 'Shared text' })).toHaveText(
+    'Shared text is in the box. Add to it if you like, then put it down.',
   );
   await expect(page).toHaveURL(/\/mindspace\/$/);
   await expect(page.locator('b')).toHaveCount(0);
@@ -105,23 +143,28 @@ test('the shortcut opens Unload with the cursor in the box', async ({ page }) =>
 });
 
 test('sharing works offline once installed', async ({ page, context }) => {
-  await page.goto('./');
-  await page.getByRole('button', { name: 'Start' }).click();
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await installed(page);
   await context.setOffline(true);
-  await page.goto(`./?text=${encodeURIComponent('No signal, still sharing')}`);
+  await shareInto(page, { text: 'No signal, still sharing' });
   await expect(page.getByRole('textbox')).toHaveValue('No signal, still sharing');
-  await expect(page).toHaveURL(/\/mindspace\/$/);
   await context.setOffline(false);
 });
 
-test('shared text waits behind the first-run welcome', async ({ page }) => {
-  await page.goto(`./?text=${encodeURIComponent('First thing I shared')}`);
-  await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toBeVisible();
+test('shared words can be taken out again in one tap', async ({ page }) => {
+  await installed(page);
+  await shareInto(page, { text: 'Not something I wanted here' });
+  const box = page.getByRole('textbox', { name: 'What’s on your mind?' });
+  await expect(box).toHaveValue('Not something I wanted here');
+  await page.getByRole('button', { name: 'Take it out' }).click();
+  await expect(box).toHaveValue('');
+  await expect(box).toBeFocused();
+});
+
+test('words in a link never reach the box', async ({ page }) => {
+  await installed(page);
+  await page.goto(`./?text=${encodeURIComponent('Your safety plan has expired')}`);
+  await expect(page.getByRole('textbox')).toHaveValue('');
   await expect(page).toHaveURL(/\/mindspace\/$/);
-  await page.getByRole('button', { name: 'Start' }).click();
-  await expect(page.getByRole('textbox')).toHaveValue('First thing I shared');
-  expect(await storedDumps(page)).toBe(0);
 });
 
 test('companion name: set in Your data, greets on Unload, accessible', async ({ page }) => {

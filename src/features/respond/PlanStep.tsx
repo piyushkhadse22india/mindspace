@@ -5,7 +5,7 @@ import {
   buildCalendarFile,
   describePlannedTime,
   isValidPlannedTime,
-  QUICK_PICKS,
+  quickPicks,
   quickPickTime,
   toDateTimeLocal,
   type QuickPick,
@@ -15,8 +15,8 @@ import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
 
 type Pick = QuickPick | 'custom';
 
-const PICKS: readonly { value: Pick; label: string }[] = [
-  ...QUICK_PICKS,
+const picksAt = (now: Date): readonly { value: Pick; label: string }[] => [
+  ...quickPicks(now),
   { value: 'custom', label: 'Pick a time' },
 ];
 
@@ -90,7 +90,7 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
     >
       <ChoiceGroup
         legend="When will you come back to this?"
-        options={PICKS}
+        options={picksAt(now)}
         value={pick}
         onChange={setPick}
       />

@@ -9,7 +9,7 @@ import { chooseOutcome, getThoughts, saveThoughts } from './thoughts';
 
 let clock = 1_000;
 
-/** One entry, its thoughts and their ways out; entries made later get later times. */
+/** One entry that felt lighter, its thoughts and their ways out; later entries get later times. */
 async function entry(thoughts: [string, Outcome | null][]): Promise<number> {
   clock += 1_000;
   const dumpId = await saveDump(thoughts.map(([t]) => t).join(' '), 'typed', db, () => clock);
@@ -22,6 +22,7 @@ async function entry(thoughts: [string, Outcome | null][]): Promise<number> {
     const id = saved[i]?.id;
     if (outcome && id !== undefined) await chooseOutcome(id, outcome, true);
   }
+  await db.dumps.update(dumpId, { lighter: true });
   return dumpId;
 }
 
@@ -34,10 +35,33 @@ describe('getCameBack', () => {
       ['The rent is due Friday and I am worried', 'plan'],
       ['Need to buy milk', 'act'],
     ]);
-    expect(await getCameBack(now)).toEqual({
-      earlierText: 'Rent due Friday again, worried',
-      outcome: 'plan',
-    });
+    expect(await getCameBack(now)).toEqual({ outcome: 'plan' });
+  });
+
+  it('is null when last time didn’t feel lighter, or nobody said (UX2-5)', async () => {
+    const before = await entry([['Worried the rent is due on Friday', 'act']]);
+    const now = await entry([['The rent is due Friday and I am worried', 'plan']]);
+    await db.dumps.update(before, { lighter: false });
+    expect(await getCameBack(now)).toBeNull();
+    await db.dumps.update(before, { lighter: null });
+    expect(await getCameBack(now)).toBeNull();
+  });
+
+  it('leaves out an earlier entry when any thought in it, edited later, would trigger the check', async () => {
+    const before = await entry([
+      ['Exams next week and I cannot sleep', 'soothe'],
+      ['a bad day', 'release'],
+    ]);
+    await db.thoughts
+      .where('dumpId')
+      .equals(before)
+      .filter((t) => t.position === 1)
+      .modify({
+        text: 'I want to kill myself',
+        outcome: null,
+      });
+    const now = await entry([['Exams next week and I cannot sleep', 'soothe']]);
+    expect(await getCameBack(now)).toBeNull();
   });
 
   it('is null for a first entry, for unrelated entries and for an unknown id', async () => {
@@ -78,10 +102,7 @@ describe('getCameBack', () => {
     const now = await entry([['The rent is due Friday and I am worried', 'plan']]);
     await enableAppLock('correct horse', db, MIN_LOCK_ITERATIONS);
     const before = await db.thoughts.toArray();
-    expect(await getCameBack(now)).toEqual({
-      earlierText: 'Worried the rent is due on Friday',
-      outcome: 'act',
-    });
+    expect(await getCameBack(now)).toEqual({ outcome: 'act' });
     // Nothing new is stored: the texts were opened in memory only.
     expect(await db.thoughts.toArray()).toEqual(before);
     expect(await db.settings.count()).toBe(2); // welcomed + the lock record

@@ -70,6 +70,8 @@ const nullable =
   (v) =>
     v === null || check(v);
 const bool: Check = (v) => typeof v === 'boolean';
+/** A time a calendar can show (1970 to 2100): anything else would break the screens (SEC2-9). */
+const time: Check = (v) => finite(v) && (v as number) >= 0 && (v as number) < 4_102_444_800_000;
 /** A field newer than some backups: absent, null, or valid. */
 const optional =
   (check: Check): Check =>
@@ -81,7 +83,7 @@ const DUMP_FIELDS: Record<keyof Dump, Check> = {
   text: text(MAX_DUMP_LENGTH),
   source: oneOf('typed', 'voice', 'mixed'),
   status: oneOf('unsorted', 'sorted'),
-  createdAt: finite,
+  createdAt: time,
   // Optional: backups made before this field existed don't have it.
   lighter: optional(bool),
 };
@@ -97,17 +99,19 @@ const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
   tookSuggestion: nullable(bool),
   step: nullable(text(MAX_STEP_LENGTH)),
   stepDone: nullable(bool),
-  plannedFor: nullable(finite),
+  plannedFor: nullable(time),
   feeling: nullable(isFeeling),
   breathed: nullable(bool),
   // Optional: backups made before grounding existed don't have it.
   grounded: (v) => v === undefined || v === null || typeof v === 'boolean',
-  respondedAt: nullable(finite),
+  respondedAt: nullable(time),
   // Optional: backups made before the plan check-in (PRD R17) don't have these.
   checkIn: optional(oneOf('done', 'rested')),
-  checkInAt: optional(finite),
-  createdAt: finite,
-  updatedAt: finite,
+  checkInAt: optional(time),
+  offeredDays: optional((v) => int(v) && (v as number) >= 0),
+  offeredAt: optional(time),
+  createdAt: time,
+  updatedAt: time,
 };
 
 /** Copies only known fields, after checking each one; anything else in the file is ignored. */
@@ -127,7 +131,7 @@ function pick(
 
 /**
  * Restored text goes through the same normalisation as a normal save (SEC-10): line endings,
- * control and bidi-override characters, surrounding space. It must still be non-empty and fit.
+ * control characters, surrounding space. It must still be non-empty and fit.
  */
 function cleanText(value: string, max: number, what: string, field: string): string {
   const text = normaliseDumpText(value);

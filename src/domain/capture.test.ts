@@ -1,58 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_DUMP_LENGTH } from './dump';
-import { appendCaptured, parseLaunchCapture, withoutCaptureParams } from './capture';
+import {
+  appendCaptured,
+  capturedFits,
+  joinShared,
+  parseLaunch,
+  withoutCaptureParams,
+} from './capture';
 
-const q = (params: Record<string, string>) => `?${new URLSearchParams(params).toString()}`;
-
-describe('parseLaunchCapture', () => {
-  it('ignores ordinary launches and unrelated parameters', () => {
-    expect(parseLaunchCapture('')).toBeNull();
-    expect(parseLaunchCapture('?utm_source=x')).toBeNull();
+describe('parseLaunch', () => {
+  it('tells the shortcut, a share and an ordinary launch apart', () => {
+    expect(parseLaunch('')).toBeNull();
+    expect(parseLaunch('?utm_source=x')).toBeNull();
+    expect(parseLaunch('?capture=1')).toBe('shortcut');
+    expect(parseLaunch('?capture')).toBe('shortcut');
+    expect(parseLaunch('?capture=shared')).toBe('shared');
+    // A link can't put words in the box: only the worker hands them over (SEC2-7).
+    expect(parseLaunch('?text=Your+plan+has+expired')).toBeNull();
   });
+});
 
-  it('recognises the shortcut, with nothing to add', () => {
-    expect(parseLaunchCapture('?capture=1')).toEqual({ text: '' });
-    expect(parseLaunchCapture('?capture')).toEqual({ text: '' });
-  });
-
+describe('joinShared', () => {
   it('joins title, text and url one per line', () => {
     expect(
-      parseLaunchCapture(
-        q({ title: 'Rent', text: 'Landlord wants more', url: 'https://x.test/a' }),
-      ),
+      joinShared({ title: 'Rent', text: 'Landlord wants more', url: 'https://x.test/a' }),
     ).toEqual({ text: 'Rent\nLandlord wants more\nhttps://x.test/a' });
   });
 
   it('skips parts repeated inside another (Android puts the link in the text)', () => {
-    expect(
-      parseLaunchCapture(q({ text: 'Look at this https://x.test/a', url: 'https://x.test/a' })),
-    ).toEqual({ text: 'Look at this https://x.test/a' });
-    expect(parseLaunchCapture(q({ title: 'Exams', text: 'Exams next week' }))).toEqual({
+    expect(joinShared({ text: 'Look at this https://x.test/a', url: 'https://x.test/a' })).toEqual({
+      text: 'Look at this https://x.test/a',
+    });
+    expect(joinShared({ title: 'Exams', text: 'Exams next week' })).toEqual({
       text: 'Exams next week',
     });
-    expect(parseLaunchCapture(q({ title: 'Same', text: 'Same' }))).toEqual({ text: 'Same' });
+    expect(joinShared({ title: 'Same', text: 'Same' })).toEqual({ text: 'Same' });
   });
 
-  it('treats empty or blank parameters as nothing shared', () => {
-    expect(parseLaunchCapture('?text=')).toEqual({ text: '' });
-    expect(parseLaunchCapture(q({ title: '   ', text: '\n\t', url: '' }))).toEqual({ text: '' });
+  it('treats empty, blank or odd parts as nothing shared', () => {
+    expect(joinShared({})).toEqual({ text: '' });
+    expect(joinShared({ title: '   ', text: '\n\t', url: '' })).toEqual({ text: '' });
+    expect(joinShared({ text: 42 } as unknown as { text: string })).toEqual({ text: '' });
   });
 
-  it('keeps odd input as plain text: markup, control characters, line endings, encodings', () => {
+  it('keeps markup as plain text and drops control characters', () => {
     const text = '<img src=x onerror=alert(1)>\r\nline two\u0000\u0007 ✓ नमस्ते';
-    expect(parseLaunchCapture(q({ text }))).toEqual({
+    expect(joinShared({ text })).toEqual({
       text: '<img src=x onerror=alert(1)>\nline two ✓ नमस्ते',
     });
-    // Broken percent-encoding never throws: the bad bytes become a replacement character.
-    expect(parseLaunchCapture('?text=%E0%A4%A')).toEqual({ text: '\uFFFD%A' });
-    expect(parseLaunchCapture('?text=a+b%20c')).toEqual({ text: 'a b c' });
   });
 
-  it('caps huge shares at the dump length', () => {
+  it('drops invisible characters and direction marks, and keeps joiners', () => {
+    expect(joinShared({ text: 'a\u200bb\u00adc \u202egnp.exe\u202c' })).toEqual({
+      text: 'abc gnp.exe',
+    });
+    const family = '👩\u200d👧 क्\u200dष';
+    expect(joinShared({ text: family })).toEqual({ text: family });
+  });
+
+  it('caps huge shares at the dump length and says that they were cut', () => {
     const huge = 'x'.repeat(MAX_DUMP_LENGTH * 3);
-    const found = parseLaunchCapture(q({ title: 'y'.repeat(500), text: huge, url: huge }));
-    expect(found?.text.length).toBe(MAX_DUMP_LENGTH);
-    expect(found?.text.startsWith('y')).toBe(true);
+    const found = joinShared({ title: 'y'.repeat(500), text: huge, url: huge });
+    expect(found.text.length).toBe(MAX_DUMP_LENGTH);
+    expect(found.text.startsWith('y')).toBe(true);
+    expect(found.truncated).toBe(true);
+    // Never half an emoji at the cut.
+    const emoji = joinShared({ text: 'a'.repeat(MAX_DUMP_LENGTH - 1) + '😀 and more' });
+    expect(emoji).toEqual({ text: 'a'.repeat(MAX_DUMP_LENGTH - 1), truncated: true });
   });
 });
 
@@ -75,6 +89,13 @@ describe('appendCaptured', () => {
     expect(appendCaptured('', 'shared')).toBe('shared');
     expect(appendCaptured('my draft  \n', 'shared')).toBe('my draft\n\nshared');
     expect(appendCaptured('my draft', '')).toBe('my draft');
+  });
+
+  it('never adds the same words twice', () => {
+    expect(appendCaptured('mine\n\nshared', 'shared')).toBe('mine\n\nshared');
+    const full = 'a'.repeat(MAX_DUMP_LENGTH - 6) + 'shared';
+    expect(appendCaptured(full, 'shared')).toBe(full);
+    expect(capturedFits(full, 'shared')).toBe(true);
   });
 
   it('never goes past the dump length', () => {

@@ -12,7 +12,7 @@ import {
   shellReferences,
   webManifest,
 } from './buildPlugin';
-import { parseLaunchCapture } from '../domain/capture';
+import { parseLaunch } from '../domain/capture';
 
 describe('web app manifest', () => {
   it('is installable under the project path with standalone display and maskable icon', () => {
@@ -40,26 +40,19 @@ describe('web app manifest', () => {
       name: 'Put something down',
       url: '/mindspace/?capture=1',
     });
-    expect(parseLaunchCapture(new URL(m.shortcuts[0]?.url ?? '', SCOPE).search)).toEqual({
-      text: '',
-    });
+    expect(parseLaunch(new URL(m.shortcuts[0]?.url ?? '', SCOPE).search)).toBe('shortcut');
   });
 
-  it('is a text-only GET share target inside the scope, read by the capture parser (F4)', () => {
+  it('is a text-only share target, posted so the words are never in an address (ADR 0013)', () => {
     const m = webManifest('/mindspace/');
     expect(m.share_target).toEqual({
-      action: '/mindspace/',
-      method: 'GET',
+      action: '/mindspace/share',
+      method: 'POST',
+      enctype: 'multipart/form-data',
       params: { title: 'title', text: 'text', url: 'url' },
     });
-    // No files and no POST: nothing but text can be shared in.
-    expect(m.share_target).not.toHaveProperty('enctype');
+    // No files: nothing but text can be shared in.
     expect(m.share_target.params).not.toHaveProperty('files');
-    const shared = new URL(m.share_target.action, SCOPE);
-    for (const [key, param] of Object.entries(m.share_target.params)) {
-      shared.searchParams.set(param, key === 'url' ? 'https://x.test/' : key);
-    }
-    expect(parseLaunchCapture(shared.search)).toEqual({ text: 'title\ntext\nhttps://x.test/' });
   });
 });
 
@@ -96,7 +89,7 @@ describe('service worker source', () => {
   });
 
   it('waits for the person before activating an update, and only serves its own origin', () => {
-    expect(src).toContain("event.data.type === 'SKIP_WAITING'");
+    expect(src).toContain("type === 'SKIP_WAITING'");
     expect(src).not.toMatch(/install[\s\S]*skipWaiting\(\)[\s\S]*activate/);
     expect(src).toContain('url.origin !== self.location.origin');
     expect(src).toContain("request.method !== 'GET'");
@@ -214,6 +207,31 @@ function makeWorker(
       });
       return (response as Response).text();
     },
+    /** Another app shares: the browser posts a form to the share target. */
+    share: async (fields: Record<string, string>) => {
+      const body = new FormData();
+      for (const [name, value] of Object.entries(fields)) body.set(name, value);
+      const [response] = await fire('fetch', {
+        request: { method: 'POST', url: at('share'), formData: () => Promise.resolve(body) },
+      });
+      return response as Response;
+    },
+    post: (path: string) =>
+      fire('fetch', { request: { method: 'POST', url: at(path), mode: 'navigate' } }),
+    takeShared: async () => {
+      let answer: unknown;
+      await fire('message', {
+        data: { type: 'TAKE_SHARED' },
+        ports: [
+          {
+            postMessage: (value: unknown) => {
+              answer = value;
+            },
+          },
+        ],
+      });
+      return answer;
+    },
   };
 }
 
@@ -287,6 +305,26 @@ describe('generated service worker', () => {
     sw.requests.length = 0;
     expect(await sw.navigate('?title=Note&text=a%20private%20worry')).toBe(files['index.html']);
     expect(sw.requests.map((r) => r.url)).toEqual([at('')]);
+  });
+
+  it('answers a share itself: words go to the page once, and never to the network or a cache', async () => {
+    const sw = makeWorker(assets, fromBuild);
+    await sw.install();
+    sw.requests.length = 0;
+    const response = await sw.share({ title: 'Note', text: 'a private worry', other: 'x' });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(at('?capture=shared'));
+    expect(sw.requests).toEqual([]);
+    const cached = [...sw.stores.values()].flatMap((m) => [...m.keys()]);
+    expect(cached.join(' ')).not.toContain('share');
+    expect(await sw.takeShared()).toEqual({ title: 'Note', text: 'a private worry', url: '' });
+    expect(await sw.takeShared()).toBeNull();
+  });
+
+  it('leaves every other POST alone', async () => {
+    const sw = makeWorker(assets, fromBuild);
+    expect(await sw.post('')).toEqual([]);
+    expect(await sw.post('share/else')).toEqual([]);
   });
 
   it('falls back to the cached shell when the cache is incomplete and the network is down', async () => {

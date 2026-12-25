@@ -5,6 +5,7 @@ import '../../styles/flow.css';
 import { clearSeparateDraft, loadSeparateDraft, saveSeparateDraft } from '../../data/drafts';
 import { getDump, getThoughts, saveThoughts } from '../../data/thoughts';
 import { joinThoughts, MAX_THOUGHTS, splitAt, splitIntoThoughts } from '../../domain/split';
+import { needsSafetyCheck } from '../../domain/safety';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 
 interface Card {
@@ -14,7 +15,8 @@ interface Card {
 
 interface Props {
   dumpId: number;
-  onSeparated: () => void;
+  /** `needsSafetyCheck`: a card now holds words that call for the safety question (SEC2-4). */
+  onSeparated: (needsSafetyCheck: boolean) => void;
   onSaveWithoutSorting: () => void;
 }
 
@@ -147,7 +149,12 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
         cards.map((c) => c.text),
       );
       await clearSeparateDraft(dumpId).catch(() => undefined);
-      onSeparated();
+      // The question was already asked if the entry itself held such words; ask again only for
+      // words that were typed here.
+      const entry = await getDump(dumpId).catch(() => undefined);
+      onSeparated(
+        !(entry && needsSafetyCheck(entry.text)) && cards.some((c) => needsSafetyCheck(c.text)),
+      );
     } catch {
       setError('Couldn’t save these. Your cards are still here; please try again.');
       setSaving(false);
