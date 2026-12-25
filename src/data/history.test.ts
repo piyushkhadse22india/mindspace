@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { db } from './db';
-import { saveDraft } from './drafts';
+import { DRAFT_FALLBACK_KEY, saveDraft } from './drafts';
 import { saveDump } from './dumps';
 import { changeOutcome, deleteDump, deleteEverything, getComingUp, getHistory } from './history';
 import { saveResponse } from './responses';
@@ -31,7 +31,27 @@ describe('history', () => {
     await db.thoughts.update(a ?? -1, { plannedFor: new Date(2026, 11, 18, 9).getTime() });
     await db.thoughts.update(b ?? -1, { plannedFor: new Date(2026, 11, 16, 9).getTime() });
     await db.thoughts.update(c ?? -1, { plannedFor: new Date(2026, 11, 15, 9).getTime() });
+    await db.thoughts.toCollection().modify({ outcome: 'plan' });
     expect((await getComingUp(now)).map((t) => t.text)).toEqual(['Plan B here', 'Plan A here']);
+    // Moved to another way out: no longer coming up (QA2-10).
+    await changeOutcome(b ?? -1, 'act');
+    expect((await getComingUp(now)).map((t) => t.text)).toEqual(['Plan A here']);
+  });
+
+  it('opens an answered plan again when it is moved back to Plan (UX2-7)', async () => {
+    const { thoughts } = await dumpWith(['Finish the form']);
+    const id = thoughts[0]?.id ?? -1;
+    await db.thoughts.update(id, {
+      outcome: 'plan',
+      plannedFor: 5,
+      checkIn: 'rested',
+      checkInAt: 6,
+    });
+    await changeOutcome(id, 'plan');
+    expect(await db.thoughts.get(id)).toMatchObject({ checkIn: 'rested' });
+    await changeOutcome(id, 'act');
+    await changeOutcome(id, 'plan');
+    expect(await db.thoughts.get(id)).toMatchObject({ checkIn: null, checkInAt: null });
   });
 
   it('changes a way out and marks the unload sorted when all have one', async () => {
@@ -60,7 +80,10 @@ describe('history', () => {
     await saveDraft('draft', false);
     await recordVoiceConsent();
     await setNightSetting('off');
+    // The copy written as a page closes is outside the database (SEC2-9).
+    localStorage.setItem(DRAFT_FALLBACK_KEY, '{"text":"left behind"}');
     await deleteEverything();
+    expect(localStorage.getItem(DRAFT_FALLBACK_KEY)).toBeNull();
     const counts = await Promise.all([
       db.dumps.count(),
       db.thoughts.count(),

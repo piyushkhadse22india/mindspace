@@ -27,3 +27,13 @@ export function breathingState(elapsedMs: number): BreathingState {
     totalSecondsLeft: Math.ceil((BREATHING_TOTAL_MS - elapsed) / 1000),
   };
 }
+
+/** How much of the minute has passed, from 0 to 1. */
+export function breathingProgress(elapsedMs: number): number {
+  return Math.min(1, Math.max(0, elapsedMs) / BREATHING_TOTAL_MS);
+}
+
+/** The same, moving only once per whole breath: progress without movement (reduced motion). */
+export function breathingProgressByBreath(elapsedMs: number): number {
+  return breathingProgress(Math.floor(Math.max(0, elapsedMs) / CYCLE_MS) * CYCLE_MS);
+}

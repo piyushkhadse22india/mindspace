@@ -7,11 +7,20 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
+import { CAPTURE_FLAG, CAPTURE_SHARED, SHARE_PATH } from '../domain/capture';
+import { MAX_DUMP_LENGTH } from '../domain/dump';
 
 export const SW_FILE = 'sw.js';
 export const MANIFEST_FILE = 'manifest.webmanifest';
 
-/** Colours match the Direction D night background (--bg in src/styles/global.css), so the splash and status bar don't flash light (QA-14). */
+/**
+ * Colours match the Direction D night background (--bg in src/styles/global.css), so the splash
+ * and status bar don't flash light (QA-14).
+ *
+ * Quick capture (ADR 0013): a "Put something down" shortcut opens Unload with the cursor in the
+ * box, and a text-only GET share target puts shared words into the Unload draft (never saved
+ * until the person presses Put it down). Both land on the start URL, which the worker serves.
+ */
 export function webManifest(base: string) {
   return {
     name: 'Mindspace',
@@ -30,6 +39,23 @@ export function webManifest(base: string) {
       { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
       { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
+    shortcuts: [
+      {
+        name: 'Put something down',
+        short_name: 'Put down',
+        description: 'Open Mindspace ready to write.',
+        url: `${base}?${CAPTURE_FLAG}=1`,
+        icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+      },
+    ],
+    // Posted, never in the address: the worker answers it, so the words stay on the device
+    // (ADR 0013). Text only: no files.
+    share_target: {
+      action: `${base}${SHARE_PATH}`,
+      method: 'POST',
+      enctype: 'multipart/form-data',
+      params: { title: 'title', text: 'text', url: 'url' },
+    },
   };
 }
 
@@ -157,15 +183,47 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  const type = event.data && event.data.type;
+  if (type === 'SKIP_WAITING') self.skipWaiting();
+  if (type === 'TAKE_SHARED' && event.ports[0]) {
+    event.ports[0].postMessage(shared);
+    shared = null;
+  }
 });
 
-/** The cached shell only when the whole version is cached; otherwise the network, then the shell. */
+/**
+ * Words shared from another app (ADR 0013). Kept in this worker's memory until the page takes
+ * them, a moment later: never in an address, a cache or a database, and never sent anywhere.
+ */
+const SHARE_URL = toUrl(${JSON.stringify(SHARE_PATH)});
+const MAX_SHARED = ${MAX_DUMP_LENGTH + 1};
+let shared = null;
+async function receiveShare(request) {
+  shared = null;
+  try {
+    const form = await request.formData();
+    const read = (name) => {
+      const value = form.get(name);
+      return typeof value === 'string' ? value.slice(0, MAX_SHARED) : '';
+    };
+    shared = { title: read('title'), text: read('text'), url: read('url') };
+  } catch {
+    // Unreadable: the page says that nothing arrived.
+  }
+  return Response.redirect(toUrl(${JSON.stringify(`./?${CAPTURE_FLAG}=${CAPTURE_SHARED}`)}), 303);
+}
+
+/**
+ * The cached shell only when the whole version is cached; otherwise the network, then the shell.
+ * The query is left out: older installs may still put shared words there (ADR 0013). The page
+ * still sees the full address, because a navigation keeps the URL it asked for.
+ */
 async function navigate(request, options) {
   const shell = await caches.match(SHELL, options);
   if (shell && (await cacheComplete())) return shell;
+  const url = new URL(request.url);
   try {
-    return await fetch(request);
+    return await fetch(url.search ? url.origin + url.pathname : request);
   } catch (error) {
     if (shell) return shell;
     throw error;
@@ -174,6 +232,10 @@ async function navigate(request, options) {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'POST' && request.url === SHARE_URL) {
+    event.respondWith(receiveShare(request));
+    return;
+  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(scope)) return;

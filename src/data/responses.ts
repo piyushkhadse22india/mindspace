@@ -37,7 +37,14 @@ function toPatch(response: Response, now: number): Partial<Thought> {
       if (!isValidPlannedTime(response.plannedFor, now)) {
         throw new ResponseValidationError('A plan needs a time in the future');
       }
-      return { plannedFor: response.plannedFor };
+      // A new plan is a new check-in, whatever was answered about an earlier one (PRD R17).
+      return {
+        plannedFor: response.plannedFor,
+        checkIn: null,
+        checkInAt: null,
+        offeredDays: null,
+        offeredAt: null,
+      };
     case 'soothe':
       if (response.feeling !== null && !isFeeling(response.feeling)) {
         throw new ResponseValidationError('Unknown feeling');
@@ -51,7 +58,8 @@ function toPatch(response: Response, now: number): Partial<Thought> {
         grounded: response.grounded,
       };
     case 'release':
-      return {};
+      // Told apart from a skipped step, so the close never says "let go" for one (A11Y3-1).
+      return { stepDone: true };
   }
 }
 

@@ -1,4 +1,5 @@
 import { normaliseDumpText, MAX_DUMP_LENGTH } from '../domain/dump';
+import { entryNeedsSafetyCheck } from '../domain/safety';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
 import { openDump, openThought, sealField } from './appLock';
@@ -38,6 +39,8 @@ const PROGRESS_FIELDS = [
   'breathed',
   'grounded',
   'respondedAt',
+  'checkIn',
+  'checkInAt',
 ] as const satisfies readonly (keyof Thought)[];
 
 type Progress = Pick<Thought, (typeof PROGRESS_FIELDS)[number]>;
@@ -55,11 +58,13 @@ const NO_PROGRESS: Progress = {
   breathed: null,
   grounded: null,
   respondedAt: null,
+  checkIn: null,
+  checkInAt: null,
 };
 
 function progressOf(t: Thought): Progress {
   const out = { ...NO_PROGRESS } as Record<keyof Progress, unknown>;
-  for (const f of PROGRESS_FIELDS) out[f] = t[f];
+  for (const f of PROGRESS_FIELDS) out[f] = t[f] ?? null;
   return out as Progress;
 }
 
@@ -156,6 +161,8 @@ export async function chooseOutcome(
     breathed: null,
     grounded: null,
     respondedAt: null,
+    checkIn: null,
+    checkInAt: null,
     updatedAt: now(),
   });
   if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);
@@ -195,22 +202,55 @@ export async function settleDump(dumpId: number, database: MindspaceDB = db): Pr
 
 export type OutcomeSummary = Record<Outcome, number>;
 
+/** Whether something was done about a thought: its step was finished, not skipped. */
+function wasActedOn(t: Thought): boolean {
+  switch (t.outcome) {
+    case 'act':
+      return t.step !== null;
+    case 'plan':
+      return t.plannedFor !== null;
+    case 'soothe':
+      return t.feeling !== null || t.breathed !== null || t.grounded != null;
+    case 'release':
+      return t.stepDone === true;
+    case null:
+      return false;
+  }
+}
+
+/**
+ * What the close says was done. A skipped step is left out: a plan with no time never comes back,
+ * so "1 planned" would be untrue (A11Y3-1).
+ */
 export function summarise(thoughts: readonly Thought[]): OutcomeSummary {
   const summary: OutcomeSummary = { act: 0, plan: 0, soothe: 0, release: 0 };
-  for (const t of thoughts) if (t.outcome) summary[t.outcome] += 1;
+  for (const t of thoughts) if (t.outcome && wasActedOn(t)) summary[t.outcome] += 1;
   return summary;
 }
 
-/** The most recent dump still waiting to be sorted, if any, and whether it was already separated. */
-export async function findUnsortedDump(
-  database: MindspaceDB = db,
-): Promise<{ dumpId: number; separated: boolean } | null> {
+export interface UnsortedDump {
+  dumpId: number;
+  /** Whether it was already separated into thoughts. */
+  separated: boolean;
+  /** Whether its words, or a thought edited since, call for the safety question first (H-10). */
+  needsSafetyCheck: boolean;
+}
+
+/**
+ * The most recent dump still waiting to be sorted, if any. Opens its text for the safety check,
+ * so it throws while Mindspace is locked (Unload isn't shown then).
+ */
+export async function findUnsortedDump(database: MindspaceDB = db): Promise<UnsortedDump | null> {
   const dump = await database.dumps
     .orderBy('createdAt')
     .reverse()
     .filter((d) => d.status === 'unsorted')
     .first();
   if (dump?.id === undefined) return null;
-  const separated = (await database.thoughts.where('dumpId').equals(dump.id).count()) > 0;
-  return { dumpId: dump.id, separated };
+  const thoughts = await getThoughts(dump.id, database);
+  return {
+    dumpId: dump.id,
+    separated: thoughts.length > 0,
+    needsSafetyCheck: entryNeedsSafetyCheck(await openDump(dump), thoughts),
+  };
 }

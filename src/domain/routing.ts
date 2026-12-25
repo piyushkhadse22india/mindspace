@@ -18,17 +18,37 @@ export interface Suggestion {
   reason: string;
 }
 
-export const OUTCOMES: Record<Outcome, { label: string; action: string; description: string }> = {
-  act: { label: 'Act', action: 'Act on it', description: 'Do one small step now.' },
-  plan: { label: 'Plan', action: 'Plan it', description: 'Park it with a time to deal with it.' },
+interface OutcomeWords {
+  label: string;
+  action: string;
+  description: string;
+  /** What it gives the person, as the suggestion's headline. */
+  benefit: string;
+}
+
+export const OUTCOMES: Record<Outcome, OutcomeWords> = {
+  act: {
+    label: 'Act',
+    action: 'Act on it',
+    benefit: 'Do one small step now',
+    description: 'Do one small step now.',
+  },
+  plan: {
+    label: 'Plan',
+    action: 'Plan it',
+    benefit: 'Park it for later',
+    description: 'Park it with a time to deal with it.',
+  },
   soothe: {
     label: 'Soothe',
     action: 'Soothe first',
+    benefit: 'Calm your body first',
     description: 'Calm your body first. Solve later.',
   },
   release: {
     label: 'Release',
     action: 'Release it',
+    benefit: 'Step back and let it rest',
     description: 'Step back from the thought and let it rest.',
   },
 };

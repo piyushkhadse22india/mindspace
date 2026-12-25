@@ -3,15 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
+import { deleteEverything } from '../data/history';
+import { getCompanionTouch } from '../data/settings';
+import type { Outcome } from '../domain/routing';
 import { hapticsEnabled, resetHapticsForTests } from '../lib/haptics';
+import { useWayOutLight } from '../lib/wayOutLight';
 import { Button } from './Button';
 import { Card } from './Card';
 import { ChoiceGroup, defaultColumns } from './ChoiceGroup';
 import { AppHeader } from './AppHeader';
-import { Companion, MOUTHS, type CompanionMood } from './Companion';
+import { ComfortSettings } from './ComfortSettings';
+import { Companion, MOUTHS, TOUCHED_MOUTHS, type CompanionMood } from './Companion';
 import { describedByError, FieldError } from './FieldError';
 import { GlowBackdrop } from './GlowBackdrop';
-import { HapticsSetting } from './HapticsSetting';
 import { ProgressBar } from './ProgressBar';
 import { SpeechBubble } from './SpeechBubble';
 
@@ -61,9 +65,27 @@ describe('simple components', () => {
   });
 
   it('keeps the glow decorative', () => {
-    const { container } = render(<GlowBackdrop tone="lilac" />);
-    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(container.querySelector('svg')).toHaveClass('glow-backdrop', 'lilac');
+    const { container } = render(<GlowBackdrop tone="release" />);
+    expect(container.querySelector('.glow-backdrop')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.glow-light.lit')).toHaveAttribute('data-light', 'release');
+  });
+
+  it('lights the way out that is open, and goes back to amber after it', () => {
+    function Step({ outcome }: { outcome: Outcome | null }) {
+      useWayOutLight(outcome);
+      return null;
+    }
+    const lit = () => document.querySelector('.glow-light.lit')?.getAttribute('data-light');
+    render(<GlowBackdrop />);
+    expect(lit()).toBe('amber');
+    const step = render(<Step outcome="plan" />);
+    expect(lit()).toBe('plan');
+    step.rerender(<Step outcome="soothe" />);
+    expect(lit()).toBe('soothe');
+    // Every light stays on the page, so one can fade into the next.
+    expect(document.querySelectorAll('.glow-light')).toHaveLength(5);
+    step.unmount();
+    expect(lit()).toBe('amber');
   });
 
   it('maps Button variants onto the shared classes and defaults to type=button', () => {
@@ -126,13 +148,14 @@ describe('ChoiceGroup tiles', () => {
   });
 });
 
-describe('Haptics (opt-in)', () => {
-  it('is off by default, and the setting turns it on and is remembered', async () => {
+describe('Comfort settings', () => {
+  it('keeps vibration off by default, and remembers when it is turned on', async () => {
     const vibrate = vi.fn();
     setVibrate(vibrate);
     const user = userEvent.setup();
-    render(<HapticsSetting />);
-    const box = await screen.findByRole('checkbox', { name: /tiny tap/ });
+    render(<ComfortSettings />);
+    const box = screen.getByRole('checkbox', { name: 'Gentle vibration' });
+    expect(box).toHaveAccessibleDescription(/^A tiny tap when you choose an answer/);
     await waitFor(() => {
       expect(box).toBeEnabled();
     });
@@ -140,17 +163,60 @@ describe('Haptics (opt-in)', () => {
     expect(hapticsEnabled()).toBe(false);
 
     await user.click(box);
+    expect(box).toBeChecked();
     await waitFor(async () => {
       expect((await db.settings.get('haptics'))?.value).toBe(true);
     });
     expect(hapticsEnabled()).toBe(true);
     expect(vibrate).toHaveBeenCalledWith(8);
   });
+
+  it('lets the companion be touched by default, and remembers when it is turned off', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<ComfortSettings />);
+    const box = () => screen.getByRole('checkbox', { name: 'Touch the companion' });
+    await waitFor(() => {
+      expect(box()).toBeEnabled();
+    });
+    expect(box()).toBeChecked();
+    await user.click(box());
+    expect(box()).not.toBeChecked();
+    await waitFor(async () => {
+      expect(await getCompanionTouch()).toBe(false);
+    });
+    unmount();
+    render(<ComfortSettings />);
+    await waitFor(() => {
+      expect(box()).not.toBeChecked();
+    });
+  });
+
+  it('goes back to the start for both, on screen and in memory, when everything is deleted', async () => {
+    await db.settings.bulkPut([
+      { key: 'haptics', value: true },
+      { key: 'companionTouch', value: false },
+    ]);
+    render(<ComfortSettings />);
+    const vibration = screen.getByRole('checkbox', { name: 'Gentle vibration' });
+    const touch = screen.getByRole('checkbox', { name: 'Touch the companion' });
+    await waitFor(() => {
+      expect(vibration).toBeChecked();
+    });
+    expect(touch).not.toBeChecked();
+    expect(hapticsEnabled()).toBe(true);
+
+    await act(() => deleteEverything());
+    await waitFor(() => {
+      expect(vibration).not.toBeChecked();
+    });
+    expect(hapticsEnabled()).toBe(false);
+    expect(touch).toBeChecked();
+  });
 });
 
 describe('Companion moods (UX-13)', () => {
   it('never draws a flat or downturned mouth, so no mood reads as glum', () => {
-    for (const [mood, d] of Object.entries(MOUTHS)) {
+    for (const [mood, d] of [...Object.entries(MOUTHS), ...Object.entries(TOUCHED_MOUTHS)]) {
       // A straight horizontal stroke ("h") is the glum, unimpressed line.
       expect(d, mood).not.toMatch(/h/i);
       // Each mouth's first curve bends downwards in SVG space (y grows down): a smile.
@@ -214,5 +280,14 @@ describe('FieldError', () => {
     expect(document.getElementById('e')).toBe(region);
     expect(region).toHaveTextContent('The passcodes don’t match.');
     expect(describedByError('e', 'x')).toEqual({ 'aria-invalid': true, 'aria-describedby': 'e' });
+  });
+
+  it('puts the same error in anew on the next try, so it is announced again', () => {
+    const { rerender } = render(<FieldError id="e" message="Too short." attempt={1} />);
+    const first = screen.getByText('Too short.');
+    rerender(<FieldError id="e" message="Too short." attempt={1} />);
+    expect(screen.getByText('Too short.')).toBe(first);
+    rerender(<FieldError id="e" message="Too short." attempt={2} />);
+    expect(screen.getByText('Too short.')).not.toBe(first);
   });
 });

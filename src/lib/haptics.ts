@@ -2,7 +2,8 @@ import { db, type MindspaceDB } from '../data/db';
 
 /**
  * Opt-in haptics (Direction D). Off by default: research on distressed users favours subtle,
- * optional sensory feedback. When on, a tiny 8 ms tap confirms an answer.
+ * optional sensory feedback. When on, a tiny 8 ms tap confirms an answer or a touch of the
+ * companion.
  */
 const KEY = 'haptics';
 let enabled = false;
@@ -26,12 +27,12 @@ export async function setHapticsPreference(on: boolean, database: MindspaceDB = 
 }
 
 /** A tiny confirming vibration, only when the person turned haptics on and the device can. */
-export function tap(): void {
+export function tap(ms = 8): void {
   if (!enabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
     return;
   }
   try {
-    navigator.vibrate(8);
+    navigator.vibrate(ms);
   } catch {
     // Some browsers throw when vibration isn't allowed; haptics are never essential.
   }

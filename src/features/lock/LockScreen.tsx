@@ -15,9 +15,10 @@ import {
   subscribeLock,
   unlock,
 } from '../../data/appLock';
+import { discardLaunchCapture } from '../../app/launchCapture';
 import { eraseAfterForgottenPasscode } from '../../data/history';
 import { WrongPasscodeError } from '../../lib/appLockCrypto';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import { Companion } from '../../components/Companion';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import '../../styles/utility.css';
@@ -44,7 +45,7 @@ interface Props {
 
 /** Shown instead of everything private while the app lock is on (ADR 0009). Help now stays open. */
 export function LockScreen({ onHelp }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const inputId = useId();
   const [passcode, setPasscode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -243,6 +244,7 @@ export function LockScreen({ onHelp }: Props) {
                   type="button"
                   className="btn danger"
                   onClick={() => {
+                    discardLaunchCapture();
                     eraseAfterForgottenPasscode().catch(() => {
                       setMessage('Couldn’t erase. Please try again.');
                     });

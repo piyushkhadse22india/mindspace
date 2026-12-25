@@ -19,12 +19,16 @@ describe('first-run welcome', () => {
   it('shows once, then Start opens the unload screen and is remembered', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
-    const heading = await screen.findByRole('heading', { name: 'Welcome to Mindspace' });
+    const heading = await screen.findByRole('heading', { name: 'Put down what’s on your mind.' });
     // With the app lock gate in front, the welcome mounts a render later; focus follows its mount.
     await waitFor(() => {
       expect(heading).toHaveFocus();
     });
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Stays on this device. No account.',
+      'Help now is always at the top.',
+    ]);
+    expect(screen.getByRole('button', { name: 'Say hello to your companion' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Start' }));
     expect(
@@ -37,13 +41,13 @@ describe('first-run welcome', () => {
     expect(
       await screen.findByRole('heading', { name: 'What’s on your mind?' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Welcome to Mindspace' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Put down what’s on your mind.' })).toBeNull();
   });
 
   it('never blocks Help now', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Welcome to Mindspace' });
+    await screen.findByRole('heading', { name: 'Put down what’s on your mind.' });
     await user.click(screen.getByRole('button', { name: 'Help now' }));
     expect(screen.getByRole('link', { name: 'Call 14416' })).toBeInTheDocument();
   });
@@ -54,6 +58,6 @@ describe('first-run welcome', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'What’s on your mind?' })).toBeInTheDocument();
     });
-    expect(screen.queryByRole('heading', { name: 'Welcome to Mindspace' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Put down what’s on your mind.' })).toBeNull();
   });
 });

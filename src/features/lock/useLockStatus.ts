@@ -23,9 +23,16 @@ export function useAutoLock() {
       if (hiddenAt !== null && Date.now() - hiddenAt > AUTO_LOCK_AFTER_MS) lockThisTab();
       hiddenAt = null;
     };
+    // A page brought back by the browser's Back still holds its key, although Mindspace has asked
+    // for the passcode since: ask again (SEC2-8).
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) lockThisTab();
+    };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 }

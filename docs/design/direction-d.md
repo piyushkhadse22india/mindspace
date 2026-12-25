@@ -27,21 +27,22 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 
 ## Tokens (in `src/styles/global.css`)
 
-| Token                                   | Value                                   | Use                                                 |
-| --------------------------------------- | --------------------------------------- | --------------------------------------------------- |
-| `--bg`                                  | `#0f2233`                               | Night ground                                        |
-| `--surface`                             | `#18304a`                               | Raised cards, tiles, quiet buttons                  |
-| `--bubble`                              | `#1c3349`                               | Speech bubble, current nav item                     |
-| `--ledge`                               | `#0a1826`                               | Solid shadow under raised things                    |
-| `--ink` / `--ink-soft` / `--muted`      | `#eef3f7` / `#b7c7d4` / `#a9bccb`       | Text, AA on all surfaces                            |
-| `--primary` (+ `--primary-ledge`)       | `#eef3f7` (`#8fa5b8`)                   | Main action button                                  |
-| `--amber` (+ `--amber-ledge`)           | `#ffd48a` (`#b88f4e`)                   | Mic, progress                                       |
-| `--help` / `--on-help`                  | `#ff8f73` / `#1a1420`                   | Help now only                                       |
-| `--act` `--plan` `--soothe` `--release` | `#ffd48a` `#9cbcff` `#8fe0c9` `#cbbcff` | Outcome fills (dark text) and outcome text on night |
-| `--*-tint`                              | dark mixes                              | Quiet outcome backgrounds                           |
+| Token                                   | Value                                   | Use                                                                     |
+| --------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------- |
+| `--bg`                                  | `#0f2233`                               | Night ground                                                            |
+| `--surface`                             | `#18304a`                               | Raised cards, tiles, quiet buttons                                      |
+| `--control-on-card`                     | `#274766`                               | Quiet buttons and tiles that sit on a card (`--control` switches to it) |
+| `--bubble`                              | `#1c3349`                               | Speech bubble, current nav item                                         |
+| `--ledge`                               | `#0a1826`                               | Solid shadow under raised things                                        |
+| `--ink` / `--ink-soft` / `--muted`      | `#eef3f7` / `#b7c7d4` / `#a9bccb`       | Text, AA on all surfaces                                                |
+| `--primary` (+ `--primary-ledge`)       | `#eef3f7` (`#8fa5b8`)                   | Main action button                                                      |
+| `--amber` (+ `--amber-ledge`)           | `#ffd48a` (`#b88f4e`)                   | Mic, progress                                                           |
+| `--help` / `--on-help`                  | `#ff8f73` / `#1a1420`                   | Help now only                                                           |
+| `--act` `--plan` `--soothe` `--release` | `#ffd48a` `#9cbcff` `#8fe0c9` `#cbbcff` | Outcome fills (dark text) and outcome text on night                     |
+| `--*-tint`                              | dark mixes                              | Quiet outcome backgrounds                                               |
 
-The night variant (`html.night`, 10 pm to 6 am) is dimmer and warmer and still meets AA. Night
-mode's behaviour is unchanged.
+The night variant (`html.night`, 10 pm to 6 am) is dimmer and warmer and still meets AA. It
+covers every screen except Help now, the safety check and the close after it.
 
 Other tokens:
 
@@ -51,29 +52,41 @@ Other tokens:
 
 ## Components (`src/components`)
 
-| Component        | API                                                                                          | Notes                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `Button`         | `variant: 'primary' \| 'accent' \| 'quiet' \| 'link'`, `size: 'md' \| 'small'`, button props | Wraps `.btn`; `className="btn primary"` still works                                      |
-| `ChoiceGroup`    | unchanged API, plus `columns?`                                                               | Native radios drawn as chunky tiles; light ink when chosen; opt-in haptic tap            |
-| `Card`           | `className?`                                                                                 | Raised surface (`.d-card`)                                                               |
-| `SpeechBubble`   | `className?`                                                                                 | The companion's words; real text                                                         |
-| `ProgressBar`    | `value`, `max`, `label`                                                                      | `role="progressbar"` with its label                                                      |
-| `GlowBackdrop`   | `tone: 'amber' \| 'lilac'`                                                                   | Fixed, behind content, decorative. The header renders the amber glow, except on Help now |
-| `Companion`      | `mood`, `size`, `animated`, `halo`                                                           | Always `aria-hidden`                                                                     |
-| `HapticsSetting` | none                                                                                         | Toggle in Your data                                                                      |
+| Component                          | API                                                                                          | Notes                                                                                                                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                           | `variant: 'primary' \| 'accent' \| 'quiet' \| 'link'`, `size: 'md' \| 'small'`, button props | Wraps `.btn`; `className="btn primary"` still works                                                                                                                                     |
+| `ChoiceGroup`                      | unchanged API, plus `columns?`                                                               | Native radios drawn as chunky tiles; light ink when chosen; opt-in haptic tap                                                                                                           |
+| `Card`                             | `className?`                                                                                 | Raised surface (`.d-card`)                                                                                                                                                              |
+| `SpeechBubble`                     | `className?`                                                                                 | The companion's words; real text                                                                                                                                                        |
+| `ProgressBar`                      | `value`, `max`, `label`                                                                      | `role="progressbar"` with its label                                                                                                                                                     |
+| `GlowBackdrop`                     | `tone?: 'amber' \| 'act' \| 'plan' \| 'soothe' \| 'release'`                                 | Fixed, behind content, decorative. The header renders it, except on Help now. Amber in the corner by default; a step calls `useWayOutLight(outcome)` for its own light, low and centred |
+| `Companion`                        | `mood`, `size`, `animated`, `halo`                                                           | Always `aria-hidden`                                                                                                                                                                    |
+| `TouchCompanion`                   | `mood`, `size`, `halo`, `hold?`, `listening?`                                                | The companion as a real button that answers taps and strokes (ADR 0014); a still `Companion` when switched off                                                                          |
+| `ActionDock`                       | children                                                                                     | The buttons that finish a screen, at the bottom in thumb reach                                                                                                                          |
+| `ComfortSettings`                  | none                                                                                         | "Touch the companion" (on) and "Gentle vibration" (off), in Your data                                                                                                                   |
+| `SettingRow` (`src/features/data`) | `title`, `state?`, `danger?`                                                                 | One 56 px setting row that shows its state and opens in place                                                                                                                           |
 
 Utility classes: `.rise`, `.pop`, `.fade-in`, `.chip`, `.companion-row`, `.bubble-title`.
 
 ## The companion
 
-Moods: `idle` (open eyes, small smile), `happy` (bigger smile), `curious` (flat mouth),
+Moods: `idle` (open eyes, small smile), `happy` (bigger smile), `curious` (a soft open smile, one raised brow),
 `calm` (closed curved eyes), `sleepy` (closed eyes, a small "z").
 
-| Where                                                                                   | Allowed                                                                                                               |
-| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Welcome, Unload, Separate, Sort, Act, Plan, Soothe, Release, Saved, History empty state | Yes. Moods fit the moment: Sort suggestions use `happy` for Act, `curious` for Plan and `calm` for Soothe and Release |
-| Lock screen                                                                             | Only `sleepy`, never animated                                                                                         |
-| Help now, the safety check, anything about crisis, errors                               | **Never**                                                                                                             |
+| Where                                                                                                         | Allowed                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Welcome, Unload, Separate, Sort, Act, Plan, Soothe, Release, Saved, History empty state, its row in Your data | Yes. Moods fit the moment: Sort suggestions use `happy` for Act, `curious` for Plan and `calm` for Soothe and Release |
+| Lock screen                                                                                                   | Only `sleepy`, never animated                                                                                         |
+| Help now, the safety check, anything about crisis, errors                                                     | **Never**                                                                                                             |
+
+**Touching it (R22).** Everywhere in the first row it is a `TouchCompanion`, except the pebble that
+guides the breathing. After the safety question came up, Unload shows a still drawing. Holding it
+to breathe is offered on Saved and on History's empty state. The full behaviour is in
+[the UI spec](../product/specs/ui-upgrade.md) and [ADR 0014](../adr/0014-touchable-companion.md).
+
+**Its name (R21).** Optional, set in Your data. It appears only as a quiet `.bubble-greeting` line
+above the heading on Welcome ("Hi, I'm Pebble.") and Unload ("Hey, it's Pebble." by day, "Pebble's
+here." at night), and never where the companion itself is not allowed, nor on the lock screen.
 
 ## Motion rules
 
@@ -89,21 +102,23 @@ Moods: `idle` (open eyes, small smile), `happy` (bigger smile), `curious` (flat 
 
 ## Haptics
 
-`src/lib/haptics.ts`: `tap()` vibrates for 8 ms only when `settings.haptics === true`. It's off by
-default and turned on in Your data. Tiles call it when an answer is chosen.
+`src/lib/haptics.ts`: `tap()` vibrates for 8 ms, only when "Gentle vibration" is on. It's off by
+default and turned on under Touch and vibration in Your data. Tiles call it when an answer is chosen, the
+companion when it is tapped, and each in-breath while it is held (14 ms).
 
 ## Screen map for the next engineers
 
-| Screen                                   | Build in D                                                                                                                                                                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header                                   | Done: lowercase wordmark, History pill, Help now coral pill                                                                                                                                                                              |
-| Welcome, Unload, Saved                   | Done (reference implementations)                                                                                                                                                                                                         |
-| Separate                                 | Thought cards as `.card`s; card tools as quiet small buttons; companion `curious` with "Here's what you put down" in a bubble                                                                                                            |
-| Sort                                     | Like canvas D-Sort: `ProgressBar` ("Thought n of m"), the thought in a raised card, `ChoiceGroup` tiles, suggestion card filled with the outcome colour (dark text, `.pop`), companion mood per outcome, primary action dark on the fill |
-| Act / Plan                               | Raised card for the thought; tiles for quick picks; primary light button                                                                                                                                                                 |
-| Soothe                                   | Feeling tiles (`columns={3}`); two equal Soothe-fill choices, Breathe and Ground; breathing: the companion grows and shrinks with the breath; grounding: a large mint number, tap-to-count dots, companion `calm` (F3)                   |
-| Release                                  | Canvas D-Release: the leaf on a night stream, lilac `GlowBackdrop`, companion `calm` on the bank, "Let it drift away"                                                                                                                    |
-| History                                  | Entries as raised cards; outcome shown as a small coloured chip; empty state with companion `idle`                                                                                                                                       |
-| Your data                                | Sections as raised cards; inputs inset; danger button muted rose (`--danger`) with ledge, never Help-now coral                                                                                                                           |
-| Help now, safety plan form, safety check | Plain, no companion and no glow; keep current layout and wording (safety-critical)                                                                                                                                                       |
-| Lock screen                              | Companion `sleepy` (static); passcode field inset; Help now reachable                                                                                                                                                                    |
+| Screen                                   | Build in D                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header                                   | Done: lowercase wordmark, History pill, Help now coral pill                                                                                                                                                                                                                                                                            |
+| Welcome, Unload                          | Done. Welcome: a 160 px companion, one headline, two plain lines                                                                                                                                                                                                                                                                       |
+| Saved                                    | A 128 px companion to breathe with, outcome chips in words, "Done for now" first                                                                                                                                                                                                                                                       |
+| Separate                                 | One row per thought with "Edit", which opens Split, Join and Remove; companion `curious` with "Here's what you put down" in a bubble                                                                                                                                                                                                   |
+| Sort                                     | `ProgressBar` ("Thought n of m"), the thought in a raised card, `ChoiceGroup` tiles that fold into one row ("Yes · Now · Change") once both are answered, then the suggestion card filled with the outcome colour: the way out as a label, what it gives you as the headline, the companion on a night ground. Buttons in `ActionDock` |
+| Act / Plan                               | `StepLayout`: title, raised card for the thought, the field or quick-pick tiles, `ActionDock`, and the way out's own light behind                                                                                                                                                                                                      |
+| Soothe                                   | Two screens: feeling chips, then two equal cards with a small picture (Breathe for a minute, Notice what's around you). Breathing: a 200 px companion inside a ring that fills over the minute. Grounding: a large mint number, tap-to-count dots, companion `calm`                                                                    |
+| Release                                  | The leaf on a night stream that runs on behind the docked button; the companion on a rock watches the leaf, then closes its eyes (`calm`) as "Off it goes." appears                                                                                                                                                                    |
+| History                                  | Entries as raised cards; outcome shown as a small coloured chip; empty state with companion `idle`                                                                                                                                                                                                                                     |
+| Your data                                | Sections as raised cards; inputs inset; danger button muted rose (`--danger`) with ledge, never Help-now coral                                                                                                                                                                                                                         |
+| Help now, safety plan form, safety check | Plain, no companion and no glow; keep current layout and wording (safety-critical)                                                                                                                                                                                                                                                     |
+| Lock screen                              | Companion `sleepy` (static); passcode field inset; Help now reachable                                                                                                                                                                                                                                                                  |

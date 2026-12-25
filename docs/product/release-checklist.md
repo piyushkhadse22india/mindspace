@@ -42,6 +42,11 @@ account or settings changes no one else can make.
 - [ ] Lighthouse (Chrome DevTools, mobile) on the live site: Accessibility 100, Best Practices ≥ 95,
       Performance ≥ 90, installable. Record scores: \_\_\_\_\_
 - [ ] Install to home screen and work offline: Android Chrome ✅/❌ · iPhone Safari ✅/❌
+- [ ] Share text into an installed Mindspace from another app, with Mindspace open and closed (Android)
+- [ ] Touch the companion while writing: the keyboard stays open (Android Chrome, iPhone Safari)
+- [ ] Press and hold the companion on Saved for a minute: no menu, no text selection, no scrolling
+- [ ] "Gentle vibration" on: a short tap on Android; nothing breaks on iPhone, which has none
+- [ ] The docked buttons sit above the home bar, and scroll away when the keyboard is open
 - [ ] Backup on one phone, restore on a second phone, with the same passphrase
 - [ ] App lock: lock, wrong passcode, unlock, Help now while locked, erase and start over
 
