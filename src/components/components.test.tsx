@@ -134,7 +134,6 @@ describe('Comfort settings', () => {
     setVibrate(vibrate);
     const user = userEvent.setup();
     render(<ComfortSettings />);
-    expect(screen.getByRole('heading', { name: 'Comfort' })).toBeInTheDocument();
     const box = screen.getByRole('checkbox', { name: 'Gentle vibration' });
     expect(box).toHaveAccessibleDescription(/^A tiny tap when you choose an answer/);
     await waitFor(() => {

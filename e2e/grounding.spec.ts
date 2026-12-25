@@ -76,7 +76,9 @@ test('ground yourself: all five steps, accessible, offline, then shown in Histor
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   await context.setOffline(false);
   await page.getByRole('button', { name: 'History' }).click();
-  await expect(page.getByText('Felt anxious · Grounded with 5-4-3-2-1')).toBeVisible();
+  await page.getByRole('button', { name: / Soothe$/ }).click();
+  await expect(page.getByText('Felt anxious')).toBeVisible();
+  await expect(page.getByText('Grounded with 5-4-3-2-1')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -101,7 +103,8 @@ test('ground yourself by keyboard alone; Stop ends early and is not counted', as
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   await page.getByRole('button', { name: 'History' }).click();
-  await expect(page.getByText('Can’t stop replaying what I said.').first()).toBeVisible();
+  await page.getByRole('button', { name: / Soothe$/ }).click();
+  await expect(page.getByRole('combobox', { name: /^Way out/ })).toBeVisible();
   await expect(page.getByText(/Grounded with 5-4-3-2-1/)).toHaveCount(0);
 });
 

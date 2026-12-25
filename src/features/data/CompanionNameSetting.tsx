@@ -13,11 +13,10 @@ const NAME_ERRORS = {
 type Status = { ok: boolean; text: string } | null;
 
 /**
- * "Your companion" card in Your data (roadmap F5). An optional name, used only when the companion
+ * What the "Your companion" row in Your data opens (roadmap F5). An optional name, used only when the companion
  * says hello and on the button around it; never on Help now, the safety check or the lock.
  */
 export function CompanionNameSetting() {
-  const id = useId();
   const inputId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -94,8 +93,7 @@ export function CompanionNameSetting() {
   const describedBy = [hintId, error ? errorId : null].filter(Boolean).join(' ');
 
   return (
-    <section className="group companion-name" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Your companion</h2>
+    <>
       <div className="companion-intro">
         <TouchCompanion mood={status?.ok ? 'happy' : 'idle'} size={72} />
         <p id={hintId} className="hint">
@@ -155,6 +153,6 @@ export function CompanionNameSetting() {
       <p className={`${status?.ok === false ? 'error' : 'hint'} live-slot`} role="status">
         {status?.text ?? ''}
       </p>
-    </section>
+    </>
   );
 }

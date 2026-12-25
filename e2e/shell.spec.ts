@@ -35,6 +35,7 @@ async function expectNoSidewaysScroll(page: Page, width: number, where: string) 
 
 async function turnOnAppLockAndLock(page: Page) {
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^App lock/ }).click();
   await page.getByLabel('New passcode', { exact: true }).fill('correct horse battery');
   await page.getByLabel('Type the new passcode again').fill('correct horse battery');
   await page.getByRole('button', { name: 'Turn on app lock' }).click();
@@ -77,7 +78,7 @@ test.describe('at 320 px', () => {
     await start(page);
     await page.goto('./#data');
     await applyTextSpacing(page);
-    await page.getByRole('button', { name: 'Delete everything' }).click();
+    await page.getByRole('button', { name: 'Delete everything', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Yes, delete everything' })).toBeVisible();
     await expectNoSidewaysScroll(page, 320, 'your data, delete confirm');
   });
@@ -88,6 +89,7 @@ test('chosen tiles use light ink, not amber, and stay visible in forced colours 
 }) => {
   await start(page);
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^Night mode/ }).click();
   const auto = page.locator('label.pill', { hasText: 'Automatic' }).locator('span');
   const off = page.locator('label.pill', { hasText: 'Off' }).locator('span');
   await expect(page.getByRole('radio', { name: 'Automatic' })).toBeChecked();
@@ -98,7 +100,7 @@ test('chosen tiles use light ink, not amber, and stay visible in forced colours 
   const bg = (l: typeof auto) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await bg(auto)).not.toBe(await bg(off));
   // Buttons keep a visible edge when shadows and fills are removed.
-  await expect(page.getByRole('button', { name: 'Delete everything' })).not.toHaveCSS(
+  await expect(page.getByRole('button', { name: 'Delete everything', exact: true })).not.toHaveCSS(
     'border-top-style',
     'none',
   );
@@ -107,7 +109,7 @@ test('chosen tiles use light ink, not amber, and stay visible in forced colours 
 test('destructive buttons are muted rose, never Help now coral (UX-18)', async ({ page }) => {
   await start(page);
   await page.goto('./#data');
-  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await page.getByRole('button', { name: 'Delete everything', exact: true }).click();
   const yes = page.getByRole('button', { name: 'Yes, delete everything' });
   await expect(yes).toHaveCSS('background-color', 'rgb(227, 166, 184)');
   const help = page.getByRole('button', { name: 'Help now', exact: true });
@@ -127,9 +129,12 @@ test('form controls are styled: no resize grips, D checkboxes, a D file picker (
   );
   await page.getByRole('textbox').fill('Slides are due Monday. Rent is due Friday.');
   await page.getByRole('button', { name: 'Put it down' }).click();
-  await expect(page.locator('.card textarea').first()).toHaveCSS('resize', 'none');
+  await page.getByRole('button', { name: 'Edit thought 1' }).click();
+  await expect(page.locator('.card textarea')).toHaveCSS('resize', 'none');
 
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^Comfort/ }).click();
+  await page.getByRole('button', { name: /^Restore a backup/ }).click();
   const box = page.getByRole('checkbox', { name: 'Gentle vibration' });
   await expect(box).toHaveCSS('appearance', 'none');
   await expect(box).toHaveCSS('width', '28px');
@@ -182,10 +187,14 @@ test('keyboard focus is visible on every control of Your data and History (A11Y-
     await page.goto(`./${hash}`);
     await expect(page.locator('h1')).toBeFocused();
     if (hash === '#history') {
-      await expect(page.getByText('A thought to find in History.')).toBeVisible();
+      await page.getByRole('button', { name: /^A thought to find in History/ }).click();
+    } else {
+      // Every row but Delete everything, whose panel takes focus.
+      for (const row of await page.locator('.setting-toggle:not(.danger)').all()) await row.click();
     }
+    await page.locator('h1').focus();
     const seen = new Set<string>();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       await page.keyboard.press('Tab');
       const ring = await page.evaluate(() => {
         const el = document.activeElement;

@@ -53,9 +53,11 @@ test('app lock: encrypted at rest, locked on reload, Help now open, unlock resto
 
   await page.goto('./#data');
   // A named companion (F5): the name must never show on the lock screen.
+  await page.getByRole('button', { name: /^Your companion/ }).click();
   await page.getByRole('textbox', { name: 'Companion’s name' }).fill('Pebble');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(/^Saved\. Pebble will say hello/)).toBeVisible();
+  await page.getByRole('button', { name: /^App lock/ }).click();
   await page.getByLabel('New passcode', { exact: true }).fill('correct horse battery');
   await page.getByLabel('Type the new passcode again').fill('correct horse battery');
   await page.getByRole('button', { name: 'Turn on app lock' }).click();
@@ -105,6 +107,7 @@ test('app lock: the safety plan stays readable on Help now while locked (H-19 wi
   await expect(page.getByRole('link', { name: 'Call Asha' })).toBeVisible();
 
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^App lock/ }).click();
   await page.getByLabel('New passcode', { exact: true }).fill('correct horse battery');
   await page.getByLabel('Type the new passcode again').fill('correct horse battery');
   await page.getByRole('button', { name: 'Turn on app lock' }).click();

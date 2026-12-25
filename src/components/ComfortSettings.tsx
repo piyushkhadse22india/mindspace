@@ -3,12 +3,10 @@ import { useId, useState } from 'react';
 import { getCompanionTouch, setCompanionTouch } from '../data/settings';
 import { loadHapticsPreference, setHapticsPreference, tap } from '../lib/haptics';
 
-/** "Comfort" in Your data: touching the companion (on by default) and vibration (off by default). */
+/** What the "Comfort" row in Your data opens: touching the companion (on by default) and vibration (off by default). */
 export function ComfortSettings() {
-  const id = useId();
   return (
-    <section className="group" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Comfort</h2>
+    <>
       <Switch
         title="Touch the companion"
         hint="It squishes and smiles when you tap or stroke it. Off keeps it still."
@@ -26,7 +24,7 @@ export function ComfortSettings() {
         }}
         fallback={false}
       />
-    </section>
+    </>
   );
 }
 

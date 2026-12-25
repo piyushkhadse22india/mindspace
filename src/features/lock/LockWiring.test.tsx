@@ -117,6 +117,7 @@ describe('restore wiring', () => {
       .spyOn(backup, 'restoreBackupFile')
       .mockResolvedValueOnce({ added: 2, skipped: 0 });
     render(<DataScreen />);
+    await user.click(await screen.findByRole('button', { name: /^Restore a backup/ }));
     const file = new File(['{}'], 'mindspace-backup.json', { type: 'application/json' });
     await user.upload(await screen.findByLabelText('Backup file'), file);
     await user.type(screen.getByLabelText('Its passphrase'), 'correct horse battery');

@@ -46,7 +46,13 @@ describe('History', () => {
     expect(window.location.hash).toBe('#history');
     const comingUp = await screen.findByRole('region', { name: 'Coming up' });
     expect(within(comingUp).getByText(/^Tomorrow at 9:00/i)).toBeInTheDocument();
-    expect(await screen.findByText('Step: Open the bank app')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Today', level: 2 })).toBeInTheDocument();
+    const rent = screen.getByRole('button', { name: 'Rent is due. Act' });
+    expect(rent).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Step: Open the bank app')).toBeNull();
+    await user.click(rent);
+    expect(rent).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Step: Open the bank app')).toBeInTheDocument();
     expect(screen.getByText('An unsorted worry about exams')).toBeInTheDocument();
   });
 
@@ -54,13 +60,19 @@ describe('History', () => {
     const user = userEvent.setup();
     await seedSorted();
     await saveDump('An unsorted worry about exams', 'typed');
+    for (const text of ['One more', 'Two more', 'Three more']) await saveDump(text, 'typed');
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
     await screen.findByText('An unsorted worry about exams');
 
     await user.type(screen.getByRole('searchbox', { name: 'Search your thoughts' }), 'BANK');
     expect(screen.queryByText('An unsorted worry about exams')).toBeNull();
-    expect(screen.getByText('Rent is due.')).toBeInTheDocument();
+    // The match is in the step, so that thought is open to show it; its neighbour stays closed.
+    expect(screen.getByText('Step: Open the bank app')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Slides for Monday. Plan' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
 
     await user.clear(screen.getByRole('searchbox'));
     await user.type(screen.getByRole('searchbox'), 'holiday');
@@ -72,9 +84,11 @@ describe('History', () => {
     await seedSorted();
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
-    const [first] = await screen.findAllByRole('combobox', { name: /^Way out / });
-    if (!first) throw new Error('no select');
-    await user.selectOptions(first, 'Release');
+    await user.click(await screen.findByRole('button', { name: 'Slides for Monday. Plan' }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Way out Slides for Monday.' }),
+      'Release',
+    );
     await waitFor(async () => {
       expect((await db.thoughts.toArray())[0]?.outcome).toBe('release');
     });
@@ -86,15 +100,11 @@ describe('History', () => {
     await saveDump('Keep this one', 'typed');
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
-    const firstDelete = async () => {
-      const [button] = await screen.findAllByRole('button', { name: /^Delete the entry from/ });
-      if (!button) throw new Error('no delete');
-      return button;
-    };
-    await user.click(await firstDelete());
+    await user.click(await screen.findByRole('button', { name: /^Keep this one/ }));
+    await user.click(screen.getByRole('button', { name: /^Delete this entry from/ }));
     await user.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(await db.dumps.count()).toBe(2);
-    await user.click(await firstDelete());
+    await user.click(screen.getByRole('button', { name: /^Delete this entry from/ }));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(async () => {
       expect(await db.dumps.count()).toBe(1);
@@ -111,9 +121,9 @@ describe('History', () => {
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
     await user.click(await screen.findByRole('button', { name: 'Sort this' }));
-    expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
-      'Exam results come out on Friday.',
-    );
+    // A single thought can still be split or changed here.
+    expect(await screen.findByRole('button', { name: 'Edit thought 1' })).toBeInTheDocument();
+    expect(screen.getByText('Exam results come out on Friday.')).toBeInTheDocument();
     expect(window.location.hash).toBe('');
   });
 
@@ -163,18 +173,19 @@ describe('Your data', () => {
     return files;
   }
 
-  async function openData(user: ReturnType<typeof userEvent.setup>) {
+  async function openData(user: ReturnType<typeof userEvent.setup>, ...rows: RegExp[]) {
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
     await user.click(screen.getByRole('button', { name: /Your data/ }));
     expect(screen.getByRole('heading', { name: 'Your data' })).toHaveFocus();
+    for (const name of rows) await user.click(screen.getByRole('button', { name }));
   }
 
   it('backs up, then restores into an empty device', async () => {
     const user = userEvent.setup();
     const files = stubDownloads();
     await seedSorted();
-    await openData(user);
+    await openData(user, /^Back up/, /^Restore a backup/);
 
     const download = screen.getByRole('button', { name: 'Download encrypted backup' });
     await user.type(screen.getByLabelText(/^Passphrase/), 'short');
@@ -210,7 +221,7 @@ describe('Your data', () => {
 
   it('says so when a file is not a backup', async () => {
     const user = userEvent.setup();
-    await openData(user);
+    await openData(user, /^Restore a backup/);
     await user.upload(screen.getByLabelText('Backup file'), new File(['hello'], 'notes.json'));
     await user.type(screen.getByLabelText('Its passphrase'), 'anything at all');
     await user.click(screen.getByRole('button', { name: 'Restore' }));
@@ -232,7 +243,7 @@ describe('Your data', () => {
 
   it('changes the night mode setting', async () => {
     const user = userEvent.setup();
-    await openData(user);
+    await openData(user, /^Night mode/);
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: 'Automatic' })).toBeChecked();
     });
@@ -240,6 +251,8 @@ describe('Your data', () => {
     await waitFor(async () => {
       expect(await getNightSetting()).toBe('off');
     });
+    // The row says where it stands without being opened.
+    expect(await screen.findByRole('button', { name: 'Night mode Off' })).toBeInTheDocument();
   });
 });
 

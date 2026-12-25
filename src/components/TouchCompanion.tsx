@@ -8,7 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { getCompanionName, getCompanionTouch } from '../data/settings';
+import { getCompanionName } from '../data/settings';
 import {
   cancelTouch,
   letGo,
@@ -24,6 +24,7 @@ import {
 } from '../domain/companionTouch';
 import { tap } from '../lib/haptics';
 import { Companion, type CompanionMood } from './Companion';
+import { resetCompanionTouchForTests, useCompanionTouch } from './useCompanionTouch';
 
 export interface TouchCompanionProps {
   mood?: CompanionMood;
@@ -44,21 +45,13 @@ const SLIP_PX = 12;
 /** The browser's own click follows a pointer or key within this time. */
 const CLICK_FOLLOWS_MS = 700;
 
-// The last known answer, so a screen that opens later doesn't start on the wrong one.
-let lastTouchable = true;
-
-async function readTouchable(): Promise<boolean> {
-  lastTouchable = await getCompanionTouch().catch(() => true);
-  return lastTouchable;
-}
-
 // Announced once while Mindspace is open: pleasant the first time, noise after that.
 let announced = false;
 
 /** Test helper: forgets what this visit has already said and read. */
 export function resetTouchCompanionForTests(): void {
   announced = false;
-  lastTouchable = true;
+  resetCompanionTouchForTests();
 }
 
 /**
@@ -72,7 +65,7 @@ export function TouchCompanion({
   className,
   ...drawing
 }: TouchCompanionProps) {
-  const touchable = useLiveQuery(readTouchable, []) ?? lastTouchable;
+  const touchable = useCompanionTouch();
   if (!touchable) return <Companion {...drawing} {...(className ? { className } : {})} />;
   return <Pebble {...drawing} hold={hold} listening={listening} className={className ?? ''} />;
 }

@@ -196,6 +196,7 @@ test('Your data: name it, or switch touching off for a still drawing', async ({
 }) => {
   await start(page);
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^Your companion/ }).click();
   await expect(page.getByText(/^This is the face that greets you\./)).toBeVisible();
   const save = page.getByRole('button', { name: 'Save', exact: true });
   const field = page.getByRole('textbox', { name: 'Companion’s name' });
@@ -207,12 +208,14 @@ test('Your data: name it, or switch touching off for a still drawing', async ({
   await touch(page.getByRole('button', { name: 'Say hello to Pebble' }), hasTouch);
   await expect(face(page)).toHaveAttribute('data-face', 'smile');
 
-  const comfort = page.getByRole('region', { name: 'Comfort' });
+  await page.getByRole('button', { name: /^Comfort/ }).click();
+  const comfort = page.getByRole('group', { name: 'Comfort' });
   await expect(comfort.getByRole('checkbox', { name: 'Gentle vibration' })).not.toBeChecked();
   await expectAccessible(page);
   await comfort.getByRole('checkbox', { name: 'Touch the companion' }).uncheck();
   await expect(pebble(page)).toHaveCount(0);
-  await expect(page.locator('.companion-name .companion')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Comfort Still' })).toBeVisible();
+  await expect(page.locator('.companion-intro .companion')).toBeVisible();
 
   // Remembered, everywhere: a still drawing outside the tab order.
   await page.goto('./');
@@ -224,6 +227,23 @@ test('Your data: name it, or switch touching off for a still drawing', async ({
   await page.getByRole('textbox').focus();
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('button', { name: 'Help now', exact: true })).toBeFocused();
+});
+
+test('Saved: press and hold breathes with you, and letting go ends it', async ({ page }) => {
+  await start(page);
+  await page.getByRole('textbox').fill('A long day.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Just save it' }).click();
+  await expect(page.getByText('Press and hold to breathe together.')).toBeVisible();
+  const { x, y } = await centre(pebble(page));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(pebble(page)).toHaveAttribute('data-pose', 'breathe-in');
+  await expect(face(page)).toHaveAttribute('data-face', 'closed');
+  await expect(pebble(page)).toHaveAttribute('data-pose', 'breathe-out', { timeout: 6_000 });
+  await page.mouse.up();
+  await expect(pebble(page)).toHaveAttribute('data-pose', 'rest');
+  await expect(face(page)).toHaveAttribute('data-face', 'rest');
 });
 
 test('never on Help now, the safety check, the close after it, or the lock screen', async ({
@@ -250,6 +270,7 @@ test('never on Help now, the safety check, the close after it, or the lock scree
   await expect(pebble(page)).toHaveCount(0);
 
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^App lock/ }).click();
   await page.getByLabel('New passcode', { exact: true }).fill('correct horse battery');
   await page.getByLabel('Type the new passcode again').fill('correct horse battery');
   await page.getByRole('button', { name: 'Turn on app lock' }).click();

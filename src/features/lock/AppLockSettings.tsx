@@ -54,7 +54,7 @@ function PasswordField({
   );
 }
 
-/** "App lock" section of Your data (R15, ADR 0009). */
+/** What the "App lock" row of Your data opens (R15, ADR 0009). The row names it. */
 export function AppLockSettings() {
   const lock = useLockStatus();
   const [mode, setMode] = useState<Mode>('idle');
@@ -120,8 +120,7 @@ export function AppLockSettings() {
   const mismatchError = { id: mismatchId, message: mismatch };
 
   return (
-    <section className="group" aria-labelledby="app-lock-title">
-      <h2 id="app-lock-title">App lock</h2>
+    <>
       {lock !== 'unlocked' ? (
         <>
           <p className="hint">
@@ -272,6 +271,6 @@ export function AppLockSettings() {
       >
         {status?.text ?? ''}
       </p>
-    </section>
+    </>
   );
 }

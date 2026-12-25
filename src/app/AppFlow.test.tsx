@@ -147,7 +147,8 @@ describe('Separate keeps its edits (QA-4)', () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
     await putDown(user, 'Rent is due soon. Sleep is bad.');
-    const first = await screen.findByRole('textbox', { name: 'Thought 1' });
+    await user.click(await screen.findByRole('button', { name: 'Edit thought 1' }));
+    const first = screen.getByRole('textbox', { name: 'Thought 1' });
     await user.clear(first);
     await user.type(first, 'Rent is due on Friday.');
     await user.click(screen.getByRole('button', { name: 'Join with next: thought 1' }));
@@ -156,17 +157,13 @@ describe('Separate keeps its edits (QA-4)', () => {
     });
 
     await helpAndBack(user);
-    expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
-      'Rent is due on Friday. Sleep is bad.',
-    );
-    expect(screen.queryByRole('textbox', { name: 'Thought 2' })).toBeNull();
+    expect(await screen.findByText('Rent is due on Friday. Sleep is bad.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit thought 2' })).toBeNull();
 
     unmount();
     render(<App />);
     await user.click(await screen.findByRole('button', { name: 'Sort what you put down earlier' }));
-    expect(await screen.findByRole('textbox', { name: 'Thought 1' })).toHaveValue(
-      'Rent is due on Friday. Sleep is bad.',
-    );
+    expect(await screen.findByText('Rent is due on Friday. Sleep is bad.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Looks right' }));
     await screen.findByRole('heading', { name: 'Thought 1 of 1' });
     expect(await db.drafts.get('separate')).toBeUndefined();
@@ -176,12 +173,13 @@ describe('Separate keeps its edits (QA-4)', () => {
     const user = userEvent.setup();
     render(<App />);
     await putDown(user, 'One thing here. Two things here. Three things here.');
-    await screen.findByRole('textbox', { name: 'Thought 3' });
+    await user.click(await screen.findByRole('button', { name: 'Edit thought 2' }));
     await user.click(screen.getByRole('button', { name: 'Remove thought 2' }));
-    expect(screen.getByRole('textbox', { name: 'Thought 1' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Edit thought 1' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Edit thought 1' }));
     await user.click(screen.getByRole('button', { name: 'Remove thought 1' }));
-    expect(screen.getByRole('textbox', { name: 'Thought 1' })).toHaveValue('Three things here.');
-    expect(screen.getByRole('textbox', { name: 'Thought 1' })).toHaveFocus();
+    expect(screen.getByText('Three things here.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit thought 1' })).toHaveFocus();
   });
 });
 
@@ -212,9 +210,8 @@ describe('the browser’s Back stays inside a session (UX-2)', () => {
     await back();
     expect(await screen.findByRole('heading', { name: 'Thought 1 of 2' })).toBeInTheDocument();
     await back();
-    expect(await screen.findByRole('textbox', { name: 'Thought 2' })).toHaveValue(
-      'Second worry here.',
-    );
+    expect(await screen.findByRole('button', { name: 'Edit thought 2' })).toBeInTheDocument();
+    expect(screen.getByText('Second worry here.')).toBeInTheDocument();
     await back();
     expect(await screen.findByRole('textbox', { name: /what’s on your mind/i })).toHaveValue('');
     expect(

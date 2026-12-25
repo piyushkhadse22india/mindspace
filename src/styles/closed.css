@@ -1,0 +1,193 @@
+/*
+ * The ending: Saved, "See you later." and the plain close after the crisis route.
+ * global.css loads after the screens' own styles, so rules here are scoped to `.screen.closed`.
+ */
+
+.screen.closed {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.screen.closed .calm {
+  margin: 0;
+}
+
+/* ---------- Saved ---------- */
+.screen.closed.saved {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+/* Auto margins, not centring: a tall page starts at the top instead of being cut off there. */
+.closed-body {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-4);
+  margin-block: auto;
+}
+
+.closed-pebble {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  /* Falling asleep: the pebble glides to its new place while the rest changes around it. */
+  view-transition-name: closed-pebble;
+}
+
+.screen.closed .closed-pebble .companion {
+  width: 128px;
+  height: 123px;
+}
+
+::view-transition-group(closed-pebble) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+.closed-words {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.screen.closed .closed-words h1 {
+  margin: 0;
+}
+
+.outcome-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.outcome-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-heading);
+  color: var(--on-outcome);
+  /* Movement only, so the words are never half transparent. */
+  animation: chip-arrive 380ms var(--ease-spring) both;
+  animation-delay: 300ms;
+}
+
+.outcome-chip:nth-child(2) {
+  animation-delay: 380ms;
+}
+
+.outcome-chip:nth-child(3) {
+  animation-delay: 460ms;
+}
+
+.outcome-chip:nth-child(4) {
+  animation-delay: 540ms;
+}
+
+@keyframes chip-arrive {
+  from {
+    visibility: hidden;
+    transform: translateY(14px) scale(0.7);
+  }
+  to {
+    visibility: visible;
+    transform: none;
+  }
+}
+
+.outcome-chip.outcome-act {
+  background: var(--act);
+}
+
+.outcome-chip.outcome-plan {
+  background: var(--plan);
+}
+
+.outcome-chip.outcome-soothe {
+  background: var(--soothe);
+}
+
+.outcome-chip.outcome-release {
+  background: var(--release);
+}
+
+/* "This came back" and "Lighter than before?". Room for both is kept from the start, so nothing
+   above moves when they arrive, and answering never moves the buttons. */
+.closed-after {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+}
+
+@media (min-height: 780px) {
+  .closed-after.open {
+    min-height: 212px;
+  }
+}
+
+.came-back {
+  max-width: 36ch;
+  overflow-wrap: anywhere;
+}
+
+.came-back:not(:empty) {
+  margin-bottom: var(--space-4);
+}
+
+.lighter-slot {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  width: 100%;
+  min-height: 104px;
+  padding-top: var(--space-2);
+}
+
+.screen.closed .lighter {
+  justify-items: center;
+}
+
+.screen.closed .lighter-done:focus {
+  outline: none;
+}
+
+.screen.closed .action-dock > .btn.primary {
+  min-height: 56px;
+}
+
+.closed-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--space-5);
+}
+
+.closed-links .btn.link {
+  text-align: center;
+}
+
+/* ---------- After the crisis route: plain words, no companion, no glow (UX-3) ---------- */
+.screen.closed.plain {
+  justify-content: flex-start;
+  padding-top: var(--space-6);
+}
+
+.closed-actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: min(100%, 420px);
+}
+
+.closed-actions .btn.link {
+  align-self: center;
+  text-align: center;
+}

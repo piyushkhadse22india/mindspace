@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Direction D: the sorting flow (Separate, Sort, Act, Plan, Soothe, Release).
+   Direction D: the sorting flow (Sort, Act, Plan, Soothe, Release).
    Uses only the foundation tokens in global.css. See docs/design/direction-d.md.
    ========================================================================== */
 
@@ -8,18 +8,6 @@
 .btn.outcome,
 .btn.release-btn {
   --on-fill: #1a1420;
-}
-
-/* ---------- Separate ---------- */
-.separate .companion-row {
-  margin-top: 0;
-}
-
-.bubble-hint {
-  margin-top: var(--space-1);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-regular);
-  color: var(--ink-soft);
 }
 
 /* ---------- Step header (Act, Plan, Soothe, Release) ---------- */
@@ -183,20 +171,6 @@
 /* The progress fill glides to its new width between thoughts (off with reduced motion). */
 .sort .progress-fill {
   transition: width var(--duration-slow) var(--ease-out);
-}
-
-/* Separate: "Looks right" stays in reach however many cards there are (UX-8). */
-.separate .separate-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  margin-inline: calc(-1 * var(--space));
-  padding: var(--space-5) var(--space) var(--space-3);
-  background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
-}
-
-.separate .separate-actions .primary {
-  flex: 1 0 auto;
 }
 
 .btn.on-fill {
@@ -485,107 +459,4 @@
   .soothe-feelings .choice-options {
     --choice-columns: 2 !important;
   }
-}
-
-/* ---------- Closed: the payoff (UX-21, UX-22) ---------- */
-.screen.closed {
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.screen.closed .calm {
-  margin: 0;
-}
-
-.closed-count {
-  margin: 0;
-  font-weight: var(--weight-strong);
-  color: var(--ink-soft);
-}
-
-.outcome-chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.outcome-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-heading);
-  color: #1a1420;
-}
-
-.outcome-chip.outcome-act {
-  background: var(--act);
-}
-
-.outcome-chip.outcome-plan {
-  background: var(--plan);
-}
-
-.outcome-chip.outcome-soothe {
-  background: var(--soothe);
-}
-
-.outcome-chip.outcome-release {
-  background: var(--release);
-}
-
-/* "This came back" (PRD R18): one gentle line, never a count. */
-.screen.closed .came-back {
-  max-width: 34ch;
-  overflow-wrap: anywhere;
-}
-
-/* A fixed slot, so answering "Lighter than before?" never shifts the screen. */
-.lighter-slot {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 132px;
-}
-
-.screen.closed .lighter {
-  justify-items: center;
-}
-
-.screen.closed .lighter-options {
-  margin-inline: auto;
-}
-
-.screen.closed .lighter-done:focus {
-  outline: none;
-}
-
-.closed-actions {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2);
-  width: min(100%, 420px);
-}
-
-.closed-actions .btn.primary {
-  width: 100%;
-  white-space: normal;
-}
-
-.closed-actions .btn.link {
-  align-self: center;
-  text-align: center;
-}
-
-/* After the crisis route: plain words, no companion, no glow (UX-3). */
-.screen.closed.plain {
-  justify-content: flex-start;
-  padding-top: var(--space-6);
 }

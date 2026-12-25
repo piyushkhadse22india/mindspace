@@ -25,6 +25,43 @@ test('reduced motion: no animation runs on Welcome, Unload or Saved', async ({ p
   expect(await running()).toBe(0);
 });
 
+test('Saved: chips arrive one by one, or all at once with reduced motion', async ({ page }) => {
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('./');
+    const start = page.getByRole('button', { name: 'Start' });
+    const box = page.getByRole('textbox', { name: /what’s on your mind/i });
+    await expect(start.or(box)).toBeVisible();
+    if (await start.isVisible()) await start.click();
+    await box.fill('Reply to the landlord. Worried about next year.');
+    await page.getByRole('button', { name: 'Put it down' }).click();
+    await page.getByRole('button', { name: 'Looks right' }).click();
+    await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+    await page.getByRole('radio', { name: 'Now', exact: true }).click();
+    await page.getByRole('button', { name: 'Act on it' }).click();
+    await page.getByRole('button', { name: 'Skip this step' }).click();
+    await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
+    await page.getByRole('radio', { name: 'No', exact: true }).click();
+    await page.getByRole('radio', { name: 'Strong', exact: true }).click();
+    await page.getByRole('button', { name: 'Soothe first' }).click();
+    await page.getByRole('button', { name: 'Skip this step' }).click();
+    const chips = page.locator('.outcome-chip');
+    await expect(chips).toHaveText(['1 small step', '1 soothed']);
+    const delays = await chips.evaluateAll((els) =>
+      els.map((el) => {
+        const { animationName, animationDelay } = getComputedStyle(el);
+        return animationName === 'none' ? 0 : parseFloat(animationDelay) * 1000;
+      }),
+    );
+    const apart = Math.round((delays[1] ?? 0) - (delays[0] ?? 0));
+    expect(apart).toBe(reducedMotion === 'reduce' ? 0 : 80);
+    if (reducedMotion === 'reduce') {
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    }
+    await expect(chips.last()).toBeVisible();
+  }
+});
+
 test('with motion allowed, the companion idles and answer tiles stay clickable', async ({
   page,
 }) => {

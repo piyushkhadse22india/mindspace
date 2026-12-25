@@ -182,6 +182,7 @@ test('companion name: set in Your data, greets on Unload, accessible', async ({ 
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('textbox')).toBeVisible();
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^Your companion/ }).click();
   const field = page.getByRole('textbox', { name: 'Companion’s name' });
   await field.fill('Pebble!');
   await page.getByRole('button', { name: 'Save', exact: true }).click();

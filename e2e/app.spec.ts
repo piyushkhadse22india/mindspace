@@ -47,10 +47,13 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('button', { name: 'Put it down' }).click();
 
   await expect(page.getByRole('heading', { name: 'Here’s what you put down' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Thought 2' })).toHaveValue(
-    'Friend seemed upset.',
-  );
+  await expect(page.getByText('Friend seemed upset.')).toBeVisible();
   await expectAccessible(page);
+  await page.getByRole('button', { name: 'Edit thought 2' }).click();
+  await expect(page.getByRole('textbox', { name: 'Thought 2' })).toBeFocused();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Done with thought 2' }).click();
+  await expect(page.getByRole('button', { name: 'Edit thought 2' })).toBeFocused();
   await page.getByRole('button', { name: 'Looks right' }).click();
 
   await expect(page.getByRole('heading', { name: 'Thought 1 of 2' })).toBeVisible();
@@ -81,10 +84,12 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('button', { name: 'Stop' }).click();
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
-  await expect(
-    page.getByRole('list', { name: '2 thoughts: 1 planned for later, 1 to soothe.' }),
-  ).toBeVisible();
+  const chosen = page.getByRole('list', { name: 'What you chose' }).getByRole('listitem');
+  await expect(chosen).toHaveText(['1 planned', '1 soothed']);
   await expect(page.getByText('Lighter than before?')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Done for now' }).click();
+  await expect(page.getByRole('heading', { name: 'See you later.' })).toBeFocused();
   await expectAccessible(page);
 
   expect(errors).toEqual([]);
@@ -112,9 +117,9 @@ test('Act and Release steps are accessible and save', async ({ page }) => {
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Release it' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(
-    page.getByRole('list', { name: '2 thoughts: 1 to act on, 1 released.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What you chose' }).getByRole('listitem')).toHaveText(
+    ['1 small step', '1 let go'],
+  );
 });
 
 test('heavy words lead to a direct question and Help now', async ({ page }) => {
@@ -169,10 +174,18 @@ test.describe('dark mode', () => {
 
 test('History: search, way out, delete; all accessible', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('textbox').fill('Exam results come out on Friday.');
-  await page.getByRole('button', { name: 'Put it down' }).click();
-  await page.getByRole('button', { name: 'Just save it' }).click();
-  await page.getByRole('button', { name: 'Put something else down' }).click();
+  // Search appears from five entries.
+  for (const text of [
+    'One more.',
+    'Two more.',
+    'Three more.',
+    'Exam results come out on Friday.',
+  ]) {
+    await page.getByRole('textbox').fill(text);
+    await page.getByRole('button', { name: 'Put it down' }).click();
+    await page.getByRole('button', { name: 'Just save it' }).click();
+    await page.getByRole('button', { name: 'Put something else down' }).click();
+  }
   await page.getByRole('textbox').fill('Rent is due next week.');
   await page.getByRole('button', { name: 'Put it down' }).click();
   await page.getByRole('button', { name: 'Just save it' }).click();
@@ -184,7 +197,9 @@ test('History: search, way out, delete; all accessible', async ({ page }) => {
 
   await page.getByRole('searchbox', { name: 'Search your thoughts' }).fill('rent');
   await expect(page.getByText('Exam results come out on Friday.')).toBeHidden();
-  await page.getByRole('button', { name: /^Delete the entry from/ }).click();
+  await page.getByRole('button', { name: /^Rent is due next week/ }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: /^Delete this entry from/ }).click();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('Nothing matches “rent”.')).toBeVisible();
@@ -199,6 +214,9 @@ test('Your data: real encrypted backup download and restore', async ({ page }) =
   await page.goto('./#data');
   await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
   await expectAccessible(page);
+  await page.getByRole('button', { name: /^Back up/ }).click();
+  await page.getByRole('button', { name: /^Restore a backup/ }).click();
+  await expectAccessible(page);
   await page.getByLabel(/^Passphrase/).fill('correct horse battery');
   await page.getByLabel('Type it again').fill('correct horse battery');
   const downloadPromise = page.waitForEvent('download');
@@ -209,13 +227,13 @@ test('Your data: real encrypted backup download and restore', async ({ page }) =
   const contents = await (await import('node:fs/promises')).readFile(path, 'utf8');
   expect(contents).not.toContain('worth keeping');
 
-  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await page.getByRole('button', { name: 'Delete everything', exact: true }).click();
   await page.getByRole('button', { name: 'Yes, delete everything' }).click();
   await expect(page.getByText('Everything has been deleted.')).toBeVisible();
 
   await page.getByLabel('Backup file').setInputFiles(path);
   await page.getByLabel('Its passphrase').fill('correct horse battery');
-  await page.getByRole('button', { name: 'Restore' }).click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(page.getByText('Added 1 entry.')).toBeVisible();
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page.getByText('A thought worth keeping safe.')).toBeVisible();

@@ -1,0 +1,139 @@
+/*
+ * Separate: what was put down, as rows of thoughts. One quiet Edit each; the tools appear only
+ * in the row being edited. global.css loads later, so rules are scoped to `.screen.separate`.
+ */
+.screen.separate .companion-row {
+  margin-top: 0;
+}
+
+.bubble-hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--ink-soft);
+}
+
+.screen.separate .cards {
+  gap: 14px;
+  margin-top: var(--space-2);
+}
+
+.screen.separate .card {
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 0 var(--ledge);
+}
+
+/* ---------- A thought ---------- */
+.screen.separate .thought-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+}
+
+.thought-card-text {
+  flex: 1;
+  min-width: 0;
+  /* Two full lines in a 72 px row; a very long thought is cut and Edit shows all of it. */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.thought-card-text.empty {
+  color: var(--muted);
+}
+
+.screen.separate .thought-card .btn {
+  flex: none;
+  min-width: 60px;
+}
+
+/* A tap anywhere on the row edits it; the button stays the one control. */
+.thought-card .btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+/* A transform or a filter would make the button, not the row, the box its tap area fills. */
+.screen.separate .thought-card .btn:hover {
+  filter: none;
+}
+
+.screen.separate .thought-card .btn:active:not(:disabled) {
+  transform: none;
+}
+
+@media (hover: hover) {
+  .screen.separate .thought-card:hover {
+    background: color-mix(in srgb, var(--surface), var(--control-on-card) 35%);
+  }
+}
+
+/* ---------- The row being edited ---------- */
+.screen.separate .card.editing {
+  /* Clear of the dock when it is scrolled into view. */
+  scroll-margin-block: var(--space-3) 160px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.screen.separate .card.editing textarea {
+  field-sizing: content;
+  min-height: 72px;
+  max-height: 40vh;
+  max-height: 40dvh;
+  font-size: var(--text-base);
+}
+
+.screen.separate .card-actions {
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding-bottom: 3px;
+}
+
+.screen.separate .card-actions .btn.small {
+  padding: 0 10px;
+  background: var(--control);
+  color: var(--ink);
+  box-shadow: 0 var(--ledge-size) 0 var(--ledge);
+}
+
+.screen.separate .card-actions .btn.small:disabled {
+  background: var(--surface-sunken);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  opacity: 1;
+}
+
+/* Fills what is left of the row, or a row of its own on a narrow screen. */
+.screen.separate .card-actions .btn.small.primary {
+  flex: 1 0 auto;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 var(--ledge-size) 0 var(--primary-ledge);
+}
+
+@media (min-width: 480px) {
+  .screen.separate .card-actions .btn.small.primary {
+    flex: none;
+    min-width: 120px;
+    margin-left: auto;
+  }
+}
+
+.screen.separate .action-dock > .btn.primary {
+  min-height: 56px;
+}

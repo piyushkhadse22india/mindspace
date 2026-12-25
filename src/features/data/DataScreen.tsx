@@ -1,19 +1,26 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { describedByError, FieldError } from '../../components/FieldError';
 import { BackupContentError, exportBackup, restoreBackupFile } from '../../data/backup';
 import { deleteEverything } from '../../data/history';
-import { getNightSetting, setNightSetting } from '../../data/settings';
+import {
+  getCompanionName,
+  getCompanionTouch,
+  getNightSetting,
+  setNightSetting,
+} from '../../data/settings';
 import type { NightSetting } from '../../domain/night';
 import { toDateTimeLocal } from '../../domain/plan';
 import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../lib/backupCrypto';
 import { downloadTextFile } from '../../lib/download';
+import { loadHapticsPreference } from '../../lib/haptics';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { ComfortSettings } from '../../components/ComfortSettings';
-import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import { AppLockSettings } from '../lock/AppLockSettings';
+import { useLockStatus } from '../lock/useLockStatus';
 import { CompanionNameSetting } from './CompanionNameSetting';
+import { SettingRow } from './SettingRow';
 import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
@@ -28,10 +35,24 @@ const RESTORE_ERRORS: Record<BackupErrorCode, string> = {
   'too-large': 'That file is too large to be a Mindspace backup.',
 };
 
-/** The companion's name, night mode, backup, restore and deleting everything (spec M4, ADR 0008). */
+/** What is on under Comfort, in a word or two. */
+async function readComfort(): Promise<string> {
+  const [touch, vibration] = await Promise.all([
+    getCompanionTouch().catch(() => true),
+    loadHapticsPreference(),
+  ]);
+  if (touch) return vibration ? 'Touch, vibration' : 'Touch';
+  return vibration ? 'Vibration' : 'Still';
+}
+
+/** App lock, backup, comfort and deleting everything, as rows that open (spec M4, ADR 0008, U10). */
 export function DataScreen() {
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const lock = useLockStatus();
   const night = useLiveQuery(getNightSetting, []);
+  const companionName = useLiveQuery(getCompanionName, []);
+  const comfort = useLiveQuery(readComfort, []);
+  const [deleted, setDeleted] = useState('');
 
   return (
     <section className="screen data" aria-labelledby="data-title">
@@ -40,33 +61,91 @@ export function DataScreen() {
       </h1>
       <p className="hint">Everything stays on this device unless you make a backup.</p>
 
-      <CompanionNameSetting />
+      <SettingsGroup title="Keep it safe" note={<StorageNote />}>
+        <SettingRow
+          title="App lock"
+          state={lock === 'unlocked' ? 'On' : lock === 'disabled' ? 'Off' : undefined}
+        >
+          <AppLockSettings />
+        </SettingRow>
+        <SettingRow title="Back up">
+          <BackupForm />
+        </SettingRow>
+        <SettingRow title="Restore a backup">
+          <RestoreForm />
+        </SettingRow>
+      </SettingsGroup>
 
-      <section className="group" aria-labelledby="night-title">
-        <h2 id="night-title">Night mode</h2>
-        <p className="hint">
-          Late at night (10 pm to 6 am), Mindspace dims and only saves. Sorting waits for the
-          morning.
-        </p>
-        <ChoiceGroup
-          legend="When to use night mode"
-          options={NIGHT_OPTIONS}
-          value={night ?? null}
-          onChange={(v) => void setNightSetting(v)}
-        />
-      </section>
+      <SettingsGroup title="Make it yours">
+        <SettingRow
+          title="Your companion"
+          state={companionName === undefined ? undefined : (companionName ?? 'No name')}
+        >
+          <CompanionNameSetting />
+        </SettingRow>
+        <SettingRow title="Night mode" state={NIGHT_OPTIONS.find((o) => o.value === night)?.label}>
+          <p className="hint">
+            Late at night (10 pm to 6 am), Mindspace dims and only saves. Sorting waits for the
+            morning.
+          </p>
+          <ChoiceGroup
+            legend="When to use night mode"
+            options={NIGHT_OPTIONS}
+            value={night ?? null}
+            onChange={(v) => void setNightSetting(v)}
+          />
+        </SettingRow>
+        <SettingRow title="Comfort" state={comfort}>
+          <ComfortSettings />
+        </SettingRow>
+        <SettingRow title="Put something down fast">
+          <p className="hint">
+            Add Mindspace to your home screen. Press and hold its icon to put something down fast.
+            On Android you can also share text to Mindspace.
+          </p>
+        </SettingRow>
+      </SettingsGroup>
 
-      <ComfortSettings />
-      <AppLockSettings />
-      <BackupSection />
-      <RestoreSection />
-      <StorageSection />
-      <DeleteSection />
+      <SettingsGroup title="Start over">
+        <SettingRow title="Delete everything" danger>
+          {(close) => (
+            <DeleteConfirm
+              onDone={(result) => {
+                setDeleted(result);
+                close();
+              }}
+            />
+          )}
+        </SettingRow>
+      </SettingsGroup>
+      {/* Outside the row, which closes; mounted before it has anything to say (WCAG 4.1.3). */}
+      <p className="hint live-slot" role="status">
+        {deleted}
+      </p>
     </section>
   );
 }
 
-function BackupSection() {
+function SettingsGroup({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className="settings" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {note}
+      <div className="settings-card">{children}</div>
+    </section>
+  );
+}
+
+function BackupForm() {
   const passId = useId();
   const confirmId = useId();
   const mismatchId = useId();
@@ -98,8 +177,7 @@ function BackupSection() {
   };
 
   return (
-    <section className="group" aria-labelledby="backup-title">
-      <h2 id="backup-title">Back up</h2>
+    <>
       <p className="hint">
         Saves an encrypted file you can keep anywhere. If you forget the passphrase, nobody can open
         this backup, including us.
@@ -146,11 +224,11 @@ function BackupSection() {
       <p className={`${status?.ok === false ? 'error' : 'hint'} live-slot`} role="status">
         {status?.text ?? ''}
       </p>
-    </section>
+    </>
   );
 }
 
-function RestoreSection() {
+function RestoreForm() {
   const fileId = useId();
   const fileLabelId = useId();
   const passId = useId();
@@ -185,8 +263,7 @@ function RestoreSection() {
   };
 
   return (
-    <section className="group" aria-labelledby="restore-title">
-      <h2 id="restore-title">Restore</h2>
+    <>
       <p className="hint">
         Adds anything from the backup that isn&rsquo;t already here. Nothing is overwritten.
       </p>
@@ -240,11 +317,12 @@ function RestoreSection() {
       <p className={`${status?.ok === false ? 'error' : 'hint'} live-slot`} role="status">
         {status?.text ?? ''}
       </p>
-    </section>
+    </>
   );
 }
 
-function StorageSection() {
+/** Always in view, never behind a row: the one thing here that could lose somebody's words. */
+function StorageNote() {
   const [persisted, setPersisted] = useState<boolean | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -261,76 +339,58 @@ function StorageSection() {
   }, []);
 
   return (
-    <section className="group" aria-labelledby="storage-title">
-      <h2 id="storage-title">Storage</h2>
-      <p className="hint">
-        {persisted
-          ? 'Your browser has agreed to keep Mindspace’s data.'
-          : 'Your browser may clear Mindspace’s data if this device runs low on space. A backup keeps it safe.'}
-      </p>
-    </section>
+    <p className="hint">
+      {persisted
+        ? 'Your browser has agreed to keep Mindspace’s data.'
+        : 'Your browser may clear Mindspace’s data if this device runs low on space. A backup keeps it safe.'}
+    </p>
   );
 }
 
-function DeleteSection() {
-  const [confirming, setConfirming] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
-  const openRef = useRef<HTMLButtonElement>(null);
+function DeleteConfirm({ onDone }: { onDone: (result: string) => void }) {
+  const warningId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // Focus follows the panel: Cancel (the safe choice) when it opens, the button when it closes.
-  const focusAfterRender = useFocusAfterRender();
-
-  const close = () => {
-    focusAfterRender(openRef);
-    setConfirming(false);
-  };
+  // Focus goes to Cancel, the safe choice, and the group's description reads the warning with it.
+  useEffect(() => {
+    cancelRef.current?.focus();
+  }, []);
 
   const removeAll = async () => {
     try {
       await deleteEverything();
-      setStatus('Everything has been deleted.');
+      onDone('Everything has been deleted.');
     } catch {
-      setStatus('Couldn’t delete everything. Please try again.');
+      onDone('Couldn’t delete everything. Please try again.');
     }
-    close();
   };
 
   return (
-    <section className="group danger-zone" aria-labelledby="delete-title">
-      <h2 id="delete-title">Start over</h2>
-      {confirming ? (
-        <div className="confirm confirm-panel" role="group" aria-label="Confirm delete everything">
-          <p>
-            This deletes every entry, with its thoughts, steps and plans, and every setting on this
-            device, including your safety plan. It can&rsquo;t be undone. Make a backup first if you
-            might want them.
-          </p>
-          <div className="actions">
-            <button ref={cancelRef} type="button" className="btn" onClick={close}>
-              Cancel
-            </button>
-            <button type="button" className="btn danger" onClick={() => void removeAll()}>
-              Yes, delete everything
-            </button>
-          </div>
-        </div>
-      ) : (
+    <div
+      className="confirm confirm-panel"
+      role="group"
+      aria-label="Confirm delete everything"
+      aria-describedby={warningId}
+    >
+      <p id={warningId}>
+        This deletes every entry, with its thoughts, steps and plans, and every setting on this
+        device, including your safety plan. It can&rsquo;t be undone. Make a backup first if you
+        might want them.
+      </p>
+      <div className="actions">
         <button
-          ref={openRef}
+          ref={cancelRef}
           type="button"
           className="btn"
           onClick={() => {
-            setStatus(null);
-            focusAfterRender(cancelRef);
-            setConfirming(true);
+            onDone('');
           }}
         >
-          Delete everything
+          Cancel
         </button>
-      )}
-      <p className="hint live-slot" role="status">
-        {status ?? ''}
-      </p>
-    </section>
+        <button type="button" className="btn danger" onClick={() => void removeAll()}>
+          Yes, delete everything
+        </button>
+      </div>
+    </div>
   );
 }

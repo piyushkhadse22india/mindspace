@@ -42,7 +42,7 @@ describe('Your data: Your companion', () => {
   it('validates, saves and announces the result, then clears with focus kept', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
-    expect(await screen.findByRole('heading', { name: 'Your companion' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Your companion No name' }));
     const field = screen.getByRole('textbox', { name: 'Companion’s name' });
     await waitFor(() => {
       expect(field).toBeEnabled();
@@ -80,6 +80,7 @@ describe('Your data: Your companion', () => {
   it('keeps focus on Save while saving, and announces the same mistake each time', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
+    await user.click(screen.getByRole('button', { name: /^Your companion/ }));
     const field = screen.getByRole('textbox', { name: 'Companion’s name' });
     await waitFor(() => {
       expect(field).toBeEnabled();
@@ -106,8 +107,10 @@ describe('Your data: Your companion', () => {
   });
 
   it('shows the saved name when it opens', async () => {
+    const user = userEvent.setup();
     await setCompanionName('Mo');
     render(<DataScreen />);
+    await user.click(await screen.findByRole('button', { name: 'Your companion Mo' }));
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: 'Companion’s name' })).toHaveValue('Mo');
     });

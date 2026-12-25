@@ -24,12 +24,46 @@ test('History empty state shows the companion with readable text', async ({ page
   await expectAccessible(page);
 });
 
+test('four thoughts fit on a phone without scrolling, each with one 44 px Edit (U7)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page
+    .getByRole('textbox')
+    .fill(
+      'Priya hasn’t replied and I think she’s upset with me. The rent is due on Friday and I haven’t moved the money. I keep thinking about what my manager said in the review. What if I never get better at this?',
+    );
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await expect(page.getByRole('button', { name: 'Edit thought 4' })).toBeVisible();
+  const { scroll, view } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollHeight,
+    view: window.innerHeight,
+  }));
+  expect(scroll).toBeLessThanOrEqual(view);
+  for (const edit of await page.getByRole('button', { name: /^Edit thought/ }).all()) {
+    const box = await edit.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('Help now: the second Tele-MANAS number is as readable and tappable as the first', async ({
+  page,
+}) => {
+  await page.goto('./#help');
+  const backup = page.getByRole('link', { name: '1-800-891-4416' });
+  await expect(backup).toHaveCSS('font-size', '17px');
+  await expect(backup).toHaveCSS('color', 'rgb(238, 243, 247)');
+  expect((await backup.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+});
+
 test('Help now and the safety check never show the companion or its name (direction D rule)', async ({
   page,
 }) => {
   // A named companion greets on Unload, but its name never reaches the crisis screens (F5).
   await expect(page.getByRole('textbox')).toBeVisible(); // the welcome is remembered
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^Your companion/ }).click();
   await page.getByRole('textbox', { name: 'Companion’s name' }).fill('Pebble');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(/^Saved\. Pebble will say hello/)).toBeVisible();
@@ -85,11 +119,14 @@ test('buttons stand out from the card they sit on', async ({ page }) => {
   expect(await hiddenControls(page)).toEqual([]);
 
   await page.getByRole('button', { name: 'History' }).click();
-  await expect(page.getByText('Call the landlord.').first()).toBeVisible();
+  await page.getByRole('button', { name: /^Call the landlord/ }).click();
+  await page.getByRole('button', { name: /^Delete this entry/ }).click();
   expect(await hiddenControls(page)).toEqual([]);
 
   await page.goto('./#data');
-  await expect(page.getByRole('heading', { name: 'Your companion' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+  for (const row of await page.locator('.setting-toggle').all()) await row.click();
+  await expect(page.getByRole('button', { name: 'Yes, delete everything' })).toBeVisible();
   expect(await hiddenControls(page)).toEqual([]);
 
   await page.goto('./#help');
