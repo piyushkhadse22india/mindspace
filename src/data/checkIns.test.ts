@@ -255,6 +255,22 @@ describe('check-ins in backups', () => {
     expect(restored.map((t) => t.checkIn).sort()).toEqual(['done', null, 'rested'].sort());
   });
 
+  it('keep which plans were left for worry time', async () => {
+    const id = await plan('For six', 6);
+    await plan('My own hour', 6);
+    await reschedulePlan(id, T0 + 7 * HOUR, db, () => T0, { forWorryTime: true });
+    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
+    await restoreBackup(file, PASS);
+    const marks = (await db.thoughts.toArray()).map((t) => [t.text, t.forWorryTime]);
+    expect(marks).toEqual(
+      expect.arrayContaining([
+        ['For six', true],
+        ['My own hour', null],
+      ]),
+    );
+  });
+
   it('restore old backups without the new fields, which then come back as due', async () => {
     const old = JSON.stringify({
       schemaVersion: 3,

@@ -1,0 +1,99 @@
+/*
+ * The gentle look-back (PRD R25). It borrows History's cards and rows (history.css); this file only
+ * places them, and styles the closed list of what has been quiet.
+ */
+.screen.look-back {
+  gap: var(--space-5);
+}
+
+.screen.look-back .companion-row {
+  margin-top: 0;
+}
+
+.screen.look-back .day {
+  margin-top: 0;
+}
+
+.screen.look-back .day h2 {
+  padding-left: var(--space-1);
+  font-size: var(--text-base);
+  font-weight: var(--weight-heading);
+  color: var(--ink-soft);
+}
+
+.screen.look-back .day > .hint {
+  padding-inline: var(--space-1);
+}
+
+.quiet > p {
+  padding: var(--space-2) var(--space-4) 0;
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+
+.quiet-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target-comfy);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.quiet-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.quiet .plans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.screen.look-back > .btn.link {
+  align-self: center;
+}
+
+/* ---------- The way in, from History ---------- */
+.screen.history .look-back-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--target-comfy);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.screen.history .look-back-link .chevron {
+  transform: rotate(-90deg);
+}
+
+@media (forced-colors: active) {
+  .quiet-toggle,
+  .screen.history .look-back-link {
+    border: 1px solid ButtonText;
+  }
+}

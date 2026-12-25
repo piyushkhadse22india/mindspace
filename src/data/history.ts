@@ -1,9 +1,12 @@
-import type { Dump } from '../domain/dump';
-import { clearDraftFallback, clearSeparateDraft } from './drafts';
+import { MAX_DUMP_LENGTH, normaliseDumpText, validateDumpText, type Dump } from '../domain/dump';
+import { clearDraftFallback, clearEditDrafts, clearSeparateDraft } from './drafts';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
-import { forgetLockAfterErase, getLockStatus, openDump, openThought } from './appLock';
+import { setAppearance } from '../lib/appearance';
+import { forgetLockAfterErase, getLockStatus, openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
+import { DumpValidationError } from './dumps';
+import { getThoughts, isThoughtDone } from './thoughts';
 
 export interface HistoryEntry {
   dump: Dump & { id: number };
@@ -74,14 +77,118 @@ export async function changeOutcome(
   });
 }
 
+/** The entry changed somewhere else while this change was being prepared. Nothing was written. */
+export class EntryChangedError extends Error {
+  constructor() {
+    super('The entry changed while saving');
+    this.name = 'EntryChangedError';
+  }
+}
+
+/** An entry's words, from its thoughts. Cut to what an entry can hold, never through a character. */
+function entryWords(texts: readonly string[]): string {
+  const joined = texts.join('\n');
+  if (joined.length <= MAX_DUMP_LENGTH) return joined;
+  return normaliseDumpText(joined.slice(0, MAX_DUMP_LENGTH).replace(/[\uD800-\uDBFF]$/, ''));
+}
+
+/**
+ * Changes one thought's words, or removes it (`text` null). The entry's own words are rewritten
+ * from its thoughts at the same time: they hold everything that was first put down, and search,
+ * backups and the safety check read them, so a corrected or deleted thought must not live on there.
+ */
+async function rewriteThought(
+  thoughtId: number,
+  text: string | null,
+  database: MindspaceDB,
+  now: () => number,
+): Promise<void> {
+  const target = await database.thoughts.get(thoughtId);
+  if (!target) throw new Error(`No thought ${String(thoughtId)}`);
+  const { dumpId } = target;
+  const before = await getThoughts(dumpId, database);
+  const after = before.flatMap((t) => {
+    if (t.id !== thoughtId) return [t.text];
+    return text === null ? [] : [text];
+  });
+  // An entry never stays behind empty: its last thought takes it along.
+  if (after.length === 0) return deleteDump(dumpId, database);
+
+  // Seal before the transaction: an IndexedDB transaction can't wait on Web Crypto.
+  const sealed = text === null ? null : await sealField(database, 'thoughts.text', text);
+  const words = await sealField(database, 'dumps.text', entryWords(after));
+
+  await database.transaction('rw', database.dumps, database.thoughts, async () => {
+    const rows = await database.thoughts.where('dumpId').equals(dumpId).toArray();
+    // The words above were put together from what was read before: another tab may have moved on.
+    const same =
+      rows.length === before.length &&
+      before.every((b) => rows.some((r) => r.id === b.id && r.updatedAt === b.updatedAt));
+    if (!same) throw new EntryChangedError();
+    if (sealed === null) {
+      await database.thoughts.delete(thoughtId);
+      // It may have been the only thought still waiting to be sorted.
+      const sorted = rows.filter((r) => r.id !== thoughtId).every(isThoughtDone);
+      await database.dumps.update(dumpId, { text: words, ...(sorted && { status: 'sorted' }) });
+    } else {
+      await database.thoughts.update(thoughtId, { text: sealed, updatedAt: now() });
+      await database.dumps.update(dumpId, { text: words });
+    }
+  });
+  // Cards left open for this entry on Separate still hold the old words.
+  await clearSeparateDraft(dumpId, database);
+  await clearEditDrafts(dumpId, thoughtId, database);
+}
+
+function validWords(raw: string): string {
+  const result = validateDumpText(raw);
+  if (!result.ok) throw new DumpValidationError(result.reason);
+  return result.text;
+}
+
+/** Corrects one thought's words (PRD R24). Its answers, way out, step and plan stay. */
+export async function editThought(
+  thoughtId: number,
+  raw: string,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<void> {
+  await rewriteThought(thoughtId, validWords(raw), database, now);
+}
+
+/** Deletes one thought from its entry; the last one takes the entry with it (PRD R24). */
+export async function deleteThought(thoughtId: number, database: MindspaceDB = db): Promise<void> {
+  await rewriteThought(thoughtId, null, database, Date.now);
+}
+
+/** Corrects an entry that hasn't been separated into thoughts yet (PRD R24). */
+export async function editEntry(
+  dumpId: number,
+  raw: string,
+  database: MindspaceDB = db,
+): Promise<void> {
+  const words = await sealField(database, 'dumps.text', validWords(raw));
+  await database.transaction('rw', database.dumps, database.thoughts, async () => {
+    if (!(await database.dumps.get(dumpId))) throw new Error(`No dump ${String(dumpId)}`);
+    // Separated in another tab meanwhile: its thoughts hold the words now.
+    if ((await database.thoughts.where('dumpId').equals(dumpId).count()) > 0) {
+      throw new EntryChangedError();
+    }
+    await database.dumps.update(dumpId, { text: words });
+  });
+  await clearSeparateDraft(dumpId, database);
+  await clearEditDrafts(dumpId, null, database);
+}
+
 /** Deletes one unload and all its thoughts. */
 export async function deleteDump(dumpId: number, database: MindspaceDB = db): Promise<void> {
   await database.transaction('rw', database.dumps, database.thoughts, async () => {
     await database.thoughts.where('dumpId').equals(dumpId).delete();
     await database.dumps.delete(dumpId);
   });
-  // No text may outlive its entry: drop any cards being edited for it on Separate.
+  // No text may outlive its entry: drop any cards or corrections being written for it.
   await clearSeparateDraft(dumpId, database);
+  await clearEditDrafts(dumpId, undefined, database);
 }
 
 export interface EraseOptions {
@@ -116,6 +223,7 @@ export async function deleteEverything(
   );
   // The copy written as a page closes lives outside the database (SEC2-9).
   clearDraftFallback();
+  setAppearance('dark');
   // The app lock record is gone with the settings, so forget the key here and in other tabs.
   forgetLockAfterErase();
 }

@@ -5,7 +5,8 @@ Target: **WCAG 2.2 level AA**, plus extra care for cognitive load because our us
 ## Automated
 
 - `jsx-a11y` strict rules in ESLint.
-- axe-core scans every screen in light and dark mode in the end-to-end tests (WCAG 2.0–2.2 A/AA tags).
+- axe-core scans the main screens in the dark, night and light colours in the end-to-end tests
+  (WCAG 2.0–2.2 A/AA tags), and contrast is measured on the painted pixels in all three.
 
 ## Built in
 
@@ -15,7 +16,9 @@ Target: **WCAG 2.2 level AA**, plus extra care for cognitive load because our us
 - The companion is a real button with a name; nothing it does is needed to use the app, and it can be
   switched off (ADR 0014).
 - No drag-only interactions (2.5.7); help is in the same place on every screen (3.2.6).
-- Respects reduced-motion and dark mode; text follows the size set in the browser (type is in rem, tested at 200%).
+- Dark by default, with an optional light theme (R27) for people who read dark text on light more easily.
+- Help now stays in view while a page scrolls, and never covers what has focus (2.4.11).
+- Respects reduced motion; text follows the size set in the browser (type is in rem, tested at 200%).
 - Plain language, one main action per screen.
 
 ## Manual checks each milestone

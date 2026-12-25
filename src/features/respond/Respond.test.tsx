@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
 import { getThoughts, saveThoughts } from '../../data/thoughts';
-import { CALENDAR_TITLE } from '../../domain/plan';
+import { CALENDAR_TITLE } from '../../domain/calendar';
 import type { Outcome } from '../../domain/routing';
 import { SOOTHE_START, sootheBack } from '../../domain/soothe';
 import { DOUBLE_TAP_MS } from '../../lib/useScreenStart';

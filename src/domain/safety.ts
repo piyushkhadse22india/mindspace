@@ -84,12 +84,15 @@ export function needsSafetyCheck(text: string): boolean {
 }
 
 /**
- * True when an entry, or any of its thoughts, holds words that call for the safety question.
+ * True when an entry, any of its thoughts or any small step holds words that call for the safety question.
  * One rule for every place that asks it (H-10) or decides what may be quoted back (H-23, H-24).
  */
 export function entryNeedsSafetyCheck(
   entry: { text: string },
-  thoughts: readonly { text: string }[],
+  thoughts: readonly { text: string; step?: string | null }[],
 ): boolean {
-  return needsSafetyCheck(entry.text) || thoughts.some((t) => needsSafetyCheck(t.text));
+  return (
+    needsSafetyCheck(entry.text) ||
+    thoughts.some((t) => needsSafetyCheck(t.text) || needsSafetyCheck(t.step ?? ''))
+  );
 }

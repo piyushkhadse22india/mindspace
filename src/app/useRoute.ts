@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /** Views addressed by link. No hash is the main flow. */
-export type Route = 'flow' | 'history' | 'data' | 'help';
+export type Route = 'flow' | 'history' | 'look-back' | 'data' | 'help';
 const HASHES: Record<Exclude<Route, 'flow'>, string> = {
   history: '#history',
+  'look-back': '#look-back',
   data: '#data',
   help: '#help',
 };

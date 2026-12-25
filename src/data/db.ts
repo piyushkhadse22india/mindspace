@@ -5,8 +5,11 @@ import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { lockGuard } from './lockGuard';
 
 export interface Draft {
-  /** 'current': the Unload box. 'separate': the working thought cards (src/data/drafts.ts). */
-  id: 'current' | 'separate';
+  /**
+   * 'current': the Unload box. 'separate': the working thought cards. 'edits': corrections being
+   * written in History (src/data/drafts.ts).
+   */
+  id: 'current' | 'separate' | 'edits';
   text: string;
   usedVoice: boolean;
   updatedAt: number;
@@ -49,6 +52,11 @@ export interface Thought {
    */
   offeredDays?: number | null;
   offeredAt?: number | null;
+  /**
+   * The plan was left for worry time (PRD R26), so it moves when that time is changed. A plan the
+   * person set for the same hour themselves never does. Optional, like the ones above.
+   */
+  forWorryTime?: boolean | null;
   createdAt: number;
   updatedAt: number;
 }

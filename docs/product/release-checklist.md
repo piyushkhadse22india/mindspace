@@ -55,10 +55,10 @@ account or settings changes no one else can make.
 - [ ] Everything in section A, re-checked on the release build
 - [ ] M6 blockers and majors fixed and retested
 - [ ] 👤 **Licence decision** (open source or all rights reserved), with a `LICENSE` file
-- [ ] 👤 **Hosting with security headers** (threat model G-01): move to a free host that can send
-      `Content-Security-Policy` (including `frame-ancestors 'none'`), `Strict-Transport-Security`,
-      `Permissions-Policy` and `Cross-Origin-Opener-Policy`, for example Cloudflare Pages with a `_headers` file.
-      Record the move in a new ADR.
+- [ ] 👤 **Own origin with security headers** (threat model G-01, G-05): create a free Cloudflare Pages
+      project from this repository with the settings in [ADR 0015](../adr/0015-own-origin.md). The build
+      already writes the headers. Do it before testers store things they care about: data doesn't move
+      between addresses by itself.
 - [ ] 👤 Decide whether to use a custom domain; if yes, enable HSTS
 - [ ] Launch copy (`docs/marketing/launch-post.md`) checked for medical claims, and every number in it is true
 - [ ] A way for people to report problems (GitHub issues or an email address) stated in the app and README

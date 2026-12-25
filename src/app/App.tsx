@@ -3,14 +3,16 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { AppHeader } from '../components/AppHeader';
 import { pruneSeparateDraft } from '../data/drafts';
 import { OFFER_AGAIN_AFTER_MS } from '../data/checkIns';
-import { getNightSetting } from '../data/settings';
+import { getNightSetting, getWorryTime } from '../data/settings';
 import { findUnsortedDump, type OutcomeSummary, type UnsortedDump } from '../data/thoughts';
 import { isNight } from '../domain/night';
 import { needsSafetyCheck } from '../domain/safety';
+import { isWorryTimeNow } from '../domain/worryTime';
 import { ClosedScreen } from '../features/close/ClosedScreen';
 import { DataScreen } from '../features/data/DataScreen';
 import { HelpScreen } from '../features/help/HelpScreen';
 import { HistoryScreen } from '../features/history/HistoryScreen';
+import { LookBackScreen } from '../features/lookback/LookBackScreen';
 import { SafetyCheckScreen } from '../features/safety/SafetyCheckScreen';
 import { SeparateScreen } from '../features/separate/SeparateScreen';
 import { SortScreen } from '../features/sort/SortScreen';
@@ -20,6 +22,7 @@ import { hasBeenWelcomed, markWelcomed } from '../features/welcome/welcomed';
 import { initLock, onErasedElsewhere } from '../data/appLock';
 import { LockScreen } from '../features/lock/LockScreen';
 import { useAutoLock, useLockStatus } from '../features/lock/useLockStatus';
+import { showLight, useWantsLight } from '../lib/appearance';
 import { withViewTransition } from '../lib/motion';
 import { UpdatePrompt } from '../pwa/UpdatePrompt';
 import {
@@ -71,6 +74,7 @@ export function App() {
   );
   const [unsorted, setUnsorted] = useState<UnsortedDump | null>(null);
   const nightSetting = useLiveQuery(getNightSetting, []);
+  const worryTime = useLiveQuery(getWorryTime, []) ?? null;
   const welcomed = useLiveQuery(hasBeenWelcomed, []);
   const [clock, setClock] = useState(() => new Date());
   const lockStatus = useLockStatus();
@@ -96,13 +100,17 @@ export function App() {
     [rawNavigate],
   );
 
-  // Re-check the time every minute so night mode starts and ends on its own.
+  // Re-check the time every minute, so night mode and worry time start and end on their own, and at
+  // once when the app comes back into view: a sleeping phone doesn't count the minutes.
   useEffect(() => {
-    const id = setInterval(() => {
+    const tick = () => {
       setClock(new Date());
-    }, CLOCK_TICK_MS);
+    };
+    const id = setInterval(tick, CLOCK_TICK_MS);
+    document.addEventListener('visibilitychange', tick);
     return () => {
       clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
     };
   }, []);
 
@@ -113,6 +121,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('night', nightView);
   }, [nightView]);
+
+  // The light theme (R27) gives way in night hours on every screen, Help now too: it keeps its usual
+  // dark look then. Until the night setting is known, night hours count as night.
+  const light = useWantsLight() && !isNight(clock, nightSetting ?? 'auto');
+  useLayoutEffect(() => {
+    showLight(light);
+  }, [light]);
 
   // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen.
   useEffect(() => {
@@ -197,11 +212,28 @@ export function App() {
             onOpenData={() => {
               navigate('data');
             }}
+            onLookBack={() => {
+              navigate('look-back');
+            }}
+            onSafetyQuestion={(dumpId) => {
+              // Words changed here get the same question as words put down (H-10): one still update.
+              rawDispatch({ type: 'changed-in-history', dumpId });
+              rawNavigate('flow');
+            }}
             onPutDown={() => {
               withViewTransition(() => {
                 rawDispatch({ type: 'start-again' });
                 rawNavigate('flow');
               });
+            }}
+          />
+        );
+        break;
+      case 'look-back':
+        screen = (
+          <LookBackScreen
+            onBack={() => {
+              navigate('history');
             }}
           />
         );
@@ -236,6 +268,8 @@ export function App() {
                 night={night}
                 quiet={quiet}
                 checkInFrom={closedAt === null ? 0 : closedAt + OFFER_AGAIN_AFTER_MS}
+                worryTime={worryTime}
+                worryTimeNow={isWorryTimeNow(worryTime, clock)}
                 onSaved={(dumpId, text) => {
                   dispatch({
                     type: 'saved',
@@ -263,7 +297,9 @@ export function App() {
                   rawNavigate('help');
                 }}
                 onSafe={() => {
+                  const { fromHistory } = flow;
                   dispatch({ type: 'safe-to-continue' });
+                  if (fromHistory) rawNavigate('history');
                 }}
               />
             );

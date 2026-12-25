@@ -14,7 +14,7 @@ import { SpeechBubble } from '../../components/SpeechBubble';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import { useScreenStart } from '../../lib/useScreenStart';
 import { useDictation } from './useDictation';
-import { PlanCheckIn } from './PlanCheckIn';
+import { PlanCheckIn, type Waiting } from './PlanCheckIn';
 import { VoiceNotice } from './VoiceNotice';
 
 const DRAFT_SAVE_DELAY_MS = 400;
@@ -25,6 +25,13 @@ const DICTATION_ERRORS: Record<DictationError, string> = {
   'not-allowed': 'Microphone access is off. You can turn it on in your browser settings, or type.',
   network: 'Voice needs an internet connection. You can keep typing.',
   unavailable: 'Voice isn’t working right now. You can keep typing.',
+};
+
+const WORRY_HINTS: Record<Waiting, string> = {
+  some: 'It’s your worry time. See what’s waiting below, or put down something new.',
+  // Something is, but it isn't brought up here: no claim either way.
+  kept: 'It’s your worry time. Anything new can go below.',
+  none: 'It’s your worry time, and nothing is waiting. Anything new can go below.',
 };
 
 interface Props {
@@ -40,6 +47,9 @@ interface Props {
   quiet?: boolean;
   /** No plan card before this moment: never straight after closing a session (H-23). */
   checkInFrom?: number;
+  /** The person's worry time in minutes after midnight, or null (PRD R26). */
+  worryTime?: number | null;
+  worryTimeNow?: boolean;
 }
 
 export function UnloadScreen({
@@ -48,6 +58,8 @@ export function UnloadScreen({
   night = false,
   quiet = false,
   checkInFrom = 0,
+  worryTime = null,
+  worryTimeNow = false,
 }: Props) {
   const headingRef = useScreenStart();
   const hintId = useId();
@@ -70,6 +82,18 @@ export function UnloadScreen({
   const [beforeShared, setBeforeShared] = useState<string | null>(null);
   // The shortcut or a share opened the app to write something: no plan card this time (UX2-11).
   const [openedToWrite] = useState(hasLaunchCapture);
+  // Below the box, so it never moves it, and outside the form, so Enter on one of its choices can't
+  // put the words down (UX2-2, QA2-3). Daytime only: at night Unload is capture-only.
+  const offersPlans = !night && !quiet && !openedToWrite;
+  // In worry time: what is waiting, or null until that is known.
+  const [waiting, setWaiting] = useState<Waiting | null>(null);
+  // What the greeting says about it. Worry time starting or ending doesn't change the line while
+  // there are words in the box: a longer one would push it down under someone who is writing.
+  const worryNow = offersPlans && worryTimeNow ? waiting : null;
+  const [worryHint, setWorryHint] = useState<Waiting | null>(null);
+  if (worryHint !== worryNow && (text === '' || (worryHint !== null && worryNow !== null))) {
+    setWorryHint(worryNow);
+  }
 
   const onFinal = useCallback((dictated: string) => {
     setText((prev) => appendDictated(prev, dictated).slice(0, MAX_DUMP_LENGTH));
@@ -330,7 +354,9 @@ export function UnloadScreen({
           <p id={hintId} className="hint">
             {night
               ? 'It’s late. Put it down, and leave the sorting for the morning.'
-              : 'Put it all down. It doesn’t need to make sense.'}
+              : worryHint
+                ? WORRY_HINTS[worryHint]
+                : 'Put it all down. It doesn’t need to make sense.'}
           </p>
         </SpeechBubble>
       </div>
@@ -456,10 +482,14 @@ export function UnloadScreen({
         )}
       </form>
 
-      {/* Below the box, so it never moves it, and outside the form, so Enter on one of its choices
-          can't put the words down (UX2-2, QA2-3). Daytime only: at night Unload is capture-only. */}
-      {!night && !quiet && !openedToWrite && (
-        <PlanCheckIn onMood={setCheckInMood} from={checkInFrom} />
+      {offersPlans && (
+        <PlanCheckIn
+          onMood={setCheckInMood}
+          from={checkInFrom}
+          worryTime={worryTime}
+          worryTimeNow={worryTimeNow}
+          onWaiting={setWaiting}
+        />
       )}
     </section>
   );

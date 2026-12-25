@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   quickPicks,
-  buildCalendarFile,
-  CALENDAR_TITLE,
   describePlannedTime,
-  escapeIcsText,
-  foldIcsLine,
   isValidPlannedTime,
   quickPickTime,
   toDateTimeLocal,
@@ -67,41 +63,6 @@ describe('toDateTimeLocal', () => {
   });
 });
 
-describe('calendar file', () => {
-  const start = new Date(Date.UTC(2026, 11, 17, 3, 30));
-  const now = new Date(Date.UTC(2026, 11, 16, 10, 0, 5));
-  const ics = buildCalendarFile(start, now, 'abc-123@mindspace');
-
-  it('is a valid single-event calendar with UTC times and CRLF line ends', () => {
-    expect(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n')).toBe(true);
-    expect(ics.endsWith('END:VEVENT\r\nEND:VCALENDAR\r\n')).toBe(true);
-    expect(ics).toContain('\r\nDTSTART:20261217T033000Z\r\n');
-    expect(ics).toContain('\r\nDTSTAMP:20261216T100005Z\r\n');
-    expect(ics).toContain('\r\nUID:abc-123@mindspace\r\n');
-    expect(ics.replace(/\r\n/g, '')).not.toMatch(/\n/);
-  });
-
-  it('carries only the fixed title, never a thought (hazard H-13)', () => {
-    expect(ics).toContain(`SUMMARY:${CALENDAR_TITLE}`);
-    expect(buildCalendarFile.length).toBe(3); // no parameter for thought text exists
-  });
-
-  it('escapes text and folds long lines to 75 octets', () => {
-    expect(escapeIcsText('a,b;c\\d\ne')).toBe('a\\,b\\;c\\\\d\\ne');
-    const folded = foldIcsLine(`DESCRIPTION:${'é'.repeat(80)}`);
-    for (const line of folded.split('\r\n')) {
-      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
-    }
-    expect(
-      folded
-        .split('\r\n')
-        .slice(1)
-        .every((l) => l.startsWith(' ')),
-    ).toBe(true);
-    expect(folded.replace(/\r\n /g, '')).toBe(`DESCRIPTION:${'é'.repeat(80)}`);
-  });
-});
-
 describe('quickPicks', () => {
   const labels = (now: Date) => quickPicks(now).map((p) => p.label);
   it('names each pick for the day it lands on (UX2-13)', () => {
@@ -117,5 +78,28 @@ describe('quickPicks', () => {
     expect(labels(new Date(2026, 11, 19, 8))[2]).toBe('This weekend');
     expect(labels(new Date(2026, 11, 19, 12))[2]).toBe('Next weekend');
     expect(labels(new Date(2026, 11, 20, 9))[2]).toBe('Next weekend');
+  });
+
+  it('puts worry time first, with its day and time, once one is set (R26)', () => {
+    const six = 18 * 60;
+    const first = (now: Date) => quickPicks(now, six)[0];
+    expect(quickPicks(new Date(2026, 11, 16, 12), six).map((p) => p.value)).toEqual([
+      'worry-time',
+      'this-evening',
+      'tomorrow-morning',
+      'this-weekend',
+    ]);
+    expect(first(new Date(2026, 11, 16, 12))).toMatchObject({ wide: true });
+    expect(first(new Date(2026, 11, 16, 12))?.label).toMatch(/^Worry time, today at 6:00/);
+    // Once it has started, "worry time" is the next one: this one is happening.
+    expect(first(new Date(2026, 11, 16, 18))?.label).toMatch(/^Worry time, tomorrow at 6:00/);
+  });
+});
+
+describe('quickPickTime with a worry time (R26)', () => {
+  it('is the next one, and nothing once it is switched off', () => {
+    const now = local(2026, 12, 31, 20);
+    expect(quickPickTime('worry-time', now, 18 * 60 + 30)).toEqual(local(2027, 1, 1, 18, 30));
+    expect(quickPickTime('worry-time', now, null)).toBeNull();
   });
 });

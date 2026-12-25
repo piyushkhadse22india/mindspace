@@ -4,6 +4,8 @@ import { sootheBack, type SoothePlace } from '../domain/soothe';
 /** Where the person is inside Sort: a thought's card, or the step for its way out. */
 export interface SortAt {
   index: number;
+  /** The thought at that place, filled in by Sort: one deleted in History moves the others up. */
+  thoughtId?: number;
   view: 'card' | 'step';
   /** Which part of the Soothe step is open; absent on its first screen. */
   soothe?: SoothePlace;
@@ -20,6 +22,8 @@ export type Flow =
       resume?: { separated: boolean };
       /** Asked on the way out ("Just save it"): once safe, close instead of sorting. */
       closing?: boolean;
+      /** Asked about words just changed in History: once safe, History opens again (R24). */
+      fromHistory?: boolean;
     }
   | { screen: 'separate'; dumpId: number }
   /** `at` is null until Sort has read the thoughts and found the first open one. */
@@ -43,6 +47,7 @@ export type FlowEvent =
   | { type: 'sort-at'; at: SortAt }
   | { type: 'sorted'; summary: OutcomeSummary }
   | { type: 'resume'; dumpId: number; separated: boolean; needsSafetyCheck: boolean }
+  | { type: 'changed-in-history'; dumpId: number }
   | { type: 'sort-now'; dumpId: number }
   | { type: 'back' }
   | { type: 'start-again' };
@@ -104,6 +109,7 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
     case 'safe-to-continue':
       if (state.screen !== 'safety-check') return state;
       if (state.closing) return { screen: 'closed', summary: null };
+      if (state.fromHistory) return initialFlow;
       return state.resume
         ? resumed(state.dumpId, state.resume.separated)
         : afterSaving(state.dumpId, state.night);
@@ -139,6 +145,9 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
             resume: { separated: event.separated },
           }
         : resumed(event.dumpId, event.separated);
+    case 'changed-in-history':
+      // Only sent when the new words call for the question (H-10).
+      return { screen: 'safety-check', dumpId: event.dumpId, night: false, fromHistory: true };
     case 'sort-now':
       return { screen: 'separate', dumpId: event.dumpId };
     case 'back':

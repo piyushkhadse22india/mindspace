@@ -1,22 +1,28 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { saveResponse } from '../../data/responses';
+import { getWorryTime } from '../../data/settings';
+import { buildCalendarFile } from '../../domain/calendar';
 import {
-  buildCalendarFile,
   describePlannedTime,
   isValidPlannedTime,
   quickPicks,
   quickPickTime,
   toDateTimeLocal,
   type QuickPick,
+  type QuickPickOption,
 } from '../../domain/plan';
 import { downloadTextFile } from '../../lib/download';
 import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 
 type Pick = QuickPick | 'custom';
 
-const picksAt = (now: Date): readonly { value: Pick; label: string }[] => [
-  ...quickPicks(now),
+const picksAt = (
+  now: Date,
+  worryTime: number | null,
+): readonly (Omit<QuickPickOption, 'value'> & { value: Pick })[] => [
+  ...quickPicks(now, worryTime),
   { value: 'custom', label: 'Pick a time' },
 ];
 
@@ -30,10 +36,15 @@ interface Props {
 const PASSED = 'Choose a time that hasn’t passed yet.';
 
 /** The planned time for a pick, from a given moment. */
-function timeFor(pick: Pick | null, custom: string, now: Date): number | null {
+function timeFor(
+  pick: Pick | null,
+  custom: string,
+  now: Date,
+  worryTime: number | null,
+): number | null {
   if (pick === null) return null;
   if (pick === 'custom') return custom ? new Date(custom).getTime() : null;
-  return quickPickTime(pick, now).getTime();
+  return quickPickTime(pick, now, worryTime)?.getTime() ?? null;
 }
 
 export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
@@ -43,13 +54,15 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const [now, setNow] = useState(() => new Date());
   const [pick, setPick] = useState<Pick | null>(null);
   const [custom, setCustom] = useState('');
+  // Offered first to people who have set one (PRD R26).
+  const worryTime = useLiveQuery(() => getWorryTime().catch(() => null), []) ?? null;
   const [addToCalendar, setAddToCalendar] = useState(false);
   const { error, fail } = useSaveError();
   const customRef = useRef<HTMLInputElement>(null);
   // A double tap saves once and moves on once (QA-2).
   const busy = useRef(false);
 
-  const plannedFor = timeFor(pick, custom, now);
+  const plannedFor = timeFor(pick, custom, now, worryTime);
   const valid = plannedFor !== null && isValidPlannedTime(plannedFor, now.getTime());
 
   // "Pick a time" opens its field below the tiles: on a short phone, bring it above the buttons.
@@ -66,14 +79,18 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
     // The screen may have been open a while (QA-15). If the time has passed, or a quick pick now
     // means another time, show the new state instead of saving a time the person didn't see.
     const at = new Date();
-    const fresh = timeFor(pick, custom, at);
+    const fresh = timeFor(pick, custom, at, worryTime);
     if (fresh !== plannedFor || !isValidPlannedTime(fresh, at.getTime())) {
       setNow(at);
       return;
     }
     busy.current = true;
     try {
-      await saveResponse(thoughtId, { kind: 'plan', plannedFor: fresh });
+      await saveResponse(thoughtId, {
+        kind: 'plan',
+        plannedFor: fresh,
+        forWorryTime: pick === 'worry-time',
+      });
     } catch {
       busy.current = false;
       fail();
@@ -115,7 +132,7 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
       <div className="step-ask">
         <ChoiceGroup
           legend="When will you come back to this?"
-          options={picksAt(now)}
+          options={picksAt(now, worryTime)}
           value={pick}
           onChange={setPick}
         />

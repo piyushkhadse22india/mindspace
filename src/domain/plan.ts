@@ -1,22 +1,42 @@
-/** Plan: choosing a time to come back to a thought (spec M3). All times are local. */
-export type QuickPick = 'this-evening' | 'tomorrow-morning' | 'this-weekend';
+import { formatClock } from './clock';
+import { nextWorryTime } from './worryTime';
 
-export const QUICK_PICKS: readonly { value: QuickPick; label: string }[] = [
+/** Plan: choosing a time to come back to a thought (spec M3). All times are local. */
+type FixedPick = 'this-evening' | 'tomorrow-morning' | 'this-weekend';
+/** Worry time is on offer only for people who have set one (PRD R26). */
+export type QuickPick = 'worry-time' | FixedPick;
+
+export interface QuickPickOption {
+  value: QuickPick;
+  label: string;
+  /** A row of its own among the tiles. */
+  wide?: boolean;
+}
+
+const FIXED_PICKS: readonly { value: FixedPick; label: string }[] = [
   { value: 'this-evening', label: 'This evening' },
   { value: 'tomorrow-morning', label: 'Tomorrow morning' },
   { value: 'this-weekend', label: 'This weekend' },
 ];
 
-/** The quick picks as they read right now: after 7 pm, "this evening" is tomorrow's (UX2-13). */
-export function quickPicks(now: Date): readonly { value: QuickPick; label: string }[] {
+/**
+ * The quick picks as they read right now: after 7 pm, "this evening" is tomorrow's (UX2-13). With a
+ * worry time set, that comes first and says when it is: it is the person's own arrangement.
+ */
+export function quickPicks(now: Date, worryTime: number | null = null): readonly QuickPickOption[] {
   const today = startOfDay(now);
-  return QUICK_PICKS.map((p) => {
-    const days = Math.round((startOfDay(quickPickTime(p.value, now)) - today) / 86_400_000);
+  const fixed = FIXED_PICKS.map((p) => {
+    const days = Math.round((startOfDay(fixedPickTime(p.value, now)) - today) / 86_400_000);
     if (p.value === 'this-evening' && days > 0) return { ...p, label: 'Tomorrow evening' };
     // On a Saturday or Sunday the pick can only be a week away.
     if (p.value === 'this-weekend' && days >= 6) return { ...p, label: 'Next weekend' };
     return p;
   });
+  if (worryTime === null) return fixed;
+  // "Today at 6:00 pm" or "Tomorrow at 6:00 pm", inside a longer label.
+  const when = describePlannedTime(nextWorryTime(worryTime, now).getTime(), now);
+  const label = `Worry time, ${when.charAt(0).toLowerCase()}${when.slice(1)}`;
+  return [{ value: 'worry-time', label, wide: true }, ...fixed];
 }
 
 const SATURDAY = 6;
@@ -28,7 +48,17 @@ function at(base: Date, addDays: number, hours: number): Date {
   return d;
 }
 
-export function quickPickTime(pick: QuickPick, now: Date): Date {
+/** When a pick is for, or null once it is no longer on offer (worry time was switched off). */
+export function quickPickTime(
+  pick: QuickPick,
+  now: Date,
+  worryTime: number | null = null,
+): Date | null {
+  if (pick !== 'worry-time') return fixedPickTime(pick, now);
+  return worryTime === null ? null : nextWorryTime(worryTime, now);
+}
+
+function fixedPickTime(pick: FixedPick, now: Date): Date {
   switch (pick) {
     case 'this-evening': {
       const today = at(now, 0, 19);
@@ -54,9 +84,7 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 export function describePlannedTime(time: number, now: Date, locale?: string): string {
   const when = new Date(time);
   const days = Math.round((startOfDay(when) - startOfDay(now)) / 86_400_000);
-  const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
-    when,
-  );
+  const clock = formatClock(when, locale);
   if (days === 0) return `Today at ${clock}`;
   if (days === 1) return `Tomorrow at ${clock}`;
   const date = new Intl.DateTimeFormat(locale, {
@@ -71,64 +99,4 @@ export function describePlannedTime(time: number, now: Date, locale?: string): s
 export function toDateTimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/* ---------- Calendar file (RFC 5545) ---------- */
-
-/** Fixed title: the thought itself never goes into a calendar, which may sync elsewhere (H-13). */
-export const CALENDAR_TITLE = 'Mindspace: come back to a thought';
-const CALENDAR_DESCRIPTION =
-  'Open Mindspace to see what you planned. Your thought stays on your device.';
-
-export function escapeIcsText(text: string): string {
-  return text
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r?\n/g, '\\n');
-}
-
-function toIcsUtc(d: Date): string {
-  return d
-    .toISOString()
-    .replace(/[-:]/g, '')
-    .replace(/\.\d{3}/, '');
-}
-
-/** Folds a content line to at most 75 octets, as RFC 5545 requires. */
-export function foldIcsLine(line: string): string {
-  const encoder = new TextEncoder();
-  const out: string[] = [];
-  let current = '';
-  for (const ch of line) {
-    const limit = out.length === 0 ? 75 : 74; // continuation lines start with a space
-    if (encoder.encode(current + ch).length > limit) {
-      out.push(current);
-      current = ch;
-    } else {
-      current += ch;
-    }
-  }
-  out.push(current);
-  return out.join('\r\n ');
-}
-
-export function buildCalendarFile(start: Date, now: Date, uid: string): string {
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Mindspace//Mindspace//EN',
-    'CALSCALE:GREGORIAN',
-    'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${toIcsUtc(now)}`,
-    `DTSTART:${toIcsUtc(start)}`,
-    'DURATION:PT15M',
-    `SUMMARY:${escapeIcsText(CALENDAR_TITLE)}`,
-    `DESCRIPTION:${escapeIcsText(CALENDAR_DESCRIPTION)}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-  return lines.map(foldIcsLine).join('\r\n') + '\r\n';
 }

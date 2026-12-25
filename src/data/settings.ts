@@ -1,5 +1,6 @@
 import { isCompanionName, validateCompanionName } from '../domain/companion';
 import { isNightSetting, type NightSetting } from '../domain/night';
+import { isWorryTime, movedToWorryTime } from '../domain/worryTime';
 import { db, type MindspaceDB } from './db';
 
 /**
@@ -67,6 +68,51 @@ export async function setCompanionName(raw: string, database: MindspaceDB = db):
 
 export async function clearCompanionName(database: MindspaceDB = db): Promise<void> {
   await database.settings.delete(COMPANION_NAME_KEY);
+}
+
+/* ---------- Worry time (PRD R26) ---------- */
+
+const WORRY_TIME_KEY = 'worryTime';
+
+/** The set time in minutes after midnight, or null when there is none (or it isn't a valid one). */
+export async function getWorryTime(database: MindspaceDB = db): Promise<number | null> {
+  const row = await database.settings.get(WORRY_TIME_KEY);
+  return isWorryTime(row?.value) ? row.value : null;
+}
+
+/**
+ * Sets the time. What was left for worry time moves along, so a change (or switching it off and on
+ * again) never strands a thought at an hour that isn't worry time any more. Plans the person set for
+ * an hour themselves stay where they put them. Returns whether anything moved.
+ */
+export async function setWorryTime(
+  minutes: number,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  if (!isWorryTime(minutes)) throw new Error('Invalid worry time');
+  return database.transaction('rw', database.settings, database.thoughts, async () => {
+    await database.settings.put({ key: WORRY_TIME_KEY, value: minutes });
+    const t = now();
+    let moved = false;
+    await database.thoughts
+      .where('plannedFor')
+      .above(t)
+      .filter((row) => row.forWorryTime === true && row.outcome === 'plan' && row.checkIn == null)
+      .modify((row) => {
+        const to = movedToWorryTime(row.plannedFor ?? 0, minutes, new Date(t));
+        if (to === null) return;
+        row.plannedFor = to;
+        row.updatedAt = t;
+        moved = true;
+      });
+    return moved;
+  });
+}
+
+/** Plans already made for it stay as they are: plans at a time. */
+export async function clearWorryTime(database: MindspaceDB = db): Promise<void> {
+  await database.settings.delete(WORRY_TIME_KEY);
 }
 
 /* ---------- Touch the companion (R22, ADR 0014) ---------- */

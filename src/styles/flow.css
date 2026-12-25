@@ -129,7 +129,7 @@
 .planned-time {
   min-height: 1.5em;
   font-weight: var(--weight-heading);
-  color: var(--plan);
+  color: var(--plan-ink);
 }
 
 .step-kicker {
@@ -139,19 +139,19 @@
 }
 
 .kicker-act {
-  color: var(--act);
+  color: var(--act-ink);
 }
 
 .kicker-plan {
-  color: var(--plan);
+  color: var(--plan-ink);
 }
 
 .kicker-soothe {
-  color: var(--soothe);
+  color: var(--soothe-ink);
 }
 
 .kicker-release {
-  color: var(--release);
+  color: var(--release-ink);
 }
 
 /* ---------- Sort ---------- */
@@ -214,7 +214,7 @@
   padding: var(--space-5);
   border: 0;
   color: var(--on-fill);
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 0 var(--outcome-ledge);
 }
 
 .suggestion-words {
@@ -297,7 +297,7 @@
 }
 
 .suggestion.filled h2:focus-visible {
-  outline: 3px solid var(--bg);
+  outline: 3px solid var(--on-fill);
   outline-offset: 2px;
 }
 
@@ -339,7 +339,7 @@
 .suggestion.other .btn.outcome {
   border: 0;
   color: var(--on-fill);
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 5px 0 var(--outcome-ledge);
 }
 
 .suggestion.other .btn.outcome strong,
@@ -374,7 +374,7 @@
 
 .suggestion.other .btn.outcome:active:not(:disabled) {
   transform: translateY(4px);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 0 var(--outcome-ledge);
 }
 
 /* ---------- Release: a leaf on the night stream ---------- */
@@ -443,6 +443,34 @@
 .stream-rock {
   width: 132px;
   height: auto;
+}
+
+.stream .water-far {
+  fill: var(--water-far);
+}
+
+.stream .water-top {
+  stop-color: var(--water-top);
+}
+
+.stream .water-mid {
+  stop-color: var(--water-mid);
+}
+
+.stream .water-deep {
+  stop-color: var(--water-deep);
+}
+
+.stream-rock .rock {
+  fill: var(--rock);
+}
+
+.stream-rock .rock-shine {
+  stroke: var(--rock-shine);
+}
+
+.stream-rock .ripple {
+  stroke: var(--ripple);
 }
 
 /* It watches the leaf: down and to the left, then after it as it goes. */

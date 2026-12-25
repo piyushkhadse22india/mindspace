@@ -8,10 +8,12 @@ import {
   getCompanionName,
   getCompanionTouch,
   getNightSetting,
+  getWorryTime,
   setNightSetting,
 } from '../../data/settings';
 import type { NightSetting } from '../../domain/night';
 import { toDateTimeLocal } from '../../domain/plan';
+import { describeWorryTime } from '../../domain/worryTime';
 import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../lib/backupCrypto';
 import { downloadTextFile } from '../../lib/download';
 import { loadHapticsPreference } from '../../lib/haptics';
@@ -20,13 +22,21 @@ import { ComfortSettings } from '../../components/ComfortSettings';
 import { AppLockSettings } from '../lock/AppLockSettings';
 import { useLockStatus } from '../lock/useLockStatus';
 import { CompanionNameSetting } from './CompanionNameSetting';
+import { setAppearance, useAppearance, type Appearance } from '../../lib/appearance';
 import { SettingRow, useKeepRowOpen } from './SettingRow';
+import { WorryTimeSetting } from './WorryTimeSetting';
 import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
   { value: 'auto', label: 'Automatic' },
   { value: 'off', label: 'Off' },
 ] as const satisfies readonly { value: NightSetting; label: string }[];
+
+const APPEARANCE_OPTIONS = [
+  { value: 'dark', label: 'Dark' },
+  { value: 'light', label: 'Light' },
+  { value: 'device', label: 'Match device' },
+] as const satisfies readonly { value: Appearance; label: string }[];
 
 const RESTORE_ERRORS: Record<BackupErrorCode, string> = {
   'wrong-passphrase': 'That passphrase doesn’t open this backup.',
@@ -50,8 +60,10 @@ export function DataScreen({ onErased }: { onErased?: () => void }) {
   const headingRef = useScreenStart();
   const lock = useLockStatus();
   const night = useLiveQuery(getNightSetting, []);
+  const appearance = useAppearance();
   const companionName = useLiveQuery(getCompanionName, []);
   const comfort = useLiveQuery(readComfort, []);
+  const worryTime = useLiveQuery(getWorryTime, []);
   const [deleted, setDeleted] = useState('');
 
   return (
@@ -78,10 +90,34 @@ export function DataScreen({ onErased }: { onErased?: () => void }) {
 
       <SettingsGroup title="Make it yours">
         <SettingRow
+          title="Worry time"
+          state={
+            worryTime === undefined
+              ? undefined
+              : worryTime === null
+                ? 'Off'
+                : describeWorryTime(worryTime)
+          }
+        >
+          <WorryTimeSetting />
+        </SettingRow>
+        <SettingRow
           title="Your companion"
           state={companionName === undefined ? undefined : (companionName ?? 'No name')}
         >
           <CompanionNameSetting />
+        </SettingRow>
+        <SettingRow
+          title="Appearance"
+          state={APPEARANCE_OPTIONS.find((o) => o.value === appearance)?.label}
+        >
+          <p className="hint">In night mode, Mindspace is always dark.</p>
+          <ChoiceGroup
+            legend="Light or dark"
+            options={APPEARANCE_OPTIONS}
+            value={appearance}
+            onChange={setAppearance}
+          />
         </SettingRow>
         <SettingRow title="Night mode" state={NIGHT_OPTIONS.find((o) => o.value === night)?.label}>
           <p className="hint">

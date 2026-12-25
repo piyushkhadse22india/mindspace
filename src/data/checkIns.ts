@@ -47,6 +47,9 @@ function offeredEnough(t: Pick<Thought, 'offeredDays' | 'offeredAt'>, now: numbe
  * A card left unanswered isn't repeated on every visit: not again for a few hours, and on at most
  * three days in all. Then it waits in History without another word.
  *
+ * In worry time (PRD R26) the few hours' pause doesn't count: the person set this time aside to go
+ * through what waits, so the next one is there as soon as they ask for it. The three days still do.
+ *
  * A thought is passed over when it, its entry or anything else in that entry would trigger the
  * safety check: words about suicide or self-harm are never quoted back beside "Let it rest"
  * (H-23). The plan itself stays in History.
@@ -54,7 +57,26 @@ function offeredEnough(t: Pick<Thought, 'offeredDays' | 'offeredAt'>, now: numbe
 export async function getDueCheckIn(
   now: number = Date.now(),
   database: MindspaceDB = db,
+  options: { worryTime?: boolean } = {},
 ): Promise<Thought | null> {
+  return (await lookForDue(now, database, options)).thought;
+}
+
+export interface DueLookup {
+  thought: Thought | null;
+  /**
+   * There is a due plan that isn't offered (shown often enough, or never quoted back). Then the app
+   * must not say that nothing is waiting: that wouldn't be true.
+   */
+  heldBack: boolean;
+}
+
+/** The same look-up, with whether anything was passed over on the way. */
+export async function lookForDue(
+  now: number = Date.now(),
+  database: MindspaceDB = db,
+  { worryTime = false }: { worryTime?: boolean } = {},
+): Promise<DueLookup> {
   // Thoughts without a plan (plannedFor null) aren't in the index at all.
   const due = await database.thoughts
     .where('plannedFor')
@@ -64,16 +86,23 @@ export async function getDueCheckIn(
     .toArray();
   const justOffered = (t: Thought) =>
     t.offeredAt != null && t.offeredAt <= now && now - t.offeredAt < OFFER_AGAIN_AFTER_MS;
-  if (due.some(justOffered)) return null;
+  if (!worryTime && due.some(justOffered)) return { thought: null, heldBack: true };
+  let heldBack = false;
   for (const sealed of due) {
-    if (offeredEnough(sealed, now)) continue;
+    if (offeredEnough(sealed, now)) {
+      heldBack = true;
+      continue;
+    }
     const dump = await database.dumps.get(sealed.dumpId);
     const siblings = await database.thoughts.where('dumpId').equals(sealed.dumpId).toArray();
     const entry = dump ? await openDump(dump) : { text: '' };
-    if (entryNeedsSafetyCheck(entry, await Promise.all(siblings.map(openThought)))) continue;
-    return openThought(sealed);
+    if (entryNeedsSafetyCheck(entry, await Promise.all(siblings.map(openThought)))) {
+      heldBack = true;
+      continue;
+    }
+    return { thought: await openThought(sealed), heldBack };
   }
-  return null;
+  return { thought: null, heldBack };
 }
 
 /** Notes that the card was shown, so an unanswered one doesn't come back on every visit. */
@@ -131,6 +160,7 @@ export async function reschedulePlan(
   plannedFor: number,
   database: MindspaceDB = db,
   now: () => number = Date.now,
+  { forWorryTime = false }: { forWorryTime?: boolean } = {},
 ): Promise<CheckIn | null> {
   const t = now();
   if (!isValidPlannedTime(plannedFor, t)) {
@@ -144,6 +174,7 @@ export async function reschedulePlan(
       plannedFor,
       offeredDays: null,
       offeredAt: null,
+      forWorryTime: forWorryTime ? true : null,
       updatedAt: t,
     });
     return null;

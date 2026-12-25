@@ -91,6 +91,14 @@
   fill: var(--bg);
 }
 
+.settle-art .art-line {
+  stroke: var(--soothe-ink);
+}
+
+.settle-art .art-fill {
+  fill: var(--soothe-ink);
+}
+
 .settle-words {
   display: grid;
   gap: 2px;
@@ -155,11 +163,11 @@
 }
 
 .breath-ring-track {
-  stroke: rgb(143 224 201 / 16%);
+  stroke: color-mix(in srgb, var(--soothe-ink) 16%, transparent);
 }
 
 .breath-ring-fill {
-  stroke: var(--soothe);
+  stroke: var(--soothe-ink);
   transition: stroke-dashoffset 250ms linear;
 }
 
@@ -226,7 +234,7 @@
 .breathing .breath-cue {
   font-size: 1.75rem;
   line-height: 1.3;
-  color: var(--soothe);
+  color: var(--soothe-ink);
 }
 
 /* Reduced motion: words only. The companion and its glow keep one size (A11Y-14). */
@@ -267,7 +275,7 @@
   font-size: clamp(88px, 20vh, 184px);
   font-weight: var(--weight-heading);
   line-height: 1;
-  color: var(--soothe);
+  color: var(--soothe-ink);
   font-variant-numeric: tabular-nums;
 }
 
@@ -315,9 +323,9 @@
 }
 
 .ground-dot[aria-pressed='true'] span {
-  background: var(--soothe);
+  background: var(--soothe-ink);
   box-shadow:
-    inset 0 0 0 2px var(--soothe),
+    inset 0 0 0 2px var(--soothe-ink),
     0 3px 0 var(--ledge);
 }
 

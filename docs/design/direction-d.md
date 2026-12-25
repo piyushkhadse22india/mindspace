@@ -18,7 +18,8 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 
 ## Principles
 
-1. **Dark, deep and quiet.** One theme: a night-blue ground with one soft light source.
+1. **Dark, deep and quiet.** The default is a night-blue ground with one soft light source. The
+   optional light theme is the same room in the morning (below).
 2. **Tactile.** Raised things sit on a solid ledge and sink when pressed, so taps feel physical.
 3. **A companion, not a chatbot.** The pebble is decorative and never speaks for itself. Its words
    live in visible speech bubbles, and it never gives advice or reassurance.
@@ -43,6 +44,12 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 
 The night variant (`html.night`, 10 pm to 6 am) is dimmer and warmer and still meets AA. It
 covers every screen except Help now, the safety check and the close after it.
+
+**Morning, the optional light theme (R27, `html.light`).** A pale ground (`#e8eff5`), white cards on a
+soft blue-grey ledge, night blue for words and the main button. The companion, Help now's coral and the
+outcome fills keep their colours. Fills carry dark text in every theme; words and lines in an outcome
+colour use its `-ink` token (`--act-ink`, `--plan-ink`, …), which is deeper in light. New CSS uses `-ink`
+for text and the plain token for fills. Never shown in night hours (`src/lib/appearance.ts`).
 
 Other tokens:
 
