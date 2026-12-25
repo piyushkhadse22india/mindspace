@@ -7,6 +7,18 @@ export const QUICK_PICKS: readonly { value: QuickPick; label: string }[] = [
   { value: 'this-weekend', label: 'This weekend' },
 ];
 
+/** The quick picks as they read right now: after 7 pm, "this evening" is tomorrow's (UX2-13). */
+export function quickPicks(now: Date): readonly { value: QuickPick; label: string }[] {
+  const today = startOfDay(now);
+  return QUICK_PICKS.map((p) => {
+    const days = Math.round((startOfDay(quickPickTime(p.value, now)) - today) / 86_400_000);
+    if (p.value === 'this-evening' && days > 0) return { ...p, label: 'Tomorrow evening' };
+    // On a Saturday or Sunday the pick can only be a week away.
+    if (p.value === 'this-weekend' && days >= 6) return { ...p, label: 'Next weekend' };
+    return p;
+  });
+}
+
 const SATURDAY = 6;
 
 function at(base: Date, addDays: number, hours: number): Date {

@@ -9,7 +9,8 @@ export interface SortAt {
 /** The main path through the app (specs M2, M4). Other views (History, Help) sit outside it. */
 export type Flow =
   | { screen: 'unload' }
-  | { screen: 'safety-check'; dumpId: number; night: boolean }
+  /** `resume` is set when the entry was put down earlier: where to go once the person is safe. */
+  | { screen: 'safety-check'; dumpId: number; night: boolean; resume?: { separated: boolean } }
   | { screen: 'separate'; dumpId: number }
   /** `at` is null until Sort has read the thoughts and found the first open one. */
   | { screen: 'sort'; dumpId: number; at: SortAt | null }
@@ -31,7 +32,7 @@ export type FlowEvent =
   | { type: 'saved-without-sorting' }
   | { type: 'sort-at'; at: SortAt }
   | { type: 'sorted'; summary: OutcomeSummary }
-  | { type: 'resume'; dumpId: number; separated: boolean }
+  | { type: 'resume'; dumpId: number; separated: boolean; needsSafetyCheck: boolean }
   | { type: 'sort-now'; dumpId: number }
   | { type: 'back' }
   | { type: 'start-again' };
@@ -54,6 +55,10 @@ export function isInSession(flow: Flow): boolean {
 export function isPlainScreen(flow: Flow): boolean {
   return flow.screen === 'safety-check' || (flow.screen === 'closed' && flow.afterCrisis === true);
 }
+
+/** Back into an entry that was put down earlier. */
+const resumed = (dumpId: number, separated: boolean): Flow =>
+  separated ? { screen: 'sort', dumpId, at: null } : { screen: 'separate', dumpId };
 
 /** One step back inside the flow (the browser's Back, and "Back to the previous thought"). */
 function back(state: Flow): Flow {
@@ -84,7 +89,10 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
         ? { screen: 'safety-check', dumpId: event.dumpId, night: event.night }
         : afterSaving(event.dumpId, event.night);
     case 'safe-to-continue':
-      return state.screen === 'safety-check' ? afterSaving(state.dumpId, state.night) : state;
+      if (state.screen !== 'safety-check') return state;
+      return state.resume
+        ? resumed(state.dumpId, state.resume.separated)
+        : afterSaving(state.dumpId, state.night);
     case 'went-to-help':
       // After asking for help, don't send the person back into sorting.
       return state.screen === 'safety-check'
@@ -105,9 +113,16 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
         ? { screen: 'closed', summary: event.summary, sortedDumpId: state.dumpId }
         : state;
     case 'resume':
-      return event.separated
-        ? { screen: 'sort', dumpId: event.dumpId, at: null }
-        : { screen: 'separate', dumpId: event.dumpId };
+      // Asked again on every return (H-10): the question may never have been answered (a reload,
+      // or "Yes" and then Help now), and an earlier "I'm safe" says nothing about now.
+      return event.needsSafetyCheck
+        ? {
+            screen: 'safety-check',
+            dumpId: event.dumpId,
+            night: false,
+            resume: { separated: event.separated },
+          }
+        : resumed(event.dumpId, event.separated);
     case 'sort-now':
       return { screen: 'separate', dumpId: event.dumpId };
     case 'back':

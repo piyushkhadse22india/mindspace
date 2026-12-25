@@ -125,9 +125,25 @@ describe('findUnsortedDump', () => {
     const older = await saveDump('older', 'typed');
     const newer = await saveDump('newer', 'typed');
     await db.dumps.update(older, { createdAt: 1 });
-    expect(await findUnsortedDump()).toEqual({ dumpId: newer, separated: false });
+    expect(await findUnsortedDump()).toEqual({
+      dumpId: newer,
+      separated: false,
+      needsSafetyCheck: false,
+    });
     await saveThoughts(newer, ['newer']);
-    expect(await findUnsortedDump()).toEqual({ dumpId: newer, separated: true });
+    expect(await findUnsortedDump()).toEqual({
+      dumpId: newer,
+      separated: true,
+      needsSafetyCheck: false,
+    });
+  });
+
+  it('says when the safety question comes first, for the entry or any thought in it (QA2-2)', async () => {
+    const id = await saveDump('I want to die', 'typed');
+    expect(await findUnsortedDump()).toMatchObject({ dumpId: id, needsSafetyCheck: true });
+    const other = await saveDump('bad day', 'typed', db, () => Date.now() + 1_000);
+    await saveThoughts(other, ['bad day', 'I want to kill myself']);
+    expect(await findUnsortedDump()).toMatchObject({ dumpId: other, needsSafetyCheck: true });
   });
 });
 

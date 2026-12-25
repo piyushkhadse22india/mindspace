@@ -103,7 +103,7 @@ test('buttons stand out from the card they sit on', async ({ page }) => {
   const card = page.getByRole('region', { name: 'You planned to come back to:' });
   await expect(card).toBeVisible();
   expect(await hiddenControls(page)).toEqual([]);
-  await card.getByRole('button', { name: 'New time' }).click();
+  await card.getByRole('button', { name: 'Not yet' }).click();
   expect(await hiddenControls(page)).toEqual([]);
   await expectAccessible(page);
 });

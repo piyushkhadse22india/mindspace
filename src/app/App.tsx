@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
 import { pruneSeparateDraft } from '../data/drafts';
+import { OFFER_AGAIN_AFTER_MS } from '../data/checkIns';
 import { getNightSetting } from '../data/settings';
-import { findUnsortedDump, type OutcomeSummary } from '../data/thoughts';
+import { findUnsortedDump, type OutcomeSummary, type UnsortedDump } from '../data/thoughts';
 import { isNight } from '../domain/night';
 import { needsSafetyCheck } from '../domain/safety';
 import { ClosedScreen } from '../features/close/ClosedScreen';
@@ -16,7 +17,7 @@ import { SortScreen } from '../features/sort/SortScreen';
 import { UnloadScreen } from '../features/unload/UnloadScreen';
 import { WelcomeScreen } from '../features/welcome/WelcomeScreen';
 import { hasBeenWelcomed, markWelcomed } from '../features/welcome/welcomed';
-import { initLock } from '../data/appLock';
+import { initLock, onErasedElsewhere } from '../data/appLock';
 import { LockScreen } from '../features/lock/LockScreen';
 import { useAutoLock, useLockStatus } from '../features/lock/useLockStatus';
 import { withViewTransition } from '../lib/motion';
@@ -68,16 +69,32 @@ export function App() {
     },
     [rawNavigate],
   );
-  const [unsorted, setUnsorted] = useState<{ dumpId: number; separated: boolean } | null>(null);
+  const [unsorted, setUnsorted] = useState<UnsortedDump | null>(null);
   const nightSetting = useLiveQuery(getNightSetting, []);
   const welcomed = useLiveQuery(hasBeenWelcomed, []);
   const [clock, setClock] = useState(() => new Date());
   const lockStatus = useLockStatus();
+  // Once the safety question has come up, the start of the app stays quiet (UX2-1). In memory only:
+  // that it came up is never stored.
+  const [quiet, setQuiet] = useState(false);
+  if (flow.screen === 'safety-check' && !quiet) setQuiet(true);
+  // When a session was last closed: no plan card straight after "You don't need to hold this".
+  const [closedAt, setClosedAt] = useState<number | null>(null);
 
   useEffect(() => {
     initLock().catch(() => undefined);
   }, []);
   useAutoLock();
+
+  // Everything was erased in another tab: whatever was open here is gone, so start again.
+  useEffect(
+    () =>
+      onErasedElsewhere(() => {
+        rawDispatch({ type: 'start-again' });
+        rawNavigate('flow');
+      }),
+    [rawNavigate],
+  );
 
   // Re-check the time every minute so night mode starts and ends on its own.
   useEffect(() => {
@@ -166,12 +183,16 @@ export function App() {
       case 'history':
         screen = (
           <HistoryScreen
-            onSort={(dumpId, separated) => {
-              // One transition for both changes, so neither is skipped (QA-11).
-              withViewTransition(() => {
-                rawDispatch({ type: 'resume', dumpId, separated });
-                rawNavigate('flow');
-              });
+            onSort={(entry) => {
+              // One transition for both changes, so neither is skipped (QA-11); none at all into
+              // the safety check, which never moves (UX-7).
+              withViewTransition(
+                () => {
+                  rawDispatch({ type: 'resume', ...entry });
+                  rawNavigate('flow');
+                },
+                { animate: !entry.needsSafetyCheck },
+              );
             }}
             onOpenData={() => {
               navigate('data');
@@ -206,6 +227,8 @@ export function App() {
             screen = (
               <UnloadScreen
                 night={night}
+                quiet={quiet}
+                checkInFrom={closedAt === null ? 0 : closedAt + OFFER_AGAIN_AFTER_MS}
                 onSaved={(dumpId, text) => {
                   dispatch({
                     type: 'saved',
@@ -242,8 +265,18 @@ export function App() {
             screen = (
               <SeparateScreen
                 dumpId={flow.dumpId}
-                onSeparated={() => {
-                  dispatch({ type: 'separated' });
+                onSeparated={(needsCheck) => {
+                  // Words typed on this screen get the same question as words put down (SEC2-4).
+                  dispatch(
+                    needsCheck
+                      ? {
+                          type: 'resume',
+                          dumpId: flow.dumpId,
+                          separated: true,
+                          needsSafetyCheck: true,
+                        }
+                      : { type: 'separated' },
+                  );
                 }}
                 onSaveWithoutSorting={() => {
                   dispatch({ type: 'saved-without-sorting' });
@@ -273,6 +306,7 @@ export function App() {
                 summary={flow.summary}
                 afterCrisis={flow.afterCrisis === true}
                 onAgain={() => {
+                  setClosedAt(Date.now());
                   dispatch({ type: 'start-again' });
                 }}
                 {...(laterDumpId === undefined

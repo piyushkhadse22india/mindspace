@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
-import { CAPTURE_FLAG } from '../domain/capture';
+import { CAPTURE_FLAG, CAPTURE_SHARED, SHARE_PATH } from '../domain/capture';
+import { MAX_DUMP_LENGTH } from '../domain/dump';
 
 export const SW_FILE = 'sw.js';
 export const MANIFEST_FILE = 'manifest.webmanifest';
@@ -47,9 +48,12 @@ export function webManifest(base: string) {
         icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
       },
     ],
+    // Posted, never in the address: the worker answers it, so the words stay on the device
+    // (ADR 0013). Text only: no files.
     share_target: {
-      action: base,
-      method: 'GET',
+      action: `${base}${SHARE_PATH}`,
+      method: 'POST',
+      enctype: 'multipart/form-data',
       params: { title: 'title', text: 'text', url: 'url' },
     },
   };
@@ -179,13 +183,40 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  const type = event.data && event.data.type;
+  if (type === 'SKIP_WAITING') self.skipWaiting();
+  if (type === 'TAKE_SHARED' && event.ports[0]) {
+    event.ports[0].postMessage(shared);
+    shared = null;
+  }
 });
 
 /**
+ * Words shared from another app (ADR 0013). Kept in this worker's memory until the page takes
+ * them, a moment later: never in an address, a cache or a database, and never sent anywhere.
+ */
+const SHARE_URL = toUrl(${JSON.stringify(SHARE_PATH)});
+const MAX_SHARED = ${MAX_DUMP_LENGTH + 1};
+let shared = null;
+async function receiveShare(request) {
+  shared = null;
+  try {
+    const form = await request.formData();
+    const read = (name) => {
+      const value = form.get(name);
+      return typeof value === 'string' ? value.slice(0, MAX_SHARED) : '';
+    };
+    shared = { title: read('title'), text: read('text'), url: read('url') };
+  } catch {
+    // Unreadable: the page says that nothing arrived.
+  }
+  return Response.redirect(toUrl(${JSON.stringify(`./?${CAPTURE_FLAG}=${CAPTURE_SHARED}`)}), 303);
+}
+
+/**
  * The cached shell only when the whole version is cached; otherwise the network, then the shell.
- * The query is never sent: it can hold words shared from another app (ADR 0013). The page still
- * sees the full address, because a navigation keeps the URL it asked for.
+ * The query is left out: older installs may still put shared words there (ADR 0013). The page
+ * still sees the full address, because a navigation keeps the URL it asked for.
  */
 async function navigate(request, options) {
   const shell = await caches.match(SHELL, options);
@@ -201,6 +232,10 @@ async function navigate(request, options) {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'POST' && request.url === SHARE_URL) {
+    event.respondWith(receiveShare(request));
+    return;
+  }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.href.startsWith(scope)) return;

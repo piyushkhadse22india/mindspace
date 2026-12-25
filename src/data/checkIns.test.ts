@@ -7,8 +7,11 @@ import {
   CheckInError,
   getDueCheckIn,
   isDueCheckIn,
+  markOffered,
+  OFFER_AGAIN_AFTER_MS,
   recordCheckIn,
   reschedulePlan,
+  undoCheckIn,
 } from './checkIns';
 import { db } from './db';
 import { saveDump } from './dumps';
@@ -50,18 +53,39 @@ describe('getDueCheckIn', () => {
     expect(await getDueCheckIn(T0 + HOUR)).toBeNull();
   });
 
-  it('returns the oldest due plan, one at a time', async () => {
-    await plan('Later one', 3);
-    const oldest = await plan('Oldest one', 1);
+  it('returns the plan whose time came most recently, one at a time', async () => {
+    await plan('Older one', 1);
+    const latest = await plan('Latest one', 3);
     await plan('Not yet', 50);
     const due = await getDueCheckIn(T0 + 10 * HOUR);
-    expect(due?.id).toBe(oldest);
-    expect(due?.text).toBe('Oldest one');
+    expect(due?.id).toBe(latest);
+    expect(due?.text).toBe('Latest one');
+  });
+
+  it('waits a few hours after showing a card, and gives up on it after three days', async () => {
+    await plan('Older one', 1);
+    const id = await plan('Latest one', 2);
+    const day = 24 * HOUR;
+    const seen = T0 + 3 * HOUR;
+    await markOffered(id, db, () => seen);
+    // Nothing for a while, not even the other plan: one card is enough.
+    expect(await getDueCheckIn(seen + HOUR)).toBeNull();
+    expect((await getDueCheckIn(seen + OFFER_AGAIN_AFTER_MS))?.id).toBe(id);
+    // The same day counts once.
+    await markOffered(id, db, () => seen + OFFER_AGAIN_AFTER_MS);
+    expect(await db.thoughts.get(id)).toMatchObject({ offeredDays: 1 });
+    await markOffered(id, db, () => seen + day);
+    await markOffered(id, db, () => seen + 2 * day);
+    expect(await db.thoughts.get(id)).toMatchObject({ offeredDays: 3 });
+    expect((await getDueCheckIn(seen + 3 * day))?.text).toBe('Older one');
+    // A new time starts afresh.
+    await reschedulePlan(id, seen + 4 * day, db, () => seen + 3 * day);
+    expect((await getDueCheckIn(seen + 5 * day))?.id).toBe(id);
   });
 
   it('skips plans already checked in, and thoughts whose way out changed', async () => {
-    const a = await plan('First', 1);
-    const b = await plan('Second', 2);
+    const a = await plan('First', 2);
+    const b = await plan('Second', 1);
     await recordCheckIn(a, 'done');
     expect((await getDueCheckIn(T0 + 10 * HOUR))?.id).toBe(b);
     await chooseOutcome(b, 'act', false);
@@ -72,8 +96,8 @@ describe('getDueCheckIn', () => {
 // Safety: words about suicide or self-harm are never quoted back beside "Let it rest" (H-23).
 describe('getDueCheckIn and the safety check', () => {
   it('passes over a thought that would trigger the safety check, and offers the next', async () => {
-    const crisis = await plan('I want to die', 1);
-    const next = await plan('Call the bank', 2);
+    const crisis = await plan('I want to die', 2);
+    const next = await plan('Call the bank', 1);
     expect((await getDueCheckIn(T0 + 10 * HOUR))?.id).toBe(next);
     // The plan is left as it was: still in Coming up, not marked as handled.
     expect((await db.thoughts.get(crisis))?.checkIn ?? null).toBeNull();
@@ -83,6 +107,16 @@ describe('getDueCheckIn and the safety check', () => {
   it('passes over a harmless thought from an entry that would trigger it', async () => {
     const dumpId = await saveDump('Call the bank. I want to die.', 'typed', db, () => T0);
     await saveThoughts(dumpId, ['Call the bank', 'Feeling low']);
+    const [t] = await getThoughts(dumpId);
+    if (t?.id === undefined) throw new Error('no thought');
+    await chooseOutcome(t.id, 'plan', true);
+    await saveResponse(t.id, { kind: 'plan', plannedFor: T0 + HOUR }, db, () => T0);
+    expect(await getDueCheckIn(T0 + 10 * HOUR)).toBeNull();
+  });
+
+  it('passes over a thought when another card in its entry was edited to such words', async () => {
+    const dumpId = await saveDump('Call the bank. Bad day.', 'typed', db, () => T0);
+    await saveThoughts(dumpId, ['Call the bank', 'I want to kill myself']);
     const [t] = await getThoughts(dumpId);
     if (t?.id === undefined) throw new Error('no thought');
     await chooseOutcome(t.id, 'plan', true);
@@ -102,6 +136,24 @@ describe('recordCheckIn', () => {
       plannedFor: T0 + HOUR,
       outcome: 'plan',
     });
+  });
+
+  it('returns the answer that stands, and Undo opens the plan again', async () => {
+    const id = await plan('Email the tutor', 1);
+    expect(await recordCheckIn(id, 'rested')).toBe('rested');
+    expect(await recordCheckIn(id, 'done')).toBe('rested');
+    expect(await reschedulePlan(id, T0 + 99 * HOUR, db, () => T0)).toBe('rested');
+    expect((await db.thoughts.get(id))?.plannedFor).toBe(T0 + HOUR);
+    await undoCheckIn(id);
+    expect((await getDueCheckIn(T0 + 10 * HOUR))?.id).toBe(id);
+    await expect(undoCheckIn(999)).rejects.toBeInstanceOf(CheckInError);
+  });
+
+  it('starts afresh when the thought is planned again', async () => {
+    const id = await plan('Email the tutor', 1);
+    await recordCheckIn(id, 'done');
+    await saveResponse(id, { kind: 'plan', plannedFor: T0 + 5 * HOUR }, db, () => T0);
+    expect((await getDueCheckIn(T0 + 10 * HOUR))?.id).toBe(id);
   });
 
   it('refuses unknown thoughts and values', async () => {
@@ -126,7 +178,13 @@ describe('reschedulePlan', () => {
     const later = T0 + 30 * HOUR;
     await reschedulePlan(id, later, db, () => T0 + 2 * HOUR);
     const after = await db.thoughts.get(id);
-    expect(after).toEqual({ ...before, plannedFor: later, updatedAt: T0 + 2 * HOUR });
+    expect(after).toEqual({
+      ...before,
+      plannedFor: later,
+      offeredDays: null,
+      offeredAt: null,
+      updatedAt: T0 + 2 * HOUR,
+    });
     expect(await getDueCheckIn(T0 + 3 * HOUR)).toBeNull();
     expect((await getDueCheckIn(later))?.id).toBe(id);
   });

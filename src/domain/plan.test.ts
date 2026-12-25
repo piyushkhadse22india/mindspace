@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  quickPicks,
   buildCalendarFile,
   CALENDAR_TITLE,
   describePlannedTime,
@@ -98,5 +99,23 @@ describe('calendar file', () => {
         .every((l) => l.startsWith(' ')),
     ).toBe(true);
     expect(folded.replace(/\r\n /g, '')).toBe(`DESCRIPTION:${'é'.repeat(80)}`);
+  });
+});
+
+describe('quickPicks', () => {
+  const labels = (now: Date) => quickPicks(now).map((p) => p.label);
+  it('names each pick for the day it lands on (UX2-13)', () => {
+    // Wednesday noon.
+    expect(labels(new Date(2026, 11, 16, 12))).toEqual([
+      'This evening',
+      'Tomorrow morning',
+      'This weekend',
+    ]);
+    // Wednesday 8 pm: the next 7 pm is tomorrow's.
+    expect(labels(new Date(2026, 11, 16, 20))[0]).toBe('Tomorrow evening');
+    // Saturday 8 am: still today. Saturday noon and Sunday: a week away.
+    expect(labels(new Date(2026, 11, 19, 8))[2]).toBe('This weekend');
+    expect(labels(new Date(2026, 11, 19, 12))[2]).toBe('Next weekend');
+    expect(labels(new Date(2026, 11, 20, 9))[2]).toBe('Next weekend');
   });
 });

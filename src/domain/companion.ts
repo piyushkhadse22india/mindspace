@@ -4,8 +4,12 @@
  */
 export const MAX_COMPANION_NAME_LENGTH = 20;
 
-/** Letters (with their marks, so any script works), single spaces or hyphens between them. */
-const NAME_PATTERN = /^[\p{L}\p{M}]+(?:[ -][\p{L}\p{M}]+)*$/u;
+/**
+ * Letters (with their marks, so any script works), with single spaces or hyphens between them.
+ * The invisible joiners U+200C and U+200D are allowed between letters: Persian and Sinhala
+ * spellings, among others, need them.
+ */
+const NAME_PATTERN = /^[\p{L}\p{M}]+(?:[ \-\u200C\u200D][\p{L}\p{M}]+)*$/u;
 
 export type CompanionNameValidation =
   { ok: true; name: string } | { ok: false; reason: 'empty' | 'too-long' | 'characters' };

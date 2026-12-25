@@ -107,3 +107,31 @@ not re-checked. Cells we couldn't confirm are marked ? rather than guessed.
 | Moving data to a new phone is hard (How We Feel)          | Encrypted backup and merge-only restore already exist |
 | Too many prompts and notifications (Bearable)             | No notifications; opt-in only if ever added           |
 | Unclear privacy, conflicting claims (Mindsera, Daylio)    | One page that says plainly where every byte lives     |
+
+## Companions and touch (added 2026-12-25)
+
+A second look at the market, for the decision in [the UI spec](specs/ui-upgrade.md): how the best
+apps make a character or a touch feel good, and what the studies say. Entries marked † were read in
+full; the others come from search summaries, so check a figure before quoting it elsewhere.
+
+| What we looked at                                       | What we took, or left                  | Source                                                                                                                |
+| ------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Finch: petting the bird                                 | A tap answered with warmth             | [Engadget](https://www.engadget.com/apps/this-self-care-virtual-pet-is-helping-me-get-my-act-together-160027169.html) |
+| Finch: a bird that is happier the more you complete     | Left out: rest would feel like neglect | [Slate](https://slate.com/technology/2026/09/finch-app-self-care-wellness-review.html)                                |
+| Duolingo: characters driven by state machines           | A small, fixed set of reactions        | [Duolingo](https://blog.duolingo.com/world-character-visemes)                                                         |
+| Not Boring Habits: layered feedback, hold to complete † | Squash and spring; explosions left out | [Apple](https://developer.apple.com/news/?id=9ab1g4r3)                                                                |
+| Bears Gratitude: straight into writing †                | A one-screen Welcome                   | [Apple](https://developer.apple.com/news/?id=i74v3f4r)                                                                |
+| Gentler Streak: "it guided, but it didn't push" †       | Tone of Saved and the plan check-in    | [Apple](https://developer.apple.com/news/?id=3m0ht22s)                                                                |
+| Apple Watch: Breathe                                    | Press and hold to breathe together     | [Apple Support](https://support.apple.com/en-gw/guide/watch/apd371dfe3d7/7.0/watchos)                                 |
+| How We Feel: motion and haptic controls                 | One "Comfort" section                  | [App Store](https://apps.apple.com/us/app/how-we-feel/id1562706384)                                                   |
+| Haptics: short, sparing, optional †                     | One short tap, off by default          | [Apple guidelines](https://developer.apple.com/design/human-interface-guidelines/playing-haptics)                     |
+
+| Study                                                                                                                                                                              | What it suggests                                    | Strength                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| [A huggable breathing device](https://pubmed.ncbi.nlm.nih.gov/35263344/)                                                                                                           | Matched a guided meditation before a test (n = 129) | Moderate; a physical object                                     |
+| [A vibrating breathing pacer](https://wehab.stanford.edu/research/pivplusplus)                                                                                                     | A small drop in anxiety (d = 0.33)                  | Moderate; a companion study found no link with slower breathing |
+| [Stroking a breathing robot](https://www.cs.ubc.ca/labs/spin/sites/default/files/local_pdfs/Design_and_Evaluation_of_a_Touch-Centered_Calming_Interaction_with_a_Social_Robot.pdf) | Lower heart rate in a lab                           | Weak for a screen                                               |
+| [Touch, a review of 137 studies](https://pubmed.ncbi.nlm.nih.gov/38589702/)                                                                                                        | Touch helps mental health                           | Strong, but for physical touch                                  |
+| [Nine months with a virtual pet](https://research.chalmers.se/en/publication/552903)                                                                                               | Use can drift towards rewards                       | Very weak: one person                                           |
+
+Nothing we found tests stroking a character on a phone, so Mindspace claims no benefit from it.

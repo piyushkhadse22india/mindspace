@@ -43,6 +43,12 @@ export interface Thought {
    */
   checkIn?: CheckIn | null;
   checkInAt?: number | null;
+  /**
+   * On how many days the plan check-in was shown without an answer, and when last. After a few
+   * days it stops being offered (H-23); the plan stays in History. Optional, like the two above.
+   */
+  offeredDays?: number | null;
+  offeredAt?: number | null;
   createdAt: number;
   updatedAt: number;
 }

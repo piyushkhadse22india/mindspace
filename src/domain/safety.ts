@@ -57,15 +57,39 @@ const PHRASES: readonly string[] = [
 
 export function normaliseForMatch(text: string): string {
   return text
-    .normalize('NFC')
+    .normalize('NFKC')
     .toLowerCase()
     .replace(/['’‘`]/g, '')
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
 }
 
-/** True when the text contains a phrase that warrants asking about suicide or self-harm. */
-export function needsSafetyCheck(text: string): boolean {
+/**
+ * Invisible characters (soft hyphens, zero-width spaces, direction marks), which text copied from
+ * web pages often carries. They would split or join words that the person sees whole (SEC2-6).
+ */
+const INVISIBLE = /\p{Cf}+/gu;
+
+const contains = (text: string): boolean => {
   const padded = ` ${normaliseForMatch(text)} `;
   return PHRASES.some((phrase) => padded.includes(` ${phrase} `));
+};
+
+/** True when the text contains a phrase that warrants asking about suicide or self-harm. */
+export function needsSafetyCheck(text: string): boolean {
+  if (contains(text)) return true;
+  // An invisible character can stand inside a word or between two: try both readings.
+  const without = text.replace(INVISIBLE, '');
+  return without !== text && (contains(without) || contains(text.replace(INVISIBLE, ' ')));
+}
+
+/**
+ * True when an entry, or any of its thoughts, holds words that call for the safety question.
+ * One rule for every place that asks it (H-10) or decides what may be quoted back (H-23, H-24).
+ */
+export function entryNeedsSafetyCheck(
+  entry: { text: string },
+  thoughts: readonly { text: string }[],
+): boolean {
+  return needsSafetyCheck(entry.text) || thoughts.some((t) => needsSafetyCheck(t.text));
 }

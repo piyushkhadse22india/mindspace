@@ -15,6 +15,7 @@ import {
   subscribeLock,
   unlock,
 } from '../../data/appLock';
+import { discardLaunchCapture } from '../../app/launchCapture';
 import { eraseAfterForgottenPasscode } from '../../data/history';
 import { WrongPasscodeError } from '../../lib/appLockCrypto';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
@@ -243,6 +244,7 @@ export function LockScreen({ onHelp }: Props) {
                   type="button"
                   className="btn danger"
                   onClick={() => {
+                    discardLaunchCapture();
                     eraseAfterForgottenPasscode().catch(() => {
                       setMessage('Couldn’t erase. Please try again.');
                     });

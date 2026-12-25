@@ -28,7 +28,7 @@ function watchForErrors(page: Page): string[] {
 }
 
 const UNLOAD = 'What’s on your mind?';
-const CARD = 'You planned to come back to:';
+const CARD = /^You planned to come back to:/;
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
@@ -51,7 +51,7 @@ async function planOne(page: Page, text: string, pick: string) {
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
 }
 
-test('a plan comes back once its time has passed: New time, then Done', async ({ page }) => {
+test('a plan comes back once its time has passed: Not yet, then It’s done', async ({ page }) => {
   const errors = watchForErrors(page);
   await planOne(page, 'Call the landlord about the boiler.', 'This evening');
   await page.getByRole('button', { name: 'Put something else down' }).click();
@@ -67,8 +67,9 @@ test('a plan comes back once its time has passed: New time, then Done', async ({
   await shot(page, 'checkin-card');
   await expectAccessible(page);
 
-  await card.getByRole('button', { name: 'New time' }).click();
-  await expect(card.getByRole('radio', { name: 'This evening' })).toBeFocused();
+  await card.getByRole('button', { name: 'Not yet' }).click();
+  // It is 8 pm: the next 7 pm is tomorrow's, and the pick says so.
+  await expect(card.getByRole('radio', { name: 'Tomorrow evening' })).toBeFocused();
   await card.getByRole('radio', { name: 'Tomorrow morning' }).click();
   await shot(page, 'checkin-new-time');
   await expectAccessible(page);
@@ -86,7 +87,7 @@ test('a plan comes back once its time has passed: New time, then Done', async ({
   // Next morning it comes back; Done closes it for good.
   await page.clock.setFixedTime(new Date(2026, 11, 17, 10, 0));
   await page.reload();
-  await page.getByRole('region', { name: CARD }).getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('region', { name: CARD }).getByRole('button', { name: 'It’s done' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Marked as done' })).toBeFocused();
   await shot(page, 'checkin-done');
   await expectAccessible(page);
@@ -107,18 +108,18 @@ test('a due plan waits quietly at night', async ({ page }) => {
   await expect(page.getByText(CARD)).toHaveCount(0);
 });
 
-test('"This came back": one gentle line after sorting a thought that came up before', async ({
-  page,
-}) => {
+test('"This came back": one gentle line, only when last time felt lighter', async ({ page }) => {
   const errors = watchForErrors(page);
   await planOne(page, 'Worried the rent is due on Friday.', 'This evening');
-  await expect(page.getByText(/came up before/)).toHaveCount(0);
+  await expect(page.getByText(/visited before/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Yes', exact: true }).click(); // Lighter than before?
+  await expect(page.getByText('Thanks. That stays on this device.')).toBeVisible();
   await page.getByRole('button', { name: 'Put something else down' }).click();
 
   await planOne(page, 'The rent is due Friday and I am worried.', 'Tomorrow morning');
   await expect(
     page.getByText(
-      'Something like “Worried the rent is due on Friday” came up before. Last time you chose Plan.',
+      'One of these has visited before. Last time you chose Plan, and felt lighter after.',
     ),
   ).toBeVisible();
   await expect(page.getByText(/\b\d+ times\b/)).toHaveCount(0);

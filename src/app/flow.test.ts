@@ -40,12 +40,26 @@ describe('flowReducer', () => {
   });
 
   it('resumes at the right step and starts again from unload', () => {
-    expect(flowReducer(initialFlow, { type: 'resume', dumpId: 3, separated: true })).toEqual({
+    expect(
+      flowReducer(initialFlow, {
+        type: 'resume',
+        dumpId: 3,
+        separated: true,
+        needsSafetyCheck: false,
+      }),
+    ).toEqual({
       screen: 'sort',
       dumpId: 3,
       at: null,
     });
-    expect(flowReducer(initialFlow, { type: 'resume', dumpId: 3, separated: false })).toEqual({
+    expect(
+      flowReducer(initialFlow, {
+        type: 'resume',
+        dumpId: 3,
+        separated: false,
+        needsSafetyCheck: false,
+      }),
+    ).toEqual({
       screen: 'separate',
       dumpId: 3,
     });
