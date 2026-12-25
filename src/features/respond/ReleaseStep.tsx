@@ -101,14 +101,14 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
         >
           <defs>
             <linearGradient id="stream-depth" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#1d4862" />
-              <stop offset="0.45" stopColor="#193c55" />
-              <stop offset="1" stopColor="#122a3e" />
+              <stop offset="0" className="water-top" />
+              <stop offset="0.45" className="water-mid" />
+              <stop offset="1" className="water-deep" />
             </linearGradient>
           </defs>
           <path
             d="M0 22c40-14 80-14 120 0s80 14 120 0 80-14 120 0 80 14 120 0 40-14 40-14v412H0z"
-            fill="#17384f"
+            className="water-far"
           />
           <path
             d="M0 66c40-12 80-12 120 0s80 12 120 0 80-12 120 0 80 12 120 0 40-12 40-12v366H0z"
@@ -120,19 +120,19 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
           <svg className="stream-rock" viewBox="0 0 150 56" aria-hidden="true" focusable="false">
             <path
               d="M8 38C12 16 36 4 74 4s64 12 68 34c-20 7-46 9-68 9S26 45 8 38z"
-              fill="#2b4762"
+              className="rock"
             />
             <path
               d="M30 19c12-7 26-9 42-9"
+              className="rock-shine"
               fill="none"
-              stroke="#5a7790"
               strokeWidth="3"
               strokeLinecap="round"
             />
             <path
               d="M2 40c20 9 46 11 72 11s54-2 72-11"
+              className="ripple"
               fill="none"
-              stroke="#3d6c8c"
               strokeWidth="3"
               strokeLinecap="round"
             />

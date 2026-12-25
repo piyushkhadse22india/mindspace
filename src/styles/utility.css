@@ -207,7 +207,7 @@
 }
 
 .screen.help .urgent a {
-  color: var(--help);
+  color: var(--help-ink);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -260,7 +260,7 @@
 
 /* The person's own plan: outlined in coral so it is found first. */
 .screen.help .plan {
-  box-shadow: inset 0 0 0 2px var(--help);
+  box-shadow: inset 0 0 0 2px var(--help-ink);
 }
 
 .screen.help .plan .btn.call {

@@ -45,6 +45,26 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/**
+ * Nothing is drawn until the start script has run (blocking="render"): it sets light or dark, and
+ * without this a light page opens dark for a frame (PRD R27). The page is empty until then anyway,
+ * and browsers that don't know the attribute ignore it.
+ */
+function drawAfterStart(): Plugin {
+  const start = '<script type="module" ';
+  return {
+    name: 'mindspace-draw-after-start',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (!html.includes(start)) throw new Error('No start script in index.html');
+        return html.replace(start, `${start}blocking="render" `);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   // GitHub Pages serves the project at /mindspace/; dev and preview use the same path. On an origin
   // of its own, build with MINDSPACE_BASE=/ (ADR 0015).
@@ -52,6 +72,7 @@ export default defineConfig({
   plugins: [
     react(),
     contentSecurityPolicy(),
+    drawAfterStart(),
     offlinePlugin(),
     hostHeadersPlugin(CONTENT_SECURITY_POLICY),
   ],

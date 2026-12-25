@@ -22,6 +22,7 @@ import { hasBeenWelcomed, markWelcomed } from '../features/welcome/welcomed';
 import { initLock, onErasedElsewhere } from '../data/appLock';
 import { LockScreen } from '../features/lock/LockScreen';
 import { useAutoLock, useLockStatus } from '../features/lock/useLockStatus';
+import { showLight, useWantsLight } from '../lib/appearance';
 import { withViewTransition } from '../lib/motion';
 import { UpdatePrompt } from '../pwa/UpdatePrompt';
 import {
@@ -120,6 +121,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('night', nightView);
   }, [nightView]);
+
+  // The light theme (R27) gives way in night hours on every screen, Help now too: it keeps its usual
+  // dark look then. Until the night setting is known, night hours count as night.
+  const light = useWantsLight() && !isNight(clock, nightSetting ?? 'auto');
+  useLayoutEffect(() => {
+    showLight(light);
+  }, [light]);
 
   // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen.
   useEffect(() => {

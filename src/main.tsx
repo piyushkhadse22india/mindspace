@@ -5,9 +5,13 @@ import { readLaunchCapture } from './app/launchCapture';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 // Nunito ships from our own origin (ADR 0011): no font request leaves the app.
 import '@fontsource-variable/nunito';
+import { isNight } from './domain/night';
+import { showLight, wantsLight } from './lib/appearance';
 import { loadHapticsPreference } from './lib/haptics';
 import './styles/global.css';
 
+// Before anything is drawn, so a light page never opens dark first, nor a bright one at night.
+showLight(wantsLight() && !isNight(new Date(), 'auto'));
 void loadHapticsPreference();
 // Shortcut and share target (ADR 0013): read and clear the launch address before anything renders.
 readLaunchCapture();

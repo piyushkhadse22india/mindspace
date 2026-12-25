@@ -241,11 +241,11 @@ function BreatheArt() {
   return (
     <svg className="settle-art" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
       <circle className="art-ground" cx="36" cy="36" r="36" />
-      <g fill="none" stroke="#8fe0c9" strokeWidth="2.5">
+      <g className="art-line" fill="none" strokeWidth="2.5">
         <circle cx="36" cy="36" r="26" opacity="0.35" />
         <circle cx="36" cy="36" r="19" opacity="0.65" />
       </g>
-      <circle cx="36" cy="36" r="12" fill="#8fe0c9" />
+      <circle className="art-fill" cx="36" cy="36" r="12" />
     </svg>
   );
 }
@@ -257,13 +257,13 @@ function NoticeArt() {
       <circle className="art-ground" cx="36" cy="36" r="36" />
       <path
         d="M12 36c6.5-10 14.5-15 24-15s17.5 5 24 15c-6.5 10-14.5 15-24 15s-17.5-5-24-15z"
+        className="art-line"
         fill="none"
-        stroke="#8fe0c9"
         strokeWidth="2.5"
         strokeLinejoin="round"
       />
-      <circle cx="36" cy="36" r="9.5" fill="#8fe0c9" />
-      <circle cx="39.5" cy="32.5" r="3" fill="#0f2233" />
+      <circle className="art-fill" cx="36" cy="36" r="9.5" />
+      <circle className="art-ground" cx="39.5" cy="32.5" r="3" />
     </svg>
   );
 }

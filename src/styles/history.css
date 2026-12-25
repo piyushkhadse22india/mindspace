@@ -125,29 +125,29 @@
 /* ---------- A thought: a bar in its colour, its words, the outcome's name ---------- */
 .thought-item {
   --outcome: var(--line-strong);
-  --outcome-text: var(--muted);
+  --outcome-text: var(--muted-ink);
   position: relative;
   overflow-wrap: anywhere;
 }
 
 .thought-item.outcome-act {
   --outcome: var(--act);
-  --outcome-text: var(--act);
+  --outcome-text: var(--act-ink);
 }
 
 .thought-item.outcome-plan {
   --outcome: var(--plan);
-  --outcome-text: var(--plan);
+  --outcome-text: var(--plan-ink);
 }
 
 .thought-item.outcome-soothe {
   --outcome: var(--soothe);
-  --outcome-text: var(--soothe);
+  --outcome-text: var(--soothe-ink);
 }
 
 .thought-item.outcome-release {
   --outcome: var(--release);
-  --outcome-text: var(--release);
+  --outcome-text: var(--release-ink);
 }
 
 .thought-item::before {
@@ -275,7 +275,7 @@
   border: 0;
   border-radius: var(--radius-pill);
   background-color: var(--control);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23eef3f7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: var(--select-arrow);
   background-repeat: no-repeat;
   background-position: right 14px center;
   color: var(--ink);

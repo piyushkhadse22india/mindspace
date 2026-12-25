@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Each way out has its own light behind it (ui-upgrade.md, R23). It must never cost anyone a
- * word: every text on these screens keeps 4.5:1 against the pixels really painted under it, by day
- * and in the night colours.
+ * word: every text on these screens keeps 4.5:1 against the pixels really painted under it, in the
+ * dark, night and light colours.
  */
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
@@ -77,12 +77,15 @@ async function lowContrast(page: Page): Promise<string[]> {
 }
 
 async function expectReadable(page: Page, where: string) {
-  for (const night of [false, true]) {
-    await page.evaluate((on) => document.documentElement.classList.toggle('night', on), night);
-    expect(await lowContrast(page), `${where}, ${night ? 'night' : 'day'}`).toEqual([]);
+  for (const theme of ['dark', 'night', 'light']) {
+    await page.evaluate((name) => {
+      document.documentElement.classList.toggle('night', name === 'night');
+      document.documentElement.classList.toggle('light', name === 'light');
+    }, theme);
+    expect(await lowContrast(page), `${where}, ${theme}`).toEqual([]);
   }
   await page.evaluate(() => {
-    document.documentElement.classList.remove('night');
+    document.documentElement.classList.remove('night', 'light');
   });
 }
 

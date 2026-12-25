@@ -2,6 +2,7 @@ import { MAX_DUMP_LENGTH, normaliseDumpText, validateDumpText, type Dump } from 
 import { clearDraftFallback, clearSeparateDraft } from './drafts';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
+import { setAppearance } from '../lib/appearance';
 import { forgetLockAfterErase, getLockStatus, openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 import { DumpValidationError } from './dumps';
@@ -219,6 +220,7 @@ export async function deleteEverything(
   );
   // The copy written as a page closes lives outside the database (SEC2-9).
   clearDraftFallback();
+  setAppearance('dark');
   // The app lock record is gone with the settings, so forget the key here and in other tabs.
   forgetLockAfterErase();
 }
