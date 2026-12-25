@@ -236,8 +236,19 @@ describe('the look-back: words about suicide or self-harm (H-26)', () => {
     expect(lookBack([...hard, calm], NOW).quiet).toEqual([]);
   });
 
-  it('never quotes such words from a step', () => {
-    const { finished } = lookBack([entry(on(13), [step('kill myself', on(13))])], NOW);
-    expect(finished).toEqual([]);
+  it('leaves out the whole entry when the words are in a small step', () => {
+    const entries = [
+      entry(
+        on(15),
+        [
+          step('I want to die', on(15, 11)),
+          thought('Call the landlord', 'plan', { checkIn: 'done', checkInAt: on(15, 12) }),
+        ],
+        { lighter: true },
+      ),
+      entry(on(1), [thought('The exam results', 'plan')]),
+      entry(on(3), [thought('The exam results', 'plan')]),
+    ];
+    expect(isQuietWeek(lookBack(entries, NOW))).toBe(true);
   });
 });

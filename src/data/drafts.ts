@@ -228,3 +228,81 @@ export function pruneSeparateDraft(database: MindspaceDB = db): Promise<void> {
     if (!dump || dump.status !== 'unsorted') await database.drafts.delete('separate');
   });
 }
+
+/* ---------- History: corrections being written (PRD R24) ---------- */
+
+/**
+ * Words being corrected in History, kept until they are saved or cancelled, so a tap on Help now or
+ * the app lock closing in never loses them (H-08). One row for all of them, sealed like the others.
+ * `thoughtId` is null for an entry that hasn't been separated.
+ */
+export interface EditDraft {
+  dumpId: number;
+  thoughtId: number | null;
+  text: string;
+}
+
+const isEditDraft = (v: unknown): v is EditDraft =>
+  typeof v === 'object' &&
+  v !== null &&
+  'dumpId' in v &&
+  typeof v.dumpId === 'number' &&
+  'thoughtId' in v &&
+  (v.thoughtId === null || typeof v.thoughtId === 'number') &&
+  'text' in v &&
+  typeof v.text === 'string';
+
+/** Throws while Mindspace is locked, so nothing is ever written over words it can't read. */
+async function readEditDrafts(database: MindspaceDB): Promise<EditDraft[]> {
+  const row = await database.drafts.get('edits');
+  if (!row) return [];
+  const value: unknown = JSON.parse((await openDraft(row)).text);
+  return Array.isArray(value) ? value.filter(isEditDraft) : [];
+}
+
+async function writeEditDrafts(
+  edits: readonly EditDraft[],
+  database: MindspaceDB,
+  now: () => number,
+): Promise<void> {
+  if (edits.length === 0) {
+    await database.drafts.delete('edits');
+    return;
+  }
+  const sealed = await sealField(database, 'drafts.text', JSON.stringify(edits));
+  await database.drafts.put({ id: 'edits', text: sealed, usedVoice: false, updatedAt: now() });
+}
+
+export async function loadEditDrafts(database: MindspaceDB = db): Promise<EditDraft[]> {
+  await settleDraftWrites();
+  return readEditDrafts(database).catch(() => []);
+}
+
+export function saveEditDraft(
+  edit: EditDraft,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<void> {
+  return serial(async () => {
+    const others = (await readEditDrafts(database)).filter(
+      (e) => e.dumpId !== edit.dumpId || e.thoughtId !== edit.thoughtId,
+    );
+    const text = edit.text.slice(0, MAX_DUMP_LENGTH);
+    await writeEditDrafts([...others, { ...edit, text }], database, now);
+  });
+}
+
+/** Saved, cancelled or deleted: one thought's, or every one of an entry (`thoughtId` left out). */
+export function clearEditDrafts(
+  dumpId: number,
+  thoughtId?: number | null,
+  database: MindspaceDB = db,
+): Promise<void> {
+  return serial(async () => {
+    const edits = await readEditDrafts(database);
+    const left = edits.filter(
+      (e) => e.dumpId !== dumpId || (thoughtId !== undefined && e.thoughtId !== thoughtId),
+    );
+    if (left.length !== edits.length) await writeEditDrafts(left, database, Date.now);
+  });
+}

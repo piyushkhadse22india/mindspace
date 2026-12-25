@@ -1,5 +1,5 @@
 import { MAX_DUMP_LENGTH, normaliseDumpText, validateDumpText, type Dump } from '../domain/dump';
-import { clearDraftFallback, clearSeparateDraft } from './drafts';
+import { clearDraftFallback, clearEditDrafts, clearSeparateDraft } from './drafts';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
 import { setAppearance } from '../lib/appearance';
@@ -137,6 +137,7 @@ async function rewriteThought(
   });
   // Cards left open for this entry on Separate still hold the old words.
   await clearSeparateDraft(dumpId, database);
+  await clearEditDrafts(dumpId, thoughtId, database);
 }
 
 function validWords(raw: string): string {
@@ -176,6 +177,7 @@ export async function editEntry(
     await database.dumps.update(dumpId, { text: words });
   });
   await clearSeparateDraft(dumpId, database);
+  await clearEditDrafts(dumpId, null, database);
 }
 
 /** Deletes one unload and all its thoughts. */
@@ -184,8 +186,9 @@ export async function deleteDump(dumpId: number, database: MindspaceDB = db): Pr
     await database.thoughts.where('dumpId').equals(dumpId).delete();
     await database.dumps.delete(dumpId);
   });
-  // No text may outlive its entry: drop any cards being edited for it on Separate.
+  // No text may outlive its entry: drop any cards or corrections being written for it.
   await clearSeparateDraft(dumpId, database);
+  await clearEditDrafts(dumpId, undefined, database);
 }
 
 export interface EraseOptions {

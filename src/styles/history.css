@@ -125,7 +125,7 @@
 /* ---------- A thought: a bar in its colour, its words, the outcome's name ---------- */
 .thought-item {
   --outcome: var(--line-strong);
-  --outcome-text: var(--muted-ink);
+  --outcome-text: var(--muted);
   position: relative;
   overflow-wrap: anywhere;
 }

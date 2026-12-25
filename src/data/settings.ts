@@ -1,6 +1,6 @@
 import { isCompanionName, validateCompanionName } from '../domain/companion';
 import { isNightSetting, type NightSetting } from '../domain/night';
-import { isWorryTime } from '../domain/worryTime';
+import { isWorryTime, movedWithWorryTime } from '../domain/worryTime';
 import { db, type MindspaceDB } from './db';
 
 /**
@@ -80,9 +80,35 @@ export async function getWorryTime(database: MindspaceDB = db): Promise<number |
   return isWorryTime(row?.value) ? row.value : null;
 }
 
-export async function setWorryTime(minutes: number, database: MindspaceDB = db): Promise<void> {
+/**
+ * Sets the time. What was left for the old one moves along, so a change never strands a thought at
+ * an hour that isn't worry time any more. Returns whether anything moved.
+ */
+export async function setWorryTime(
+  minutes: number,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<boolean> {
   if (!isWorryTime(minutes)) throw new Error('Invalid worry time');
-  await database.settings.put({ key: WORRY_TIME_KEY, value: minutes });
+  return database.transaction('rw', database.settings, database.thoughts, async () => {
+    const before = await getWorryTime(database);
+    await database.settings.put({ key: WORRY_TIME_KEY, value: minutes });
+    if (before === null || before === minutes) return false;
+    const t = now();
+    let moved = false;
+    await database.thoughts
+      .where('plannedFor')
+      .above(t)
+      .filter((row) => row.outcome === 'plan' && row.checkIn == null)
+      .modify((row) => {
+        const to = movedWithWorryTime(row.plannedFor ?? 0, before, minutes, new Date(t));
+        if (to === null) return;
+        row.plannedFor = to;
+        row.updatedAt = t;
+        moved = true;
+      });
+    return moved;
+  });
 }
 
 /** Plans already made for it stay as they are: plans at a time. */

@@ -39,6 +39,10 @@ interface ItemProps {
   open: boolean;
   onToggle: () => void;
   onSaveWords: (text: string) => Promise<void>;
+  /** A correction left unfinished earlier: the row opens with it, as it was (H-08). */
+  unfinished: string | null;
+  /** Every change to a correction, so none is lost; null once it is cancelled. */
+  onDraft: (text: string | null) => void;
   /** Only where the entry has other thoughts: the last one goes with "Delete this entry". */
   onDelete?: () => Promise<void>;
   onAnnounce: (text: string) => void;
@@ -55,12 +59,18 @@ export function ThoughtItem({
   open,
   onToggle,
   onSaveWords,
+  unfinished,
+  onDraft,
   onDelete,
   onAnnounce,
 }: ItemProps) {
   const id = useId();
   const outcome = thought?.outcome ?? null;
-  const [mode, setMode] = useState<'reading' | 'editing' | 'deleting'>('reading');
+  const [mode, setMode] = useState<'reading' | 'editing' | 'deleting'>(
+    unfinished === null ? 'reading' : 'editing',
+  );
+  // Only for the editor that opens with the screen; the next one starts from the saved words.
+  const [restored, setRestored] = useState(unfinished);
   const editRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
   const focusAfterRender = useFocusAfterRender();
@@ -68,6 +78,7 @@ export function ThoughtItem({
   useTapWait(`${mode} ${String(open)}`);
 
   const done = () => {
+    setRestored(null);
     setMode('reading');
     focusAfterRender(editRef);
   };
@@ -75,7 +86,13 @@ export function ThoughtItem({
   return (
     <li className={outcome ? `thought-item outcome-${outcome}` : 'thought-item'}>
       {mode === 'editing' ? (
-        <WordsEditor text={text} onSave={onSaveWords} onDone={done} />
+        <WordsEditor
+          text={text}
+          restored={restored}
+          onSave={onSaveWords}
+          onDraft={onDraft}
+          onDone={done}
+        />
       ) : (
         <button
           id={thought ? thoughtRowId(thought) : undefined}
@@ -157,25 +174,34 @@ const TOO_LONG = `That’s longer than one thought can hold. Up to ${MAX_DUMP_LE
 /** The thought's own words in a box, in place of its row, with nothing else to decide. */
 function WordsEditor({
   text,
+  restored,
   onSave,
+  onDraft,
   onDone,
 }: {
   text: string;
+  restored: string | null;
   onSave: (text: string) => Promise<void>;
+  onDraft: (text: string | null) => void;
   onDone: () => void;
 }) {
   const fieldId = useId();
   const errorId = `${fieldId}-error`;
-  const [words, setWords] = useState(text);
+  const [words, setWords] = useState(restored ?? text);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
   const check = validateDumpText(words);
   const problem = !check.ok && check.reason === 'too-long' ? TOO_LONG : error;
 
+  const cancel = () => {
+    onDraft(null);
+    onDone();
+  };
+
   const save = async () => {
     if (busy.current || !check.ok) return;
     if (check.text === text) {
-      onDone();
+      cancel();
       return;
     }
     busy.current = true;
@@ -197,12 +223,14 @@ function WordsEditor({
       </label>
       <textarea
         id={fieldId}
-        ref={openAtEnd}
+        // One that was left open earlier doesn't take focus from the screen's heading.
+        ref={restored === null ? openAtEnd : undefined}
         className="text-input"
         rows={3}
         value={words}
         onChange={(e) => {
           setWords(e.target.value);
+          onDraft(e.target.value);
         }}
         {...describedByError(errorId, problem)}
       />
@@ -216,7 +244,7 @@ function WordsEditor({
         >
           Save
         </button>
-        <button type="button" className="btn small link" onClick={onDone}>
+        <button type="button" className="btn small link" onClick={cancel}>
           Cancel
         </button>
       </div>

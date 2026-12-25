@@ -82,6 +82,25 @@ test.describe('Help now stays in view on a long page (H-02, SEC3-8)', () => {
     }
   });
 
+  test('keeps a ground of its own in forced colours, so the page never runs through it', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await begin(page);
+    await seed(page, FORTNIGHT);
+    await page.goto('./#history');
+    await page.getByRole('button', { name: /^What I said at dinner 3 / }).waitFor();
+    await toBottom(page);
+    const header = page.locator('.app-header.stays[data-scrolled]');
+    await expect(header).toBeVisible();
+    const ground = await header.evaluate((el) => {
+      const { backgroundColor, opacity } = getComputedStyle(el, '::before');
+      return { backgroundColor, opacity };
+    });
+    expect(ground.opacity).toBe('1');
+    expect(ground.backgroundColor).toMatch(/^rgb\(/);
+  });
+
   test('gives way where the window is too short to spare the room (WCAG 1.4.10)', async ({
     page,
   }) => {
@@ -130,6 +149,24 @@ test.describe('correct or delete one thought (R24)', () => {
     );
     expect(stored).toContain('Ask about the deposit');
     expect(stored).not.toContain('Rent and the deposit');
+  });
+
+  test('a correction is still there after a visit to Help now, or a reload', async ({ page }) => {
+    await page.getByRole('button', { name: /^Rent and the deposit/ }).click();
+    await page.getByRole('button', { name: /^Edit words/ }).click();
+    const box = page.getByRole('textbox', { name: 'Edit words' });
+    await box.fill('Rent, half paid');
+    await help(page).click();
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.goto('./#history');
+    await expect(box).toHaveValue('Rent, half paid');
+    await page.reload();
+    await expect(box).toHaveValue('Rent, half paid');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: /^Rent, half paid/ })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^Rent, half paid/ })).toBeVisible();
+    await expect(box).toHaveCount(0);
   });
 
   test('delete asks first, and a double tap never answers it', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { findQuiet, type SeenThought } from './cameBack';
 import type { Outcome } from './routing';
-import { entryNeedsSafetyCheck, needsSafetyCheck } from './safety';
+import { entryNeedsSafetyCheck } from './safety';
 import { splitIntoThoughts } from './split';
 
 /**
@@ -77,10 +77,7 @@ export function lookBack(entries: readonly LookBackEntry[], now: Date): LookBack
   const finished: Finished[] = [];
   for (const t of thoughts) {
     if (t.outcome === 'act' && t.stepDone && t.step && inWeek(t.respondedAt)) {
-      // A step is typed after the safety question was asked, so it is looked at here too.
-      if (!needsSafetyCheck(t.step)) {
-        finished.push({ words: t.step, kind: 'step', at: t.respondedAt });
-      }
+      finished.push({ words: t.step, kind: 'step', at: t.respondedAt });
     } else if (t.outcome === 'plan' && t.checkIn === 'done' && inWeek(t.checkInAt)) {
       finished.push({ words: t.text, kind: 'plan', at: t.checkInAt });
     }

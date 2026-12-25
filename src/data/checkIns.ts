@@ -57,8 +57,26 @@ function offeredEnough(t: Pick<Thought, 'offeredDays' | 'offeredAt'>, now: numbe
 export async function getDueCheckIn(
   now: number = Date.now(),
   database: MindspaceDB = db,
-  { worryTime = false }: { worryTime?: boolean } = {},
+  options: { worryTime?: boolean } = {},
 ): Promise<Thought | null> {
+  return (await lookForDue(now, database, options)).thought;
+}
+
+export interface DueLookup {
+  thought: Thought | null;
+  /**
+   * There is a due plan that isn't offered (shown often enough, or never quoted back). Then the app
+   * must not say that nothing is waiting: that wouldn't be true.
+   */
+  heldBack: boolean;
+}
+
+/** The same look-up, with whether anything was passed over on the way. */
+export async function lookForDue(
+  now: number = Date.now(),
+  database: MindspaceDB = db,
+  { worryTime = false }: { worryTime?: boolean } = {},
+): Promise<DueLookup> {
   // Thoughts without a plan (plannedFor null) aren't in the index at all.
   const due = await database.thoughts
     .where('plannedFor')
@@ -68,16 +86,23 @@ export async function getDueCheckIn(
     .toArray();
   const justOffered = (t: Thought) =>
     t.offeredAt != null && t.offeredAt <= now && now - t.offeredAt < OFFER_AGAIN_AFTER_MS;
-  if (!worryTime && due.some(justOffered)) return null;
+  if (!worryTime && due.some(justOffered)) return { thought: null, heldBack: true };
+  let heldBack = false;
   for (const sealed of due) {
-    if (offeredEnough(sealed, now)) continue;
+    if (offeredEnough(sealed, now)) {
+      heldBack = true;
+      continue;
+    }
     const dump = await database.dumps.get(sealed.dumpId);
     const siblings = await database.thoughts.where('dumpId').equals(sealed.dumpId).toArray();
     const entry = dump ? await openDump(dump) : { text: '' };
-    if (entryNeedsSafetyCheck(entry, await Promise.all(siblings.map(openThought)))) continue;
-    return openThought(sealed);
+    if (entryNeedsSafetyCheck(entry, await Promise.all(siblings.map(openThought)))) {
+      heldBack = true;
+      continue;
+    }
+    return { thought: await openThought(sealed), heldBack };
   }
-  return null;
+  return { thought: null, heldBack };
 }
 
 /** Notes that the card was shown, so an unanswered one doesn't come back on every visit. */

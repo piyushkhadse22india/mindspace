@@ -45,6 +45,15 @@ describe('needsSafetyCheck (safety-critical)', () => {
     ).toBe(true);
   });
 
+  it('checks the small steps in an entry too', () => {
+    const thoughts = [
+      { text: 'The exam', step: 'I want to die' },
+      { text: 'Rent', step: null },
+    ];
+    expect(entryNeedsSafetyCheck({ text: 'The exam. Rent' }, thoughts)).toBe(true);
+    expect(entryNeedsSafetyCheck({ text: 'The exam. Rent' }, thoughts.slice(1))).toBe(false);
+  });
+
   it('matches whole words only', () => {
     expect(needsSafetyCheck('suicideprevention')).toBe(false);
   });

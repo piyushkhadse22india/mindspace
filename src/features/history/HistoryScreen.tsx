@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Chevron } from '../../components/Chevron';
 import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
 import type { Thought } from '../../data/db';
@@ -21,6 +21,7 @@ import { useScreenStart } from '../../lib/useScreenStart';
 import { groupByDay } from './days';
 import { ThoughtItem, thoughtRowId } from './ThoughtItem';
 import { snippet } from './snippet';
+import { UnfinishedEdits } from './unfinishedEdits';
 import '../../styles/utility.css';
 import '../../styles/history.css';
 import '../../styles/lookback.css';
@@ -76,13 +77,30 @@ export function HistoryScreen({
   // One status line for the whole screen, mounted before it has anything to say (WCAG 4.1.3).
   const [announcement, setAnnouncement] = useState('');
   const now = useMemo(() => new Date(), []);
-  const history = useLiveQuery(getHistory, []);
+  const stored = useLiveQuery(getHistory, []);
+  // Corrections left unfinished earlier. Read once, before any row shows, so each opens with its own.
+  const [unfinished, setUnfinished] = useState<UnfinishedEdits | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void UnfinishedEdits.load().then((edits) => {
+      if (!cancelled) setUnfinished(edits);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const history = unfinished === null ? undefined : stored;
+  // Entries changed during this search stay in view, even when they no longer match: the row
+  // someone is working on never disappears from under them (WCAG 2.4.3).
+  const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
   const comingUp = useLiveQuery(() => getComingUp(now), [now]);
 
   const words = queryWords(query);
   const entries =
-    history?.filter((e) =>
-      matchesQuery([e.dump.text, ...e.thoughts.flatMap(thoughtTexts)], words),
+    history?.filter(
+      (e) =>
+        kept.has(e.dump.id) ||
+        matchesQuery([e.dump.text, ...e.thoughts.flatMap(thoughtTexts)], words),
     ) ?? [];
   const plans = comingUp?.filter((t) => matchesQuery(thoughtTexts(t), words)) ?? [];
   const empty = history?.length === 0;
@@ -156,6 +174,7 @@ export function HistoryScreen({
             autoComplete="off"
             onChange={(e) => {
               setQuery(e.target.value);
+              setKept(new Set());
             }}
           />
         </div>
@@ -207,6 +226,10 @@ export function HistoryScreen({
                   entry={entry}
                   now={now}
                   words={words}
+                  unfinished={unfinished}
+                  onChanging={() => {
+                    setKept(new Set(kept).add(entry.dump.id));
+                  }}
                   onSort={onSort}
                   onDeleted={afterDelete}
                   onAnnounce={setAnnouncement}
@@ -226,6 +249,8 @@ function Entry({
   entry,
   now,
   words,
+  unfinished,
+  onChanging,
   onSort,
   onDeleted,
   onAnnounce,
@@ -234,6 +259,9 @@ function Entry({
   entry: HistoryEntry;
   now: Date;
   words: readonly string[];
+  unfinished: UnfinishedEdits | null;
+  /** Said before something in this entry changes. */
+  onChanging: () => void;
   onSort: (entry: UnsortedDump) => void;
   onDeleted: (dumpId: number) => void;
   onAnnounce: (text: string) => void;
@@ -261,14 +289,19 @@ function Entry({
   const anyOpen = rows.some(({ thought }) => isOpen(thought));
 
   const saveWords = async (thought: Thought | null, text: string) => {
+    onChanging();
+    // Stays open, even if it was the search that had opened it.
+    setToggled(new Map(toggled).set(thought?.id ?? 0, true));
     if (thought?.id === undefined) await editEntry(dump.id, text);
     else await editThought(thought.id, text);
+    unfinished?.drop(dump.id, thought?.id ?? null);
     onAnnounce('Saved.');
     // Words typed here get the same question as words put down (H-10). They are saved first.
     if (needsSafetyCheck(text)) onSafetyQuestion?.(dump.id);
   };
   const remove = async (thought: Thought) => {
     if (thought.id === undefined) return;
+    onChanging();
     await deleteThought(thought.id);
     const at = thoughts.findIndex((t) => t.id === thought.id);
     const next = thoughts[at + 1] ?? thoughts[at - 1];
@@ -297,6 +330,12 @@ function Entry({
               setToggled(new Map(toggled).set(thought?.id ?? 0, !isOpen(thought)));
             }}
             onSaveWords={(words) => saveWords(thought, words)}
+            unfinished={unfinished?.get(dump.id, thought?.id ?? null) ?? null}
+            onDraft={(text) => {
+              const thoughtId = thought?.id ?? null;
+              if (text === null) unfinished?.drop(dump.id, thoughtId);
+              else unfinished?.keep({ dumpId: dump.id, thoughtId, text });
+            }}
             {...(thought && thoughts.length > 1 ? { onDelete: () => remove(thought) } : {})}
             onAnnounce={onAnnounce}
           />

@@ -403,6 +403,13 @@ p {
   }
 }
 
+/* Forced colours drop gradients: without a plain ground, the page would run through the header. */
+@media (forced-colors: active) {
+  .app-header.stays::before {
+    background: Canvas;
+  }
+}
+
 /* The wordmark: lower case, rounded, no logo tile (the app icon carries the mark). */
 .brand {
   display: inline-flex;

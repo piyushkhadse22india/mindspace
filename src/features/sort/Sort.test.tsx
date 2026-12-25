@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SortAt } from '../../app/flow';
 import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
+import { deleteThought } from '../../data/history';
 import { saveResponse } from '../../data/responses';
 import { chooseOutcome, getThoughts, saveThoughts } from '../../data/thoughts';
 import { OUTCOMES } from '../../domain/routing';
@@ -309,5 +310,48 @@ describe('Sort: steps are part of the thought (QA-1)', () => {
       expect(onSorted).toHaveBeenCalledOnce();
     });
     expect((await db.dumps.get(dumpId))?.status).toBe('sorted');
+  });
+});
+
+describe('Sort and an entry changed in History', () => {
+  /** Leaves on a card, changes the entry, and comes back with the place the app remembers. */
+  async function comeBackAfter(change: (ids: number[]) => Promise<unknown>) {
+    const dumpId = await seed(['Slides for Monday', 'Rent is due', 'Call home']);
+    const ids = (await getThoughts(dumpId)).map((t) => t.id ?? 0);
+    let at: SortAt | null = null;
+    const props = {
+      dumpId,
+      onBack: vi.fn(),
+      onSorted: vi.fn(),
+      onGone: vi.fn(),
+    };
+    function Remembering() {
+      const [place, setPlace] = useState<SortAt | null>(at);
+      const move = (next: SortAt) => {
+        at = next;
+        setPlace(next);
+      };
+      return <SortScreen {...props} at={place} onPlace={move} onMove={move} />;
+    }
+    const first = render(<Remembering />);
+    await screen.findByRole('heading', { name: 'Thought 1 of 3' });
+    await chooseOutcome(ids[0] ?? 0, 'release', true);
+    await saveResponse(ids[0] ?? 0, { kind: 'release' });
+    first.unmount();
+    at = { index: 1, thoughtId: ids[1] ?? 0, view: 'card' };
+    await change(ids);
+    render(<Remembering />);
+  }
+
+  it('stays with the same thought when an earlier one was deleted', async () => {
+    await comeBackAfter((ids) => deleteThought(ids[0] ?? 0));
+    expect(await screen.findByRole('heading', { name: 'Thought 1 of 2' })).toBeInTheDocument();
+    expect(screen.getByText('Rent is due')).toBeInTheDocument();
+  });
+
+  it('goes to the next open one when its own thought was deleted', async () => {
+    await comeBackAfter((ids) => deleteThought(ids[1] ?? 0));
+    expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
+    expect(screen.getByText('Call home')).toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@ import {
   fromTimeInput,
   isWorryTime,
   isWorryTimeNow,
+  movedWithWorryTime,
   LATEST_WORRY_TIME,
   nextWorryTime,
   toTimeInput,
@@ -52,5 +53,29 @@ describe('worry time (PRD R26)', () => {
     for (const bad of ['', '24:00', '9:5', 'soon']) expect(fromTimeInput(bad)).toBeNull();
     expect(describeWorryTime(18 * 60, 'en-GB')).toBe('18:00');
     expect(describeWorryTime(18 * 60, 'en-IN')).toMatch(/^6:00/);
+  });
+});
+
+describe('changing worry time', () => {
+  const day = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min);
+  const moved = (plan: Date, to: number, now: Date) => {
+    const time = movedWithWorryTime(plan.getTime(), 18 * 60, to, now);
+    return time === null ? null : new Date(time);
+  };
+
+  it('moves what was left for it, on the same day', () => {
+    expect(moved(day(16, 18), 20 * 60, day(16, 12))).toEqual(day(16, 20));
+    expect(moved(day(18, 18), 9 * 60, day(16, 12))).toEqual(day(18, 9));
+  });
+
+  it('goes to the next one when that has gone by, and is there at once when it has just begun', () => {
+    expect(moved(day(16, 18), 9 * 60, day(16, 12))).toEqual(day(17, 9));
+    expect(moved(day(16, 18), 16 * 60 + 30, day(16, 16, 50))).toEqual(day(16, 16, 30));
+  });
+
+  it('leaves other plans, and what is already due, where they are', () => {
+    expect(moved(day(16, 19), 20 * 60, day(16, 12))).toBeNull();
+    expect(moved(day(15, 18), 20 * 60, day(16, 12))).toBeNull();
+    expect(moved(day(16, 18), 18 * 60, day(16, 12))).toBeNull();
   });
 });

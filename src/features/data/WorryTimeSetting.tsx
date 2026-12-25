@@ -64,11 +64,12 @@ export function WorryTimeSetting() {
       return;
     }
     void run(async () => {
-      await setWorryTime(minutes);
+      const moved = await setWorryTime(minutes);
       setTyped(null);
       const when = describeWorryTime(minutes);
+      if (on && minutes === stored) return `Your worry time is ${when}.`;
       return on
-        ? `Your worry time is now ${when}.`
+        ? `Your worry time is now ${when}.${moved ? ' What you left for it has moved too.' : ''} If you added the daily reminder, delete the old one in your calendar and add it again.`
         : `Worry time is on, every day at ${when}. When you plan a thought, you can leave it for then.`;
     });
   };
@@ -84,6 +85,11 @@ export function WorryTimeSetting() {
 
   const addReminder = () => {
     if (!on) return;
+    // The file would hold the time that is set, not the one in the field.
+    if (fromTimeInput(value) !== stored) {
+      setStatus({ ok: false, text: 'Save the new time first, then add the reminder.' });
+      return;
+    }
     const now = new Date();
     const uid = `${crypto.randomUUID()}@mindspace`;
     const file = buildDailyReminder(nextWorryTime(stored, now), now, uid);

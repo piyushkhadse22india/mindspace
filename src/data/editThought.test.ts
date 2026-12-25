@@ -5,9 +5,9 @@ import { enableAppLock, resetLockState } from './appLock';
 import { exportBackup } from './backup';
 import { decryptBackup } from '../lib/backupCrypto';
 import { db } from './db';
-import { loadSeparateDraft, saveSeparateDraft } from './drafts';
+import { loadEditDrafts, loadSeparateDraft, saveEditDraft, saveSeparateDraft } from './drafts';
 import { saveDump } from './dumps';
-import { deleteThought, editEntry, editThought, getHistory } from './history';
+import { deleteDump, deleteThought, editEntry, editThought, getHistory } from './history';
 import { chooseOutcome, getThoughts, saveThoughts, skipStep } from './thoughts';
 
 afterEach(() => {
@@ -134,5 +134,31 @@ describe('editing an entry that isn’t separated yet (PRD R24)', () => {
       name: 'EntryChangedError',
     });
     await expect(editEntry(999, 'Nobody')).rejects.toThrow('No dump');
+  });
+});
+
+describe('a correction being written (H-08)', () => {
+  it('is kept sealed while the app lock is on, one for each thought', async () => {
+    const { dumpId, ids } = await entry(['Secret one.', 'Secret two.']);
+    await enableAppLock('correct horse', db, MIN_LOCK_ITERATIONS);
+    await saveEditDraft({ dumpId, thoughtId: at(ids, 0), text: 'Half' });
+    await saveEditDraft({ dumpId, thoughtId: at(ids, 1), text: 'Other' });
+    await saveEditDraft({ dumpId, thoughtId: at(ids, 0), text: 'Half a word' });
+    expect(isSealed((await db.drafts.get('edits'))?.text ?? '')).toBe(true);
+    expect((await loadEditDrafts()).map((e) => e.text)).toEqual(['Other', 'Half a word']);
+  });
+
+  it('goes with its thought or its entry: no words outlive them', async () => {
+    const a = await entry(['One.', 'Two.']);
+    const b = await entry(['Three.', 'Four.']);
+    for (const { dumpId, ids } of [a, b]) {
+      for (const thoughtId of ids) await saveEditDraft({ dumpId, thoughtId, text: 'Half' });
+    }
+    await deleteThought(at(a.ids, 0));
+    await editThought(at(b.ids, 0), 'Three, corrected.');
+    expect((await loadEditDrafts()).map((e) => e.thoughtId)).toEqual([a.ids[1], b.ids[1]]);
+    await deleteDump(a.dumpId);
+    await deleteDump(b.dumpId);
+    expect(await db.drafts.get('edits')).toBeUndefined();
   });
 });

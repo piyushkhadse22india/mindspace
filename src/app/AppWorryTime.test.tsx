@@ -40,6 +40,7 @@ async function planned(text: string, when: Date): Promise<number> {
 const CARD = { name: /^For your worry time:/ };
 const USUAL_CARD = { name: /^You planned to come back to:/ };
 const NOTHING = /^It’s your worry time, and nothing is waiting\./;
+const NO_CLAIM = 'It’s your worry time. Anything new can go below.';
 const USUAL_HINT = 'Put it all down. It doesn’t need to make sense.';
 
 /** The app goes to the background and is opened again at another time. */
@@ -103,6 +104,25 @@ describe('setting a worry time in Your data', () => {
     expect(await getWorryTime()).toBeNull();
     expect(screen.getByLabelText('Time')).toHaveFocus();
     expect(screen.queryByRole('button', { name: /daily reminder/ })).toBeNull();
+  });
+
+  it('takes along what was left for the old time, and says so', async () => {
+    await setWorryTime(SIX);
+    const left = await planned('What if I fail the exam', at(18));
+    const elsewhere = await planned('Call the landlord', at(19));
+    const user = await openRow();
+    const field = await screen.findByLabelText('Time');
+    await user.clear(field);
+    await user.type(field, '16:30');
+    // The reminder would still hold the old time.
+    await user.click(screen.getByRole('button', { name: /daily reminder/ }));
+    expect(await screen.findByText(/^Save the new time first/)).toBeInTheDocument();
+    await press(user, 'Save');
+    expect(
+      await screen.findByText(/^Your worry time is now 4:30.*moved too\..*delete the old one/),
+    ).toBeInTheDocument();
+    expect((await db.thoughts.get(left))?.plannedFor).toBe(at(16, 30).getTime());
+    expect((await db.thoughts.get(elsewhere))?.plannedFor).toBe(at(19).getTime());
   });
 
   it('makes a daily reminder that says nothing about worry (H-13)', async () => {
@@ -255,8 +275,58 @@ describe('going through what waits, in worry time', () => {
     await planned('I want to die', at(18));
     vi.setSystemTime(at(18, 5));
     render(<App />);
-    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
+    // And doesn't say that nothing is waiting, which wouldn't be true.
+    expect(await screen.findByText(NO_CLAIM)).toBeInTheDocument();
     expect(screen.queryByText('I want to die')).toBeNull();
+  });
+
+  it('doesn’t say that nothing is waiting when a plan was shown often enough already', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    const id = await planned('What if I fail the exam', at(18));
+    const { unmount } = render(<App />);
+    await db.thoughts.update(id, { offeredDays: 3, offeredAt: at(18).getTime() });
+    unmount();
+    await planned('Call the landlord', at(18, 0, 19));
+    vi.setSystemTime(at(18, 5, 19));
+    render(<App />);
+    expect(await screen.findByRole('region', CARD)).toHaveTextContent('Call the landlord');
+    await press(user, 'It’s done');
+    expect(
+      await screen.findByText('Marked as done. That one can close. Your worry time can end here.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(NO_CLAIM)).toBeInTheDocument();
+  });
+
+  it('looks again at “Next one”: what went in another tab is never shown', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    const other = await planned('Call the landlord', at(17));
+    await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(18, 5));
+    render(<App />);
+    await screen.findByRole('region', CARD);
+    await press(user, 'It’s done');
+    const next = await screen.findByRole('button', { name: 'Next one' });
+    await db.thoughts.delete(other);
+    await user.click(next);
+    const end = await screen.findByText('That’s everything, so your worry time can end here.');
+    expect(end).toHaveFocus();
+    expect(screen.queryByText('Call the landlord')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next one' })).toBeNull();
+  });
+
+  it('doesn’t change the line above the box while someone is writing', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    vi.setSystemTime(at(17, 30));
+    render(<App />);
+    const box = await screen.findByRole('textbox');
+    await user.type(box, 'Half a sent');
+    await comeBackAt(at(18, 1));
+    expect(screen.getByText(USUAL_HINT)).toBeInTheDocument();
+    await user.clear(box);
+    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
   });
 
   it('has begun when the app is opened again, however long the phone slept', async () => {

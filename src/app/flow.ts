@@ -4,6 +4,8 @@ import { sootheBack, type SoothePlace } from '../domain/soothe';
 /** Where the person is inside Sort: a thought's card, or the step for its way out. */
 export interface SortAt {
   index: number;
+  /** The thought at that place, filled in by Sort: one deleted in History moves the others up. */
+  thoughtId?: number;
   view: 'card' | 'step';
   /** Which part of the Soothe step is open; absent on its first screen. */
   soothe?: SoothePlace;

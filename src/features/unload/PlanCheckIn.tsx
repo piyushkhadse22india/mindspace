@@ -3,7 +3,7 @@ import { ChoiceGroup } from '../../components/ChoiceGroup';
 import type { CompanionMood } from '../../components/Companion';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import {
-  getDueCheckIn,
+  lookForDue,
   markOffered,
   recordCheckIn,
   reschedulePlan,
@@ -22,16 +22,20 @@ interface Props {
   worryTime?: number | null;
   /** It is that time now: everything due is offered, one after another, as they ask for it. */
   worryTimeNow?: boolean;
-  /** In worry time: whether anything is waiting, once that is known. */
-  onWaiting?: (waiting: boolean) => void;
+  /** In worry time: what is waiting, once that is known. */
+  onWaiting?: (waiting: Waiting) => void;
 }
+
+/** 'kept': something is, but it isn't offered here. Then nothing is claimed either way. */
+export type Waiting = 'some' | 'kept' | 'none';
 
 type View = 'asking' | 'picking';
 type Due = Thought & { id: number };
 
-async function findDue(worryTime: boolean): Promise<Due | null> {
-  const due = await getDueCheckIn(Date.now(), undefined, { worryTime });
-  return due?.id === undefined ? null : { ...due, id: due.id };
+async function findDue(worryTime: boolean): Promise<{ due: Due | null; waiting: Waiting }> {
+  const { thought, heldBack } = await lookForDue(Date.now(), undefined, { worryTime });
+  if (thought?.id !== undefined) return { due: { ...thought, id: thought.id }, waiting: 'some' };
+  return { due: null, waiting: heldBack ? 'kept' : 'none' };
 }
 
 const RESULTS: Record<CheckIn, string> = {
@@ -40,7 +44,10 @@ const RESULTS: Record<CheckIn, string> = {
 };
 
 /** The end of worry time, said by the last answer. Going on worrying isn't asked for. */
-const ALL_DONE = 'That’s everything, so your worry time can end here.';
+const THE_END: Record<Exclude<Waiting, 'some'>, string> = {
+  none: 'That’s everything, so your worry time can end here.',
+  kept: 'Your worry time can end here.',
+};
 
 /** Away for this long counts as a new visit, so an answered card can make way for the next one. */
 const NEW_VISIT_MS = 30 * 60 * 1000;
@@ -113,9 +120,9 @@ export function PlanCheckIn({
       // The pause after closing a session doesn't hold back a time the person set themselves.
       if (!worryTimeNow && Date.now() < from) return;
       findDue(worryTimeNow)
-        .then((due) => {
+        .then(({ due, waiting }) => {
           if (cancelled) return;
-          if (worryTimeNow) onWaiting?.(due !== null);
+          if (worryTimeNow) onWaiting?.(waiting);
           if (shown.current === 'none' || (shown.current === 'answered' && newVisit.current)) {
             if (!due) return;
             newVisit.current = false;
@@ -159,9 +166,10 @@ export function PlanCheckIn({
     const following =
       running || worryTimeNow ? await findDue(true).catch(() => undefined) : undefined;
     busy.current = false;
-    setNext(following ?? null);
-    setResult(following === null ? `${message} ${ALL_DONE}` : message);
-    if (following === null) onWaiting?.(false);
+    setNext(following?.due ?? null);
+    const end = following && following.waiting !== 'some' ? following.waiting : null;
+    setResult(end ? `${message} ${THE_END[end]}` : message);
+    if (end) onWaiting?.(end);
     setCanUndo(undoable);
     setError(null);
     onMood(mood);
@@ -180,7 +188,7 @@ export function PlanCheckIn({
         setNext(null);
         setView('asking');
         onMood(null);
-        onWaiting?.(true);
+        onWaiting?.('some');
         focusAfterRender(newTimeRef);
       },
       () => {
@@ -190,11 +198,25 @@ export function PlanCheckIn({
     );
   };
 
-  const goOn = (due: Due) => {
-    show(due, true);
+  const goOn = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    // Looked up again: another tab may have changed, answered or deleted it since.
+    const found = await findDue(true).catch(() => null);
+    busy.current = false;
+    if (!found) return;
     onMood(null);
     // The button that was pressed is gone: focus goes to what it brought (A11Y-2).
-    focusAfterRender(cardRef);
+    if (found.due) {
+      show(found.due, true);
+      focusAfterRender(cardRef);
+    } else if (found.waiting !== 'some') {
+      setNext(null);
+      setCanUndo(false);
+      setResult(THE_END[found.waiting]);
+      onWaiting?.(found.waiting);
+      focusAfterRender(resultRef);
+    }
   };
 
   const answer = (checkIn: CheckIn) => {
@@ -258,13 +280,7 @@ export function PlanCheckIn({
       {result && (canUndo || next) && (
         <div className="check-in-actions">
           {next && (
-            <button
-              type="button"
-              className="btn small"
-              onClick={() => {
-                goOn(next);
-              }}
-            >
+            <button type="button" className="btn small" onClick={() => void goOn()}>
               Next one
             </button>
           )}

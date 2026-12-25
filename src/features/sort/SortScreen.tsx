@@ -76,9 +76,16 @@ export function firstOpen(list: readonly Thought[], from = 0): number {
 
 /** Where to resume: the open step if a way out was chosen, otherwise its card (QA-1). */
 const placeFor = (list: readonly Thought[], index: number): SortAt => ({
+  ...idAt(list, index),
   index,
   view: list[index]?.outcome ? 'step' : 'card',
 });
+
+/** The thought at a place, to find it again by. */
+function idAt(list: readonly Thought[], index: number): Pick<SortAt, 'thoughtId'> {
+  const id = list[index]?.id;
+  return id === undefined ? {} : { thoughtId: id };
+}
 
 /** One thought at a time, two taps, one suggested way out (spec M2), then its step (M3). */
 export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGone }: Props) {
@@ -124,7 +131,22 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
       onGone();
       return;
     }
-    if (at && at.index < thoughts.length) return;
+    if (at && at.index < thoughts.length) {
+      const here = thoughts[at.index]?.id;
+      if (here === undefined || at.thoughtId === here) return;
+      // Just stepped back to it: note which one it is.
+      if (at.thoughtId === undefined) {
+        onPlace({ ...at, thoughtId: here });
+        return;
+      }
+    }
+    // Others went from this entry in History: the same thought has a new place.
+    const moved =
+      at?.thoughtId === undefined ? -1 : thoughts.findIndex((t) => t.id === at.thoughtId);
+    if (at && moved !== -1) {
+      onPlace({ ...at, index: moved });
+      return;
+    }
     const open = firstOpen(thoughts);
     if (open === -1) void finish();
     else onPlace(placeFor(thoughts, open));
@@ -187,14 +209,14 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
         grounded: null,
         respondedAt: null,
       });
-      onMove({ index, view: 'step' });
+      onMove({ index, thoughtId: id, view: 'step' });
     });
 
   /** On to the next thought that isn't done, or the close when every one is. */
   const advance = async (list: readonly Thought[]) => {
     const nextIndex = firstOpen(list, index + 1);
     if (nextIndex === -1) await finish();
-    else onMove({ index: nextIndex, view: 'card' });
+    else onMove({ ...idAt(list, nextIndex), index: nextIndex, view: 'card' });
   };
 
   // The step was saved (by the step itself), or skipped on purpose: either way it's done.
