@@ -1,6 +1,6 @@
 # Release readiness: ready for usability testing
 
-Project manager's assessment, 2026-12-24. Live at
+Project manager's assessment, 2026-12-25. Live at
 https://piyushkhadse22india.github.io/mindspace/.
 
 **Verdict:** ready for the M6 moderated usability test with up to five adult testers, using the kit in
@@ -24,27 +24,27 @@ PRD requirements R1–R21, all merged, with automated tests:
 
 | Check                               | Result                                                                                                                                                                                                                                                  |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit and component tests            | 501 passing; CI also enforces coverage (last measured: 96% of lines, 91% of branches)                                                                                                                                                                   |
-| Browser tests (Pixel 7 and desktop) | 100 passing. They include axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
+| Unit and component tests            | 547 passing; CI also enforces coverage                                                                                                                                                                                                                  |
+| Browser tests (Pixel 7 and desktop) | 102 passing. They include axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
 | Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                     |
 | Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                     |
 | Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                          |
-| Release review, R17–R21             | Built **after** that review. The project manager reviewed the code on 2026-12-24 and fixed four findings (below). No separate QA, accessibility or product/UX review yet                                                                                |
+| Release review, R17–R21             | Four separate reviewer agents on 2026-12-24: 0 blockers, 7 high; all high findings fixed with tests ([report](reviews/r17-r21.md))                                                                                                                      |
 
 All reviews were done by AI agents. No clinician, security professional or person using a screen
 reader has reviewed the app yet.
 
-### Findings from the R17–R21 review, all fixed with tests
+### What the R17–R21 review changed
 
-1. **Safety:** the plan check-in could quote a thought about suicide or self-harm back on Unload,
-   beside "Done" and "Let it rest". It now passes over any thought that would trigger the safety
-   check, or whose entry would (H-23).
-2. **Privacy:** if the browser had evicted part of the offline cache, words shared from another app
-   were sent to the host in the page address. The query is no longer sent (ADR 0013).
-3. **Trust:** when shared words didn't fit below a long draft, the app still said they were in the
-   box. It now says that not all of them fit.
-4. **Look:** quiet buttons on cards ("Done", "Clear", "Delete everything") had the same fill as the card,
-   so they looked like plain text. They now have their own fill, checked by a browser test.
+Three findings mattered most; the [report](reviews/r17-r21.md) lists all 47.
+
+1. **Safety:** the question about suicide and self-harm could be skipped by reloading, and wasn't asked
+   when such words were first typed on Separate. Both now ask.
+2. **Privacy:** words shared from another app into a closed Mindspace were sent to the host in the page
+   address. An earlier version of this page said that was fixed; it was not. Shared words are now
+   never part of an address, checked against a logging server.
+3. **Trust:** an older tab could write its old draft over newer words, and "Delete everything" in one tab
+   could be undone by another. Both fixed.
 
 ## Known and accepted
 
@@ -53,7 +53,7 @@ reader has reviewed the app yet.
   the app lock; plaintext written before the lock was turned on may persist in browser files; backup
   export while unlocked doesn't re-ask the passcode; text shared in while locked is lost if the app
   closes before unlocking; and if site data is cleared while the app stays installed, the next share
-  reaches the host in the page address.
+  goes to the host, which refuses it.
 - **The safety check matches phrases** in English, Hinglish and Hindi. It will miss other wording.
 - **Session length:** a four-thought session took about 5 minutes against the 2–4 minute target
   before the review fixes removed taps and waits; re-measure in M6.
@@ -63,7 +63,7 @@ reader has reviewed the app yet.
 1. **Own origin (SEC-1, high):** move hosting to an isolated origin such as free Cloudflare Pages
    (`*.pages.dev`), which also sends the security headers in G-01.
 2. **Clinical review** of Help now, the safety check and safety plan wording, the hazard log (H-01 to
-   H-24) and the companion's tone.
+   H-25) and the companion's tone.
 3. **Branch protection** on `main` requiring CI (SEC-4), and two-factor login.
 4. **Dependency graph** on, so the dependency-review check can run.
 5. **Real screen-reader passes** with TalkBack (Android) and VoiceOver (iPhone).
