@@ -1,4 +1,4 @@
-> **Superseded in part by [Direction D](direction-d.md)** (2026-12-16): one dark theme, Nunito,
+> **Superseded in part by [Direction D](direction-d.md)** (2026-12-16): dark by default with an optional light theme, Nunito,
 > chunky "ledge" components and the companion. The token names below are unchanged; their values
 > and the new tokens are listed in `direction-d.md`, which wins where the two differ.
 

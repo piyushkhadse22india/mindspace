@@ -157,7 +157,7 @@ not built yet: with no count and one line only, it waits for the M6 usability te
   speaker before release.
 - **RICE:** 40 × 2 × 60% ÷ 3 = **16**
 
-### F7 Worry time · Next
+### F7 Worry time · Next · Built (R26)
 
 - **Problem:** Some people worry all day. Worry postponement schedules worry into a daily window instead
   ([meta-analysis](https://pubmed.ncbi.nlm.nih.gov/39119056/)).
@@ -170,7 +170,7 @@ not built yet: with no count and one line only, it waits for the M6 usability te
   ([RCT](https://eprints.whiterose.ac.uk/id/eprint/235230)).
 - **RICE:** 40 × 2 × 70% ÷ 2 = **28**
 
-### F8 Gentle look-back · Next
+### F8 Gentle look-back · Next · Built (R25)
 
 - **Problem:** People can't see what has changed over time.
 - **Design:**
@@ -182,7 +182,7 @@ not built yet: with no count and one line only, it waits for the M6 usability te
 - **Risk:** Medium. A bad week could read as a failure, so the copy must be neutral.
 - **RICE:** 50 × 1 × 60% ÷ 1 = **30**
 
-### F9 Light theme · Next
+### F9 Light theme · Next · Built (R27)
 
 - **Problem:** Direction D is dark only. Some people, for example those with astigmatism, read light
   text on dark backgrounds less easily.
@@ -191,7 +191,7 @@ not built yet: with no count and one line only, it waits for the M6 usability te
 - **Risk:** Low.
 - **RICE:** 30 × 1 × 80% ÷ 1 = **24**
 
-### F10 Edit or delete one thought · Next
+### F10 Edit or delete one thought · Next · Built (R24)
 
 - **Problem:** History can change a way out or delete a whole unload, but it can't fix the text of one
   thought or remove one thought.
@@ -291,3 +291,9 @@ The not-to-build list above is adopted as product policy.
 
 Status (2026-12-17): 3 Quick capture and 5 Name your companion are built on `feat/capture-name`
 (R20, R21).
+
+Status (2026-12-25): the "Next" list is built in score order: F10 (R24), F8 (R25), F7 (R26) and F9
+(R27). Two choices differ from the drafts above. Worry time stays open for an hour, not 15 minutes,
+so being late doesn't mean missing it; and the look-back leaves out "Not really" answers and entries
+with crisis words, so a hard week never reads as a failure. F6 Hindi still waits for a native speaker
+and a clinician to review the crisis wording. F11 to F14 are not planned.

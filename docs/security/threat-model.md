@@ -93,14 +93,14 @@ Updated 2026-12-17 for quick capture, a new input source (ADR 0013), and the com
 
 ## Open gaps
 
-| ID   | Gap                                                                 | Plan                                                                                                                           | Due                  |
-| ---- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
-| G-01 | No HTTP security headers on GitHub Pages                            | Move hosting to a free host with headers (ADR 0005)                                                                            | Before public launch |
-| G-02 | Branch protection not yet enabled (SEC-4: still open on 2026-12-17) | Ruleset on `main`: require a PR and the CI and CodeQL checks, block force-pushes and deletion; reviewers on `github-pages`     | Now (owner action)   |
-| G-03 | ~~Data readable on an unlocked device~~                             | Closed by the optional app lock (ADR 0009) for people who turn it on                                                           | Done (M5)            |
-| G-04 | Two-factor authentication on the owner's GitHub account             | Owner to confirm enabled                                                                                                       | Now (owner action)   |
-| G-05 | Mindspace shares its origin with every Pages site on the account    | Own origin, e.g. free Cloudflare Pages (`*.pages.dev`), which also closes G-01; until then, no other Pages site on the account | Before public launch |
-| G-06 | No SBOM                                                             | Generate one in the build as an artefact                                                                                       | Next round           |
+| ID   | Gap                                                                 | Plan                                                                                                                                             | Due                  |
+| ---- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| G-01 | No HTTP security headers on GitHub Pages                            | Move to a free host with headers (ADR 0005); the build is ready (ADR 0015)                                                                       | Before public launch |
+| G-02 | Branch protection not yet enabled (SEC-4: still open on 2026-12-17) | Ruleset on `main`: require a PR and the CI and CodeQL checks, block force-pushes and deletion; reviewers on `github-pages`                       | Now (owner action)   |
+| G-03 | ~~Data readable on an unlocked device~~                             | Closed by the optional app lock (ADR 0009) for people who turn it on                                                                             | Done (M5)            |
+| G-04 | Two-factor authentication on the owner's GitHub account             | Owner to confirm enabled                                                                                                                         | Now (owner action)   |
+| G-05 | Mindspace shares its origin with every Pages site on the account    | Own origin, e.g. free Cloudflare Pages (`*.pages.dev`), which also closes G-01 (ready, ADR 0015); until then, no other Pages site on the account | Before public launch |
+| G-06 | No SBOM                                                             | Generate one in the build as an artefact                                                                                                         | Next round           |
 
 ## Accepted risks
 
