@@ -63,4 +63,5 @@ account or settings changes no one else can make.
 - [ ] Launch copy (`docs/marketing/launch-post.md`) checked for medical claims, and every number in it is true
 - [ ] A way for people to report problems (GitHub issues or an email address) stated in the app and README
 
-The app stores come after this list: see the [store launch plan](store-launch.md).
+The app stores are on hold: Mindspace stays on the web for now (owner's decision, 2026-12-25). See the
+[store launch plan](store-launch.md).
