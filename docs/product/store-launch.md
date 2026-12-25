@@ -1,7 +1,11 @@
 # Store launch plan
 
-Status: approved as the next phase; the costs in it are the owner's decision. 2026-12-25. Rules were read or searched on that day. Google's help pages can't be opened from the build
-environment, so points marked (search) come from search results: check them in Play Console before acting.
+**Status: on hold.** On 2026-12-25 the owner decided to stay on the web for now, so nothing here is being worked on and
+nothing is paid for. People install Mindspace from the browser, for free, on Android and iPhone. The own web address and
+the clinical review below still matter for the web app: they are in the [release checklist](release-checklist.md).
+
+The rules below were read or searched on 2026-12-25. Google's help pages can't be opened from the build environment, so
+points marked (search) come from search results. Check them all again before picking this up.
 
 ## Decisions
 
