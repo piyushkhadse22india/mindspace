@@ -261,6 +261,26 @@ describe('Sort: steps are part of the thought (QA-1)', () => {
     expect((await db.dumps.get(dumpId))?.status).toBe('sorted');
   });
 
+  it('arrow keys move through the answers without folding them away (WCAG 3.2.2)', async () => {
+    const user = userEvent.setup();
+    await renderSort(['Only one worry']);
+    screen.getByRole('radio', { name: 'Yes' }).focus();
+    await user.keyboard('[Space]');
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    const now = screen.getByRole('radio', { name: 'Now' });
+    const later = screen.getByRole('radio', { name: 'Later' });
+    expect([now, later]).toContain(document.activeElement);
+    expect(await screen.findByRole('button', { name: /^(Act on it|Plan it)$/ })).toBeVisible();
+    await user.keyboard('{ArrowDown}');
+    expect([now, later]).toContain(document.activeElement);
+    expect(screen.queryByRole('button', { name: 'Change your answers' })).toBeNull();
+
+    await user.click(now);
+    await user.click(later);
+    expect(screen.getByRole('button', { name: 'Change your answers' })).toHaveFocus();
+  });
+
   it('marks a skipped step as done, so it is not asked again', async () => {
     const user = userEvent.setup();
     const { dumpId, onSorted } = await renderSort(['Only one worry']);
@@ -269,7 +289,8 @@ describe('Sort: steps are part of the thought (QA-1)', () => {
     await user.click(screen.getByRole('button', { name: 'Plan it' }));
     await user.click(await screen.findByRole('button', { name: 'Skip this step' }));
     await waitFor(() => {
-      expect(onSorted).toHaveBeenCalledWith({ act: 0, plan: 1, soothe: 0, release: 0 });
+      // Nothing was planned, so the close must not say so (A11Y3-1).
+      expect(onSorted).toHaveBeenCalledWith({ act: 0, plan: 0, soothe: 0, release: 0 });
     });
     const [t] = await getThoughts(dumpId);
     expect(t).toMatchObject({ outcome: 'plan', plannedFor: null });

@@ -1,5 +1,18 @@
-import { useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { Chevron } from '../../components/Chevron';
+
+const Working = createContext<(working: boolean) => void>(() => undefined);
+
+/** Keeps the row open while something in it is running, so its result is always seen. */
+export function useKeepRowOpen(working: boolean): void {
+  const setWorking = useContext(Working);
+  useEffect(() => {
+    setWorking(working);
+    return () => {
+      setWorking(false);
+    };
+  }, [setWorking, working]);
+}
 
 interface Props {
   title: string;
@@ -17,6 +30,7 @@ interface Props {
  */
 export function SettingRow({ title, state, danger = false, children }: Props) {
   const [open, setOpen] = useState(false);
+  const [working, setWorking] = useState(false);
   const id = useId();
   const close = () => {
     document.getElementById(`${id}-row`)?.focus();
@@ -32,8 +46,9 @@ export function SettingRow({ title, state, danger = false, children }: Props) {
           className={danger ? 'setting-toggle danger' : 'setting-toggle'}
           aria-expanded={open}
           aria-controls={open ? `${id}-panel` : undefined}
+          aria-disabled={working || undefined}
           onClick={() => {
-            setOpen(!open);
+            if (!working) setOpen(!open);
           }}
         >
           <span id={`${id}-title`} className="setting-title">
@@ -50,7 +65,9 @@ export function SettingRow({ title, state, danger = false, children }: Props) {
           role="group"
           aria-labelledby={`${id}-title`}
         >
-          {typeof children === 'function' ? children(close) : children}
+          <Working value={setWorking}>
+            {typeof children === 'function' ? children(close) : children}
+          </Working>
         </div>
       )}
     </div>

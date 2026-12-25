@@ -45,7 +45,7 @@ export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
             disabled={step.trim().length === 0}
             onClick={() => void save()}
           >
-            Act on it
+            Save my step
           </button>
           <SkipStep onSkip={onSkip} />
         </>

@@ -133,7 +133,7 @@ test('form controls are styled: no resize grips, D checkboxes, a D file picker (
   await expect(page.locator('.card textarea')).toHaveCSS('resize', 'none');
 
   await page.goto('./#data');
-  await page.getByRole('button', { name: /^Comfort/ }).click();
+  await page.getByRole('button', { name: /^Touch and vibration/ }).click();
   await page.getByRole('button', { name: /^Restore a backup/ }).click();
   const box = page.getByRole('checkbox', { name: 'Gentle vibration' });
   await expect(box).toHaveCSS('appearance', 'none');

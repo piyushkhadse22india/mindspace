@@ -17,12 +17,6 @@
   gap: var(--space-4);
 }
 
-/* The buttons were just replaced: they wait a moment, so half a double tap can't press them
-   (src/lib/useScreenStart.ts). The dock itself still takes the tap, not the page behind it. */
-.screen[data-dock-wait] .action-dock > * {
-  pointer-events: none;
-}
-
 .step-head {
   display: flex;
   align-items: flex-end;
@@ -60,12 +54,21 @@
   flex: 1 0 auto;
   display: grid;
   align-content: center;
-  font-size: clamp(22px, 3.1vh, 28px);
+  font-size: clamp(1.375rem, 3.1vh, 1.75rem);
   text-wrap: balance;
 }
 
-/* The person has just read it in full on its card, so a long one is trimmed on the step itself
-   (screen readers still get all of it). */
+.thought blockquote {
+  margin: 0;
+}
+
+.sort .thought-text {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+
+/* A long one is trimmed, so what is asked about it stays on screen; "Show all" opens it
+   (ThoughtCard). Screen readers always get all of it. */
 .thought-text {
   display: -webkit-box;
   overflow: hidden;
@@ -73,6 +76,36 @@
   -webkit-line-clamp: 5;
   line-clamp: 5;
   text-wrap: inherit;
+}
+
+.thought .thought-text.open {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+
+.btn.link.thought-more {
+  justify-self: end;
+}
+
+.thought-more > span {
+  font-size: var(--text-base);
+}
+
+/* While trimmed it sits at the end of the last line, over the words it stands for, so it takes no
+   height of its own. (Its em is the thought's: half a line up, centred on a 44 px target.) */
+.btn.link.thought-more[aria-expanded='false'] {
+  position: absolute;
+  right: 0;
+  bottom: calc(0.65em - var(--target-min) / 2);
+  padding-inline: var(--space-7) 0;
+  background: linear-gradient(to right, transparent, var(--surface) var(--space-6)) center / 100%
+    1.3em no-repeat;
+}
+
+.thought-words {
+  position: relative;
+  display: grid;
 }
 
 .step-ask {
@@ -269,7 +302,8 @@
 }
 
 @media (forced-colors: active) {
-  .suggestion.filled {
+  .suggestion.filled,
+  .suggestion.other .btn.outcome {
     border: 1px solid CanvasText;
   }
 }
@@ -376,7 +410,9 @@
   position: relative;
   min-height: 270px;
   margin-inline: calc(-1 * var(--space));
+  /* Clipped only sideways, where the leaf leaves: never through the top of the companion's head. */
   overflow: hidden;
+  overflow: clip visible;
 }
 
 .stream-water {
@@ -582,6 +618,11 @@
     line-clamp: 2;
   }
 
+  .sort .thought-text {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
   /* The reason runs under the pebble, so it takes one line fewer. */
   .suggestion.filled {
     display: grid;
@@ -626,5 +667,34 @@
 
   .released-title {
     font-size: var(--text-lg);
+  }
+}
+
+/* Shorter still (an older phone, or its browser bars showing): the scene shrinks to fit. */
+@media (max-height: 620px) {
+  .release {
+    --leaf: 112px;
+  }
+
+  .release .stream {
+    min-height: 168px;
+  }
+
+  .stream-bank {
+    scale: 0.72;
+    transform-origin: 100% 100%;
+  }
+
+  .leaf {
+    width: min(230px, calc(100% - 2 * var(--space-5)));
+  }
+
+  .leaf-bob {
+    min-height: 124px;
+  }
+
+  .leaf-text {
+    font-size: 0.875rem;
+    line-height: 1.2;
   }
 }

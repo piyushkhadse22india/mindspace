@@ -39,12 +39,14 @@ test('Saved: chips arrive one by one, or all at once with reduced motion', async
     await page.getByRole('radio', { name: 'Yes', exact: true }).click();
     await page.getByRole('radio', { name: 'Now', exact: true }).click();
     await page.getByRole('button', { name: 'Act on it' }).click();
-    await page.getByRole('button', { name: 'Skip this step' }).click();
+    await page.getByRole('textbox', { name: /one small step/ }).fill('Open the letter');
+    await page.getByRole('button', { name: 'Save my step' }).click();
     await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
     await page.getByRole('radio', { name: 'No', exact: true }).click();
     await page.getByRole('radio', { name: 'Strong', exact: true }).click();
     await page.getByRole('button', { name: 'Soothe first' }).click();
-    await page.getByRole('button', { name: 'Skip this step' }).click();
+    await page.getByRole('button', { name: 'Anxious' }).click();
+    await page.getByRole('button', { name: 'Finish here' }).click();
     const chips = page.locator('.outcome-chip');
     await expect(chips).toHaveText(['1 small step', '1 soothed']);
     const delays = await chips.evaluateAll((els) =>

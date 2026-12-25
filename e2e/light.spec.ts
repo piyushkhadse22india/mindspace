@@ -86,6 +86,34 @@ async function expectReadable(page: Page, where: string) {
   });
 }
 
+test('the usual corner light never costs a word either', async ({ page }) => {
+  for (const [width, height] of [
+    [320, 640],
+    [412, 915],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('./#history');
+    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+    await expectReadable(page, `History at ${String(width)}`);
+    await page.goto('./#data');
+    await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+    await expectReadable(page, `Your data at ${String(width)}`);
+  }
+  await page.goto('./#');
+  await page.getByRole('textbox').fill('A worry about next week. Another about today.');
+  await expectReadable(page, 'Unload');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await expect(page.getByRole('button', { name: 'Edit thought 2' })).toBeVisible();
+  await expectReadable(page, 'Separate');
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Now', exact: true }).click();
+  await page.getByRole('button', { name: 'Act on it' }).click();
+  await page.getByRole('button', { name: 'Skip this step' }).click();
+  await expect(page.getByRole('button', { name: 'Back to the previous thought' })).toBeVisible();
+  await expectReadable(page, 'the second thought');
+});
+
 const WAYS = [
   { way: 'act', answers: ['Yes', 'Now'], action: 'Act on it' },
   { way: 'plan', answers: ['Yes', 'Later'], action: 'Plan it' },

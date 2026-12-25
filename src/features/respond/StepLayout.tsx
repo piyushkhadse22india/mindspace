@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { ActionDock } from '../../components/ActionDock';
 import type { CompanionMood } from '../../components/Companion';
+import { ThoughtCard } from '../../components/ThoughtCard';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import { OUTCOMES, type Outcome } from '../../domain/routing';
-import { useDockWait, useScreenStart } from '../../lib/useScreenStart';
+import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
 import { useWayOutLight } from '../../lib/wayOutLight';
 import '../../styles/flow.css';
 
@@ -45,7 +46,7 @@ export function StepLayout({
   actionsKey,
 }: Props) {
   const headingRef = useScreenStart(screenKey);
-  useDockWait(headingRef, `${String(screenKey)}/${String(actionsKey)}`);
+  useTapWait(actionsKey);
   useWayOutLight(outcome);
   return (
     <section
@@ -66,11 +67,7 @@ export function StepLayout({
         </div>
       </div>
       <div className="step-body">
-        {thought && (
-          <blockquote className="thought">
-            <p className="thought-text">{thought}</p>
-          </blockquote>
-        )}
+        {thought && <ThoughtCard text={thought} />}
         {children}
       </div>
       <ActionDock>

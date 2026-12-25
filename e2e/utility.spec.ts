@@ -114,7 +114,7 @@ test('buttons stand out from the card they sit on', async ({ page }) => {
   await page.getByRole('radio', { name: 'Later', exact: true }).click();
   await page.getByRole('button', { name: 'Plan it' }).click();
   await page.getByRole('radio', { name: 'This evening' }).click();
-  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('button', { name: 'Save my plan' }).click();
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   expect(await hiddenControls(page)).toEqual([]);
 

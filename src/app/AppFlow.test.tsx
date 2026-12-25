@@ -44,7 +44,7 @@ describe('leaving a step and coming back (QA-1, QA-12)', () => {
     await helpAndBack(user);
     expect(await screen.findByRole('heading', { name: 'Park it with a time' })).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Tomorrow morning' }));
-    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await user.click(screen.getByRole('button', { name: 'Save my plan' }));
     expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
     const [first] = await db.thoughts.toArray();
     expect(first?.plannedFor).not.toBeNull();

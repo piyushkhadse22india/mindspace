@@ -9,7 +9,7 @@ async function read(): Promise<boolean> {
   return last;
 }
 
-/** Whether the companion may be touched ("Comfort" in Your data). On unless switched off. */
+/** Whether the companion may be touched ("Touch and vibration" in Your data). On unless switched off. */
 export function useCompanionTouch(): boolean {
   return useLiveQuery(read, []) ?? last;
 }

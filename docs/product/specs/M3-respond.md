@@ -44,8 +44,9 @@ Two small screens (R23), with the browser's Back moving between them:
    lonely, angry, frustrated, ashamed, guilty, hurt, numb, tired) or **Not sure** moves on. Naming a
    feeling is affect labelling; it eases reactivity in the moment and is not presented as a cure.
 2. **"Now let your body settle"** Two equal choices, same size and colour, neither the default:
-   **Breathe for a minute** and **Notice what's around you** (added in F3, PRD R19). **Finish here**
-   saves what was named or tried, once there is something to save. **Skip this step** saves nothing.
+   **Breathe for a minute** and **Notice what's around you** (added in F3, PRD R19). Below them,
+   one way on: **Finish here** once something was named or tried, which saves it; until then **Skip
+   this step**, which saves nothing.
 
 **Stop** and Back in either exercise return to screen 2.
 

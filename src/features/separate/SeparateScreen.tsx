@@ -18,7 +18,7 @@ interface Props {
   dumpId: number;
   /** `needsSafetyCheck`: a card now holds words that call for the safety question (SEC2-4). */
   onSeparated: (needsSafetyCheck: boolean) => void;
-  onSaveWithoutSorting: () => void;
+  onSaveWithoutSorting: (needsSafetyCheck: boolean) => void;
 }
 
 let nextKey = 1;
@@ -177,6 +177,21 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
 
   const allFilled = cards.every((c) => c.text.trim().length > 0);
 
+  /**
+   * The question was already asked if the entry itself held such words; ask again only for words
+   * that were typed here (SEC2-4). When in doubt, ask.
+   */
+  const typedHereNeedsCheck = async () => {
+    if (!cards.some((c) => needsSafetyCheck(c.text))) return false;
+    const entry = await getDump(dumpId).catch(() => undefined);
+    return !(entry && needsSafetyCheck(entry.text));
+  };
+
+  const justSave = async () => {
+    setSaving(true);
+    onSaveWithoutSorting(await typedHereNeedsCheck());
+  };
+
   const confirm = async () => {
     setSaving(true);
     setError(null);
@@ -186,12 +201,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
         cards.map((c) => c.text),
       );
       await clearSeparateDraft(dumpId).catch(() => undefined);
-      // The question was already asked if the entry itself held such words; ask again only for
-      // words that were typed here.
-      const entry = await getDump(dumpId).catch(() => undefined);
-      onSeparated(
-        !(entry && needsSafetyCheck(entry.text)) && cards.some((c) => needsSafetyCheck(c.text)),
-      );
+      onSeparated(await typedHereNeedsCheck());
     } catch {
       setError('Couldn’t save these. Your cards are still here; please try again.');
       setSaving(false);
@@ -310,7 +320,12 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
         >
           {saving ? 'Saving…' : 'Looks right'}
         </button>
-        <button type="button" className="btn link" onClick={onSaveWithoutSorting}>
+        <button
+          type="button"
+          className="btn link"
+          disabled={saving}
+          onClick={() => void justSave()}
+        >
           Just save it
         </button>
       </ActionDock>

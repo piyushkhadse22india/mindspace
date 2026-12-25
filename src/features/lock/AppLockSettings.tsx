@@ -10,6 +10,7 @@ import {
 } from '../../data/appLock';
 import { MIN_PASSCODE_LENGTH, WrongPasscodeError } from '../../lib/appLockCrypto';
 import { waitMessage } from './LockScreen';
+import { useKeepRowOpen } from '../data/SettingRow';
 import { useLockStatus } from './useLockStatus';
 
 type Mode = 'idle' | 'change' | 'off';
@@ -62,6 +63,7 @@ export function AppLockSettings() {
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
+  useKeepRowOpen(busy);
   const [status, setStatus] = useState<Status>(null);
   const mismatchId = useId();
   // Focus targets, so focus never falls to <body> when a form opens or closes (A11Y-2).

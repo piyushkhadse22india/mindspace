@@ -67,7 +67,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('radio', { name: 'Tomorrow morning' }).click();
   await expect(page.getByText(/^Tomorrow at/)).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('button', { name: 'Save my plan' }).click();
 
   await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
   await page.getByRole('radio', { name: 'No', exact: true }).click();
@@ -87,7 +87,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('button', { name: 'Finish here' }).click();
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
-  const chosen = page.getByRole('list', { name: 'What you chose' }).getByRole('listitem');
+  const chosen = page.getByRole('list', { name: 'What you did' }).getByRole('listitem');
   await expect(chosen).toHaveText(['1 planned', '1 soothed']);
   await expect(page.getByText('Lighter than before?')).toBeVisible();
   await expectAccessible(page);
@@ -111,7 +111,7 @@ test('Act and Release steps are accessible and save', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'One small step' })).toBeVisible();
   await page.getByRole('textbox', { name: /one small step/ }).fill('Open the email');
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Act on it' }).click();
+  await page.getByRole('button', { name: 'Save my step' }).click();
 
   await page.getByRole('radio', { name: 'No', exact: true }).click();
   await page.getByRole('radio', { name: 'Manageable', exact: true }).click();
@@ -120,9 +120,10 @@ test('Act and Release steps are accessible and save', async ({ page }) => {
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Release it' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('list', { name: 'What you chose' }).getByRole('listitem')).toHaveText(
-    ['1 small step', '1 let go'],
-  );
+  await expect(page.getByRole('list', { name: 'What you did' }).getByRole('listitem')).toHaveText([
+    '1 small step',
+    '1 let go',
+  ]);
 });
 
 test('heavy words lead to a direct question and Help now', async ({ page }) => {
@@ -257,6 +258,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Put it down' }).click();
     await expect(page.getByText('It’ll be here in the morning.')).toBeVisible();
     await expectAccessible(page);
+
+    // As dim everywhere, except Help now, which looks the same at any hour (H-17).
+    await page.getByRole('button', { name: 'History' }).click();
+    await expect(page.getByText('Cannot sleep.')).toBeVisible();
+    await expect(page.locator('html')).toHaveClass(/night/);
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Your data' }).click();
+    await expect(page.locator('html')).toHaveClass(/night/);
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Help now' }).click();
+    await expect(page.locator('html')).not.toHaveClass(/night/);
   });
 }
 

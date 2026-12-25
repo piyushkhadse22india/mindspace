@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { getCompanionTouch, setCompanionTouch } from '../data/settings';
 import { loadHapticsPreference, setHapticsPreference, tap } from '../lib/haptics';
 
-/** What the "Comfort" row in Your data opens: touching the companion (on by default) and vibration (off by default). */
+/** What the "Touch and vibration" row in Your data opens: touching the companion (on by default) and vibration (off by default). */
 export function ComfortSettings() {
   return (
     <>

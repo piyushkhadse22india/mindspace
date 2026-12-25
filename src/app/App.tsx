@@ -107,8 +107,8 @@ export function App() {
   }, []);
 
   const night = nightSetting !== undefined && isNight(clock, nightSetting);
-  const nightView =
-    night && route === 'flow' && (flow.screen === 'unload' || flow.screen === 'closed');
+  // Help now, the safety check and the close after it look the same at any hour (H-17).
+  const nightView = night && route !== 'help' && !(route === 'flow' && isPlainScreen(flow));
 
   useEffect(() => {
     document.documentElement.classList.toggle('night', nightView);
@@ -207,7 +207,14 @@ export function App() {
         );
         break;
       case 'data':
-        screen = <DataScreen />;
+        screen = (
+          <DataScreen
+            onErased={() => {
+              // Whatever was open behind this screen is gone too.
+              rawDispatch({ type: 'start-again' });
+            }}
+          />
+        );
         break;
       case 'flow':
         // First open: a short welcome (Help now stays in the header). Nothing while we check.
@@ -278,8 +285,12 @@ export function App() {
                       : { type: 'separated' },
                   );
                 }}
-                onSaveWithoutSorting={() => {
-                  dispatch({ type: 'saved-without-sorting' });
+                onSaveWithoutSorting={(needsCheck) => {
+                  dispatch({
+                    type: 'saved-without-sorting',
+                    dumpId: flow.dumpId,
+                    needsSafetyCheck: needsCheck,
+                  });
                 }}
               />
             );

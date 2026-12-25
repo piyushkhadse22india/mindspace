@@ -81,7 +81,7 @@ test('Help now mid-step and a reload both return to the open step (QA-1)', async
   await page.getByRole('button', { name: 'Sort what you put down earlier' }).click();
   await expect(page.getByRole('heading', { name: 'Park it with a time' })).toBeVisible();
   await page.getByRole('radio', { name: 'Tomorrow morning' }).click();
-  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('button', { name: 'Save my plan' }).click();
   await expect(page.getByText('Lighter than before?')).toBeVisible();
   await shot(page, 'closed-payoff');
   await expectAccessible(page);

@@ -63,7 +63,7 @@ describe('Act', () => {
     const { id, onDone } = await setup('act');
     expect(screen.getByRole('heading', { name: 'One small step' })).toHaveFocus();
     // One verb end to end: the step's button repeats the suggestion's (UX-24).
-    const save = screen.getByRole('button', { name: 'Act on it' });
+    const save = screen.getByRole('button', { name: 'Save my step' });
     expect(save).toBeDisabled();
     await user.type(screen.getByRole('textbox', { name: /one small step/ }), 'Open the file');
     await user.click(screen.getByRole('checkbox', { name: 'I’ve already done it' }));
@@ -89,7 +89,7 @@ describe('Act', () => {
     const dock = document.querySelector<HTMLElement>('.action-dock');
     if (!dock) throw new Error('no dock');
     const buttons = within(dock).getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['Act on it', 'Skip this step']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['Save my step', 'Skip this step']);
     // One main button; skipping is a link.
     expect(buttons[0]).toHaveClass('primary');
     expect(buttons[1]).toHaveClass('link');
@@ -99,7 +99,7 @@ describe('Act', () => {
     const user = userEvent.setup();
     const { onDone } = await setup('act');
     await user.type(screen.getByRole('textbox', { name: /one small step/ }), 'Open the file');
-    await user.dblClick(screen.getByRole('button', { name: 'Act on it' }));
+    await user.dblClick(screen.getByRole('button', { name: 'Save my step' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
@@ -128,7 +128,7 @@ describe('Plan', () => {
     await user.click(screen.getByRole('radio', { name: 'Tomorrow morning' }));
     expect(screen.getByText(/^Tomorrow at/)).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: /add it to my calendar/ }));
-    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await user.click(screen.getByRole('button', { name: 'Save my plan' }));
 
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
@@ -154,11 +154,11 @@ describe('Plan', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription('Choose a time that hasn’t passed yet.');
     expect(message).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByRole('button', { name: 'Plan it' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save my plan' })).toBeDisabled();
     await user.clear(input);
     await user.type(input, '2099-05-04T18:30');
     expect(input).toHaveAttribute('aria-invalid', 'false');
-    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await user.click(screen.getByRole('button', { name: 'Save my plan' }));
     expect((await db.thoughts.get(id))?.plannedFor).toBe(new Date(2099, 4, 4, 18, 30).getTime());
   });
 });
@@ -172,11 +172,11 @@ describe('Plan: time moves on while the screen is open (QA-15)', () => {
     await user.click(screen.getByRole('radio', { name: 'This evening' }));
     expect(screen.getByText(/^Today at/)).toBeInTheDocument();
     vi.setSystemTime(new Date(2026, 11, 16, 19, 2));
-    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await user.click(screen.getByRole('button', { name: 'Save my plan' }));
     expect(await screen.findByText(/^Tomorrow at/)).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
     expect((await db.thoughts.get(id))?.plannedFor).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Plan it' }));
+    await user.click(screen.getByRole('button', { name: 'Save my plan' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
@@ -341,9 +341,13 @@ describe('Soothe', () => {
     expect(screen.getByRole('heading', { name: 'What are you feeling?' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Sad' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: 'Not sure' }));
-    await user.click(screen.getByRole('button', { name: 'Skip this step' }));
-    expect(onSkip).toHaveBeenCalledOnce();
-    expect(onDone).not.toHaveBeenCalled();
+    // Something was tried, so the one way on keeps it: no "Skip" beside it that would not.
+    expect(screen.queryByRole('button', { name: 'Skip this step' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Finish here' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    expect(onSkip).not.toHaveBeenCalled();
   });
 
   it('can finish with only the feeling named', async () => {

@@ -3,6 +3,7 @@ import { ActionDock } from '../../components/ActionDock';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import type { CompanionMood } from '../../components/Companion';
 import { ProgressBar } from '../../components/ProgressBar';
+import { ThoughtCard } from '../../components/ThoughtCard';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import type { Thought } from '../../data/db';
 import {
@@ -30,7 +31,7 @@ import {
 } from '../../domain/routing';
 import { SOOTHE_START } from '../../domain/soothe';
 import { prefersReducedMotion } from '../../lib/motion';
-import { useDockWait, useScreenStart } from '../../lib/useScreenStart';
+import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
 import { useWayOutLight } from '../../lib/wayOutLight';
 import type { SortAt } from '../../app/flow';
 import { RespondStep } from '../respond/RespondStep';
@@ -101,15 +102,18 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
   }, [dumpId]);
 
   const finish = useCallback(
-    (list: readonly Thought[]) =>
-      settleDump(dumpId).then(
-        () => {
-          onSorted(summarise(list));
-        },
-        () => {
-          setError('Couldn’t save that. Please try again.');
-        },
-      ),
+    () =>
+      settleDump(dumpId)
+        // Read again: the steps save their own answers.
+        .then(() => getThoughts(dumpId))
+        .then(
+          (list) => {
+            onSorted(summarise(list));
+          },
+          () => {
+            setError('Couldn’t save that. Please try again.');
+          },
+        ),
     [dumpId, onSorted],
   );
 
@@ -122,7 +126,7 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
     }
     if (at && at.index < thoughts.length) return;
     const open = firstOpen(thoughts);
-    if (open === -1) void finish(thoughts);
+    if (open === -1) void finish();
     else onPlace(placeFor(thoughts, open));
   }, [thoughts, at, onPlace, onGone, finish]);
 
@@ -189,7 +193,7 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
   /** On to the next thought that isn't done, or the close when every one is. */
   const advance = async (list: readonly Thought[]) => {
     const nextIndex = firstOpen(list, index + 1);
-    if (nextIndex === -1) await finish(list);
+    if (nextIndex === -1) await finish();
     else onMove({ index: nextIndex, view: 'card' });
   };
 
@@ -238,7 +242,7 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
       onAnswer={answer}
       onChoose={(o, took) => void choose(o, took)}
       onContinue={() => {
-        if (current.respondedAt === null) onMove({ index, view: 'step' });
+        if (current.respondedAt === null) onMove({ ...at, view: 'step' });
         else void once(() => advance(thoughts));
       }}
       {...(index > 0 ? { onBack } : {})}
@@ -287,6 +291,8 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
   // Once both questions are answered they fold into one row, until "Change" reopens them.
   const [reopened, setReopened] = useState(false);
   const focusNext = useRef<string | null>(null);
+  // Arrow keys choose a radio just by reaching it, so they never fold the questions away.
+  const arrowing = useRef(false);
   const panelRef = useRef<HTMLElement>(null);
   const answers = toAnswers(thought.influence, thought.timing, thought.intensity);
   const suggestion = answers ? suggestOutcome(answers) : null;
@@ -295,7 +301,7 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
   const suggested = panel === 'suggestion' && suggestion ? suggestion.outcome : null;
   const folded = answers !== null && !reopened;
 
-  useDockWait(headingRef, `${panel}/${String(suggested)}/${String(folded)}`);
+  useTapWait(`${panel}/${String(suggested)}/${String(folded)}`);
   useWayOutLight(chosen ?? suggested);
 
   // Keep keyboard and screen-reader focus on what replaced the control that was used (A11Y-2).
@@ -321,10 +327,10 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
     setPanel('suggestion');
     onAnswer(patch);
   };
-  /** The second answer completes the pair: fold the questions away. */
+  /** The second answer completes the pair: fold the questions away (WCAG 3.2.2). */
   const answerSecond = (patch: AnswerPatch) => {
-    focusNext.current = '#answers-change';
-    setReopened(false);
+    if (!arrowing.current) focusNext.current = '#answers-change';
+    setReopened(arrowing.current);
     answer(patch);
   };
   const show = (next: Panel, focusId: string) => {
@@ -358,7 +364,7 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
           </button>
         )}
       </div>
-      <blockquote className="thought">{thought.text}</blockquote>
+      <ThoughtCard text={thought.text} />
 
       {folded ? (
         <div className="answers">
@@ -380,7 +386,15 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
           </button>
         </div>
       ) : (
-        <div className="questions">
+        <div
+          className="questions"
+          onKeyDownCapture={(e) => {
+            arrowing.current = e.key.startsWith('Arrow');
+          }}
+          onPointerDownCapture={() => {
+            arrowing.current = false;
+          }}
+        >
           <ChoiceGroup
             legend="Can you do anything about this?"
             options={INFLUENCE}

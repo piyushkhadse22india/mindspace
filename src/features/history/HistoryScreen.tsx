@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useId, useMemo, useState } from 'react';
 import { Chevron } from '../../components/Chevron';
-import { TouchCompanion } from '../../components/TouchCompanion';
+import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
 import type { CheckIn, Thought } from '../../data/db';
 import {
   changeOutcome,
@@ -175,7 +175,8 @@ export function HistoryScreen({ onSort, onOpenData, onPutDown }: Props) {
         <p className="hint">Loading…</p>
       ) : empty ? (
         <div className="history-empty">
-          <TouchCompanion mood="idle" size={96} hold />
+          <TouchCompanion mood="idle" size={96} hold describedBy="hold-hint" />
+          <HoldHint id="hold-hint" />
           <p>Nothing here yet. What you put down will show up here.</p>
           {putDown}
         </div>

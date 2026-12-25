@@ -208,13 +208,13 @@ test('Your data: name it, or switch touching off for a still drawing', async ({
   await touch(page.getByRole('button', { name: 'Say hello to Pebble' }), hasTouch);
   await expect(face(page)).toHaveAttribute('data-face', 'smile');
 
-  await page.getByRole('button', { name: /^Comfort/ }).click();
-  const comfort = page.getByRole('group', { name: 'Comfort' });
+  await page.getByRole('button', { name: /^Touch and vibration/ }).click();
+  const comfort = page.getByRole('group', { name: 'Touch and vibration' });
   await expect(comfort.getByRole('checkbox', { name: 'Gentle vibration' })).not.toBeChecked();
   await expectAccessible(page);
   await comfort.getByRole('checkbox', { name: 'Touch the companion' }).uncheck();
   await expect(pebble(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Comfort Still' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Touch and vibration Off' })).toBeVisible();
   await expect(page.locator('.companion-intro .companion')).toBeVisible();
 
   // Remembered, everywhere: a still drawing outside the tab order.
@@ -234,7 +234,7 @@ test('Saved: press and hold breathes with you, and letting go ends it', async ({
   await page.getByRole('textbox').fill('A long day.');
   await page.getByRole('button', { name: 'Put it down' }).click();
   await page.getByRole('button', { name: 'Just save it' }).click();
-  await expect(page.getByText('Press and hold to breathe together.')).toBeVisible();
+  await expect(page.getByText('Rest a finger on me to breathe together.')).toBeVisible();
   // While one screen turns into the next, the browser shows pictures of them that take no touches.
   await page.waitForFunction(() =>
     document.getAnimations().every((a) => {

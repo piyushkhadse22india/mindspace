@@ -172,14 +172,14 @@ function SettleScreen({ place, error, onStart, onFinish, onSkip }: SettleProps) 
       outcome="soothe"
       className="soothe-settle"
       actions={
-        <>
-          {hasSootheResult(place) && (
-            <button type="button" className={tried ? 'btn primary' : 'btn'} onClick={onFinish}>
-              Finish here
-            </button>
-          )}
+        // One way on, never two that look the same: "Finish here" keeps what was done or named.
+        hasSootheResult(place) ? (
+          <button type="button" className={tried ? 'btn primary' : 'btn'} onClick={onFinish}>
+            Finish here
+          </button>
+        ) : (
           <SkipStep onSkip={onSkip} />
-        </>
+        )
       }
     >
       <div className="settle-companion">

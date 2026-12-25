@@ -1,4 +1,4 @@
-import { useScreenStart } from '../../lib/useScreenStart';
+import { SAFETY_WAIT_MS, useScreenStart } from '../../lib/useScreenStart';
 import '../../styles/utility.css';
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
  * Asking about suicide does not increase suicidal thoughts (see the research report).
  */
 export function SafetyCheckScreen({ onNeedsHelp, onSafe }: Props) {
-  const headingRef = useScreenStart();
+  const headingRef = useScreenStart(undefined, SAFETY_WAIT_MS);
   return (
     <section className="screen safety" aria-labelledby="safety-title">
       <h1 id="safety-title" ref={headingRef} tabIndex={-1}>

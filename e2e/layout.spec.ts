@@ -66,8 +66,8 @@ test('every step and sub-step opens at the top', async ({ page }) => {
 });
 
 for (const [name, answers, action, main] of [
-  ['Act', ['Yes', 'Now'], 'Act on it', 'Act on it'],
-  ['Plan', ['Yes', 'Later'], 'Plan it', 'Plan it'],
+  ['Act', ['Yes', 'Now'], 'Act on it', 'Save my step'],
+  ['Plan', ['Yes', 'Later'], 'Plan it', 'Save my plan'],
   ['Release', ['No', 'Manageable'], 'Release it', 'Release it'],
 ] as const) {
   test(`${name} opens at the top and fits a short phone`, async ({ page }) => {
@@ -100,7 +100,7 @@ test('the main button is in the same place on Separate, Sort, a step and Saved',
   await expect.poll(() => place('Act on it')).toBe(separate);
   await page.getByRole('button', { name: 'Act on it' }).click();
   await expect(page.locator('#respond-title')).toBeFocused();
-  await expect.poll(() => place('Act on it')).toBe(separate);
+  await expect.poll(() => place('Save my step')).toBe(separate);
   await page.getByRole('button', { name: 'Skip this step' }).click();
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   await expect.poll(() => place('Done for now')).toBe(separate);
@@ -128,7 +128,7 @@ test('Help now opens at its top from any scrolled page', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Start' }).click();
   await page.goto('./#data');
-  await page.getByRole('button', { name: /^Comfort/ }).click();
+  await page.getByRole('button', { name: /^Touch and vibration/ }).click();
   await scrollDown(page);
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollTop))
@@ -211,3 +211,70 @@ for (const width of [320, 360, 380]) {
     }
   });
 }
+
+test('a long thought is trimmed, so the question stays on screen, and opens in full', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const long = 'I keep going over the meeting and what I should have said '.repeat(16).trim();
+  await page.getByRole('textbox').fill(long);
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  const no = page.getByRole('radio', { name: 'No', exact: true });
+  await expect(no).toBeInViewport();
+  const more = page.getByRole('button', { name: 'Show all' });
+  await more.press('Enter');
+  await expect(no).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Show less' }).press('Enter');
+  await expect(more).toBeFocused();
+  await expect(no).toBeInViewport();
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 560],
+  [640, 360],
+] as const) {
+  test(`${String(width)} by ${String(height)}: the pebble on its rock is whole`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await toStep(page, ['No', 'Manageable'], 'Release it');
+    const pebble = page.locator('.stream-bank .companion');
+    await pebble.scrollIntoViewIfNeeded();
+    /** What is painted at the top of its head and at its chin. */
+    const painted = () =>
+      pebble.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        return [0.12, 0.8].map((part) => {
+          const hit = document.elementFromPoint(x, box.top + box.height * part);
+          return hit?.closest('.companion-touch') !== null;
+        });
+      });
+    await expect.poll(painted).toEqual([true, true]);
+  });
+}
+
+test('text follows the size chosen in the browser, and Help now stays on screen', async ({
+  page,
+}) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send('Page.enable');
+  await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  for (const width of [320, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('./#data');
+    const hint = page.getByText('Everything stays on this device unless you make a backup.');
+    await expect(hint).toHaveCSS('font-size', '34px');
+    const help = await page.getByRole('button', { name: 'Help now' }).boundingBox();
+    if (!help) throw new Error('Help now is missing');
+    expect(help.x).toBeGreaterThanOrEqual(0);
+    expect(help.x + help.width).toBeLessThanOrEqual(width);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      'no sideways scrolling',
+    ).toBeLessThanOrEqual(0);
+  }
+});

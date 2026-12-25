@@ -47,7 +47,7 @@ async function planOne(page: Page, text: string, pick: string) {
   await page.getByRole('button', { name: 'Plan it' }).click();
   await expect(page.getByRole('heading', { name: 'Park it with a time' })).toBeVisible();
   await page.getByRole('radio', { name: pick }).click();
-  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('button', { name: 'Save my plan' }).click();
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
 }
 

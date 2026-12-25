@@ -9,16 +9,16 @@ come first, especially clinical review and the move to an isolated origin.
 
 ## What is in this release
 
-PRD requirements R1–R21, all merged, with automated tests:
+PRD requirements R1–R23, all merged, with automated tests:
 
-| Area        | Requirements                                                                                                                  |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Put it down | R1 typing, R2 voice with consent, R3 drafts never lost, R20 quick capture (shortcut and Android share)                        |
-| Sort        | R6 thought cards, R7 one at a time, R8 two-tap routing, R4 deliberate close, R16 "Lighter than before?", R18 "This came back" |
-| Ways out    | R9 Act, Plan, Soothe, Release; R19 5-4-3-2-1 grounding; R17 plan check-in                                                     |
-| Keep        | R10 History, R11 encrypted backup, R12 night mode                                                                             |
-| Protect     | R5 Help now, R13 safety plan, R14 install and offline, R15 app lock with encryption at rest                                   |
-| Feel        | Direction D night companion (never on Help now, the safety check or the close after it), R21 name your companion              |
+| Area        | Requirements                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Put it down | R1 typing, R2 voice with consent, R3 drafts never lost, R20 quick capture (shortcut and Android share)                                                                     |
+| Sort        | R6 thought cards, R7 one at a time, R8 two-tap routing, R4 deliberate close, R16 "Lighter than before?", R18 "This came back"                                              |
+| Ways out    | R9 Act, Plan, Soothe, Release; R19 5-4-3-2-1 grounding; R17 plan check-in                                                                                                  |
+| Keep        | R10 History, R11 encrypted backup, R12 night mode                                                                                                                          |
+| Protect     | R5 Help now, R13 safety plan, R14 install and offline, R15 app lock with encryption at rest                                                                                |
+| Feel        | Direction D night companion (never on Help now, the safety check or the close after it), R21 name your companion, R22 a companion you can touch, R23 the interface upgrade |
 
 ## Evidence
 

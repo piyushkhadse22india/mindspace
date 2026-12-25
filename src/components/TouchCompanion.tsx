@@ -36,6 +36,18 @@ export interface TouchCompanionProps {
   hold?: boolean;
   /** The person is writing: it looks down at the words (Unload). */
   listening?: boolean;
+  /** The id of words about it that are on screen (HoldHint). */
+  describedBy?: string;
+}
+
+/** Shown under the companion where it can be held. */
+export function HoldHint({ id }: { id: string }) {
+  const touchable = useCompanionTouch();
+  return touchable ? (
+    <p id={id} className="fine">
+      Rest a finger on me to breathe together.
+    </p>
+  ) : null;
 }
 
 /** Longer than a tap's 8 ms, so each in-breath can be felt with the eyes closed. */
@@ -63,20 +75,30 @@ export function TouchCompanion({
   hold = false,
   listening = false,
   className,
+  describedBy,
   ...drawing
 }: TouchCompanionProps) {
   const touchable = useCompanionTouch();
   if (!touchable) return <Companion {...drawing} {...(className ? { className } : {})} />;
-  return <Pebble {...drawing} hold={hold} listening={listening} className={className ?? ''} />;
+  return (
+    <Pebble
+      {...drawing}
+      hold={hold}
+      listening={listening}
+      className={className ?? ''}
+      describedBy={describedBy}
+    />
+  );
 }
 
 type PebbleProps = Pick<TouchCompanionProps, 'mood' | 'size' | 'halo'> & {
   hold: boolean;
   listening: boolean;
   className: string;
+  describedBy: string | undefined;
 };
 
-function Pebble({ hold, listening, className, ...drawing }: PebbleProps) {
+function Pebble({ hold, listening, className, describedBy, ...drawing }: PebbleProps) {
   const name = useLiveQuery(() => getCompanionName().catch(() => null), []) ?? null;
   const [view, setView] = useState(() => viewAt(UNTOUCHED, 0));
   const [said, setSaid] = useState('');
@@ -218,6 +240,7 @@ function Pebble({ hold, listening, className, ...drawing }: PebbleProps) {
         type="button"
         className={['companion-touch', className].filter(Boolean).join(' ')}
         aria-label={`Say hello to ${name ?? 'your companion'}`}
+        aria-describedby={describedBy}
         data-pose={view.pose}
         data-glow={view.glow}
         data-settled={view.settled || undefined}

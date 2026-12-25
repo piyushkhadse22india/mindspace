@@ -21,6 +21,27 @@ describe('Your data: night mode (UX-29)', () => {
   });
 });
 
+describe('Your data: a row with work in progress', () => {
+  it('stays open until its result is shown', async () => {
+    const user = userEvent.setup();
+    render(<DataScreen />);
+    const backUp = await row(/^Back up/);
+    await user.click(backUp);
+    await user.type(await screen.findByLabelText(/^Passphrase/), 'correct horse battery');
+    await user.type(screen.getByLabelText('Type it again'), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: 'Download encrypted backup' }));
+    expect(backUp).toHaveAttribute('aria-disabled', 'true');
+    await user.click(backUp);
+    expect(backUp).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(/^(Backup saved as|Couldn’t make the backup)/)).toBeVisible();
+    await waitFor(() => {
+      expect(backUp).not.toHaveAttribute('aria-disabled');
+    });
+    await user.click(backUp);
+    expect(backUp).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('Your data: backup errors (A11Y-7)', () => {
   it('links the mismatch error to the field and announces it from a mounted live region', async () => {
     const user = userEvent.setup();
@@ -87,7 +108,7 @@ describe('Your data: rows that open in place (U10)', () => {
     expect(await row(/^App lock Off$/)).toHaveAttribute('aria-expanded', 'false');
     expect(await row(/^Your companion No name$/)).toBeInTheDocument();
     expect(await row(/^Night mode Automatic$/)).toBeInTheDocument();
-    expect(await row(/^Comfort Touch$/)).toBeInTheDocument();
+    expect(await row(/^Touch and vibration Touch on$/)).toBeInTheDocument();
     for (const button of screen.getAllByRole('button')) {
       expect(button).toHaveAttribute('aria-expanded', 'false');
     }
@@ -97,20 +118,20 @@ describe('Your data: rows that open in place (U10)', () => {
     expect(screen.queryByLabelText('New passcode')).toBeNull();
   });
 
-  it('Comfort says what is on, as it changes', async () => {
+  it('Touch and vibration says what is on, as it changes', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
-    await user.click(await row(/^Comfort Touch$/));
+    await user.click(await row(/^Touch and vibration Touch on$/));
     const touch = await screen.findByRole('checkbox', { name: 'Touch the companion' });
     await waitFor(() => {
       expect(touch).toBeEnabled();
     });
     await user.click(touch);
-    expect(await row(/^Comfort Still$/)).toBeInTheDocument();
+    expect(await row(/^Touch and vibration Off$/)).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Gentle vibration' }));
-    expect(await row(/^Comfort Vibration$/)).toBeInTheDocument();
+    expect(await row(/^Touch and vibration Vibration on$/)).toBeInTheDocument();
     await user.click(touch);
-    expect(await row(/^Comfort Touch, vibration$/)).toBeInTheDocument();
+    expect(await row(/^Touch and vibration Both on$/)).toBeInTheDocument();
   });
 
   it('opens rows by keyboard, more than one at a time, and keeps focus on the row', async () => {

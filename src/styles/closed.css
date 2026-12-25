@@ -41,8 +41,9 @@
   height: 123px;
 }
 
+/* No longer than the page's own change: until it ends, no tap reaches the page, not even Help now. */
 ::view-transition-group(closed-pebble) {
-  animation-duration: var(--duration-slow);
+  animation-duration: 260ms;
   animation-timing-function: var(--ease-out);
 }
 

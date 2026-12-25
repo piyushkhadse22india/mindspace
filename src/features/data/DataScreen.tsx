@@ -20,7 +20,7 @@ import { ComfortSettings } from '../../components/ComfortSettings';
 import { AppLockSettings } from '../lock/AppLockSettings';
 import { useLockStatus } from '../lock/useLockStatus';
 import { CompanionNameSetting } from './CompanionNameSetting';
-import { SettingRow } from './SettingRow';
+import { SettingRow, useKeepRowOpen } from './SettingRow';
 import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
@@ -35,18 +35,18 @@ const RESTORE_ERRORS: Record<BackupErrorCode, string> = {
   'too-large': 'That file is too large to be a Mindspace backup.',
 };
 
-/** What is on under Comfort, in a word or two. */
+/** What is on under "Touch and vibration", in a word or two. */
 async function readComfort(): Promise<string> {
   const [touch, vibration] = await Promise.all([
     getCompanionTouch().catch(() => true),
     loadHapticsPreference(),
   ]);
-  if (touch) return vibration ? 'Touch, vibration' : 'Touch';
-  return vibration ? 'Vibration' : 'Still';
+  if (touch) return vibration ? 'Both on' : 'Touch on';
+  return vibration ? 'Vibration on' : 'Off';
 }
 
 /** App lock, backup, comfort and deleting everything, as rows that open (spec M4, ADR 0008, U10). */
-export function DataScreen() {
+export function DataScreen({ onErased }: { onErased?: () => void }) {
   const headingRef = useScreenStart();
   const lock = useLockStatus();
   const night = useLiveQuery(getNightSetting, []);
@@ -95,7 +95,7 @@ export function DataScreen() {
             onChange={(v) => void setNightSetting(v)}
           />
         </SettingRow>
-        <SettingRow title="Comfort" state={comfort}>
+        <SettingRow title="Touch and vibration" state={comfort}>
           <ComfortSettings />
         </SettingRow>
         <SettingRow title="Put something down fast">
@@ -110,6 +110,7 @@ export function DataScreen() {
         <SettingRow title="Delete everything" danger>
           {(close) => (
             <DeleteConfirm
+              onErased={onErased}
               onDone={(result) => {
                 setDeleted(result);
                 close();
@@ -152,6 +153,7 @@ function BackupForm() {
   const [pass, setPass] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
+  useKeepRowOpen(busy);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const long = pass.length >= MIN_PASSPHRASE_LENGTH;
@@ -235,6 +237,7 @@ function RestoreForm() {
   const [file, setFile] = useState<File | null>(null);
   const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
+  useKeepRowOpen(busy);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
   const restore = async () => {
@@ -347,7 +350,13 @@ function StorageNote() {
   );
 }
 
-function DeleteConfirm({ onDone }: { onDone: (result: string) => void }) {
+function DeleteConfirm({
+  onErased,
+  onDone,
+}: {
+  onErased?: (() => void) | undefined;
+  onDone: (result: string) => void;
+}) {
   const warningId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   // Focus goes to Cancel, the safe choice, and the group's description reads the warning with it.
@@ -358,6 +367,7 @@ function DeleteConfirm({ onDone }: { onDone: (result: string) => void }) {
   const removeAll = async () => {
     try {
       await deleteEverything();
+      onErased?.();
       onDone('Everything has been deleted.');
     } catch {
       onDone('Couldn’t delete everything. Please try again.');

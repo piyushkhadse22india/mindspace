@@ -65,11 +65,12 @@ describe('App: unload flow', () => {
       await screen.findByRole('textbox', { name: /one small step/ }),
       'Text my friend',
     );
-    await user.click(screen.getByRole('button', { name: 'Act on it' }));
+    await user.click(screen.getByRole('button', { name: 'Save my step' }));
 
     await expectFocus(await screen.findByRole('heading', { name: 'Saved.' }));
-    const chosen = screen.getByRole('list', { name: 'What you chose' });
-    expect(chosen).toHaveTextContent('1 small step1 planned');
+    // Only what was done: the plan's step was skipped, so nothing is planned (A11Y3-1).
+    const did = screen.getByRole('list', { name: 'What you did' });
+    expect(did).toHaveTextContent(/^1 small step$/);
     expect(screen.getByText('1 small step')).toHaveClass('outcome-chip', 'outcome-act');
     await user.click(await screen.findByRole('button', { name: 'Yes' }));
     await expectFocus(await screen.findByText('Thanks. That stays on this device.'));
@@ -96,7 +97,7 @@ describe('App: unload flow', () => {
     await user.click(screen.getByRole('button', { name: 'Put it down' }));
     await user.click(await screen.findByRole('button', { name: 'Just save it' }));
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'What you chose' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'What you did' })).toBeNull();
     // Only a completed sort asks the question.
     expect(screen.queryByText('Lighter than before?')).toBeNull();
 

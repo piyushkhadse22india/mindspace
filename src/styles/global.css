@@ -71,11 +71,13 @@
   --font-sans:
     'Nunito Variable', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
     'Noto Sans Devanagari', sans-serif;
-  --text-sm: 15px;
-  --text-base: 17px;
-  --text-lg: 20px;
-  --text-xl: 24px;
-  --text-2xl: clamp(28px, 7vw, 34px);
+  /* In rem, so the text size chosen in the browser is respected (WCAG 1.4.4). At the usual
+     setting: 15, 17, 20, 24 and 28 to 34 px. */
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: clamp(1.75rem, 7vw, 2.125rem);
   --leading-tight: 1.15;
   --leading-body: 1.5;
   --weight-regular: 500;
@@ -107,7 +109,7 @@
   --target-min: 44px;
   --target-comfy: 52px;
 
-  font: var(--weight-regular) var(--text-base) / var(--leading-body) var(--font-sans);
+  font: var(--weight-regular) 100% / var(--leading-body) var(--font-sans);
 }
 
 /* ---------- Tokens: night (10 pm to 6 am). Dimmer and warmer, still AA (hazard H-17). ---------- */
@@ -157,6 +159,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
+  font-size: var(--text-base);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -264,7 +267,7 @@ p {
   min-height: var(--target-min);
   padding: var(--space-2) var(--space-1);
   font: inherit;
-  font-size: 19px;
+  font-size: min(1.1875rem, 4.8vw);
   font-weight: var(--weight-heading);
   text-transform: lowercase;
   letter-spacing: 0.005em;
@@ -282,6 +285,11 @@ p {
   flex: none;
 }
 
+/* With very large text the header stops growing where Help now would leave a phone's screen. */
+.nav .btn {
+  font-size: min(var(--text-base), 5.6vw);
+}
+
 /* Help now must always be fully on screen (hazard H-02): only the wordmark may give way. */
 .app-header > .brand {
   min-width: 0;
@@ -295,7 +303,7 @@ p {
   }
 
   .app-header > .brand {
-    font-size: 17px;
+    font-size: 1.0625rem;
     padding-inline: 0;
   }
 
@@ -312,7 +320,7 @@ p {
 /* At the very narrowest phones, leave the wordmark room even before the web font arrives (A11Y-12). */
 @media (max-width: 340px) {
   .app-header > .brand {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .nav .nav-btn,
@@ -400,7 +408,7 @@ p {
 
 .action-dock > .btn:not(.link) {
   min-height: 56px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 /* A link under the main button needs no second gap: its 44 px target already gives it room. */
@@ -410,12 +418,26 @@ p {
   padding-inline: var(--space-3);
 }
 
-/* Very short windows (the keyboard is open, a phone on its side, 200% zoom): the dock scrolls
-   with the page, so it never covers the field being filled in (WCAG 1.4.10, 2.4.11). */
-@media (max-height: 520px) {
+/* Short windows (a small or old phone, the keyboard open, a phone on its side, 200% zoom): the dock
+   scrolls with the page. What it would cover matters more than having the buttons in reach, and a
+   page cut off by the screen's edge shows that there is more (WCAG 1.4.10, 2.4.11). */
+@media (max-height: 600px) {
   .action-dock {
     position: relative;
   }
+}
+
+/*
+ * A new screen, or new controls on it, wait a moment before taking a tap, so half a double tap
+ * can't press what has just appeared under the finger (src/lib/useScreenStart.ts). The header's
+ * Help now and everything on that screen never wait; History does, as it takes Help now's place.
+ * The companion doesn't either: touching it decides nothing.
+ */
+html[data-tap-wait]
+  .screen:not(.help)
+  :is(button:not(.companion-touch), a, label, summary, select, input:not([type='text'])),
+html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
+  pointer-events: none;
 }
 
 /* The focused control is never hidden behind the dock (WCAG 2.4.11). */
@@ -961,7 +983,7 @@ p {
 .unload-actions .primary {
   flex: 1;
   min-height: 64px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .mic-btn {
@@ -1148,7 +1170,7 @@ p {
 }
 
 .breath-cue {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: var(--weight-heading);
   text-align: center;
 }
@@ -1192,7 +1214,19 @@ p {
 .welcome h1 {
   max-width: 11em;
   margin: 0;
-  font-size: 30px;
+  font-size: 1.875rem;
+}
+
+/* A phone on its side: the way in stays on screen. */
+@media (max-height: 480px) {
+  .welcome-body {
+    gap: var(--space-3);
+  }
+
+  .screen.welcome .companion {
+    width: 72px;
+    height: 69px;
+  }
 }
 
 .welcome .bubble-greeting {
@@ -1234,7 +1268,7 @@ p {
 
 /* ---------- Help now (safety-critical layout: do not reduce prominence) ---------- */
 .urgent {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: var(--weight-medium);
 }
 
@@ -1386,7 +1420,7 @@ p {
 }
 
 .plan-subtitle {
-  font-size: 17px;
+  font-size: 1.0625rem;
   margin: 4px 0 0;
 }
 
@@ -1596,15 +1630,16 @@ p {
   visibility: visible;
 }
 
-/* The usual light, in the top right corner. */
+/* The usual light, behind the top right corner. As strong as the quietest text beside it allows
+   (4.5:1, measured in e2e/light.spec.ts), so it is brightest behind the header's own buttons. */
 .glow-light[data-light='amber'] {
-  top: -200px;
+  top: -256px;
   right: -250px;
   width: 560px;
   height: 560px;
   background: radial-gradient(
     closest-side,
-    rgb(255 212 138 / 40%),
+    rgb(255 212 138 / 29%),
     rgb(76 127 168 / 14%) 60%,
     rgb(15 34 51 / 0%)
   );
@@ -1805,7 +1840,7 @@ p {
 @media (max-width: 360px) {
   .app-header > .brand {
     display: block;
-    font-size: 14px;
+    font-size: min(0.875rem, 4.4vw);
     line-height: 28px;
     text-overflow: ellipsis;
   }

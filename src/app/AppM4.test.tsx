@@ -275,7 +275,12 @@ describe('Night mode', () => {
     expect(
       await screen.findByRole('heading', { name: 'Here’s what you put down' }),
     ).toBeInTheDocument();
-    expect(document.documentElement).not.toHaveClass('night');
+    // The whole app stays dim at night, except Help now, which looks the same at any hour (H-17).
+    expect(document.documentElement).toHaveClass('night');
+    await user.click(screen.getByRole('button', { name: 'Help now' }));
+    await waitFor(() => {
+      expect(document.documentElement).not.toHaveClass('night');
+    });
   });
 
   it('still asks the safety question at night', async () => {
@@ -287,6 +292,7 @@ describe('Night mode', () => {
     expect(
       await screen.findByRole('heading', { name: 'Can I check something?' }),
     ).toBeInTheDocument();
+    expect(document.documentElement).not.toHaveClass('night');
   });
 
   it('does nothing at night when switched off', async () => {

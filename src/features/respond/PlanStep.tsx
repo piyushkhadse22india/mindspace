@@ -106,7 +106,7 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
             aria-describedby={messageId}
             onClick={() => void save()}
           >
-            Plan it
+            Save my plan
           </button>
           <SkipStep onSkip={onSkip} />
         </>

@@ -224,7 +224,7 @@
 }
 
 .breathing .breath-cue {
-  font-size: 28px;
+  font-size: 1.75rem;
   line-height: 1.3;
   color: var(--soothe);
 }

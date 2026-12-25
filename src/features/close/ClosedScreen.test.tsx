@@ -26,14 +26,14 @@ describe('Saved', () => {
       '1 let go',
     ]);
     expect(document.body).not.toHaveTextContent(/sorted|4|total/i);
-    expect(screen.getByText('Press and hold to breathe together.')).toBeInTheDocument();
+    expect(screen.getByText('Rest a finger on me to breathe together.')).toBeInTheDocument();
   });
 
   it('doesn’t invite a touch when touching the companion is switched off', async () => {
     await setCompanionTouch(false);
     render(<ClosedScreen summary={summary} onAgain={vi.fn()} />);
     await waitFor(() => {
-      expect(screen.queryByText('Press and hold to breathe together.')).toBeNull();
+      expect(screen.queryByText('Rest a finger on me to breathe together.')).toBeNull();
     });
     expect(screen.queryByRole('button', { name: /^Say hello/ })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
@@ -67,7 +67,7 @@ describe('Saved', () => {
     const onSortNow = vi.fn();
     render(<ClosedScreen summary={null} onAgain={vi.fn()} onSortNow={onSortNow} />);
     expect(screen.getByText('It’ll be here in the morning.')).toBeInTheDocument();
-    expect(screen.getByText('Press and hold to breathe together.')).toBeInTheDocument();
+    expect(screen.getByText('Rest a finger on me to breathe together.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sort it now instead' }));
     expect(onSortNow).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: 'Done for now' }));

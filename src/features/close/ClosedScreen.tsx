@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionDock } from '../../components/ActionDock';
-import { TouchCompanion } from '../../components/TouchCompanion';
-import { useCompanionTouch } from '../../components/useCompanionTouch';
+import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
 import { getCameBack } from '../../data/cameBack';
 import { getLighter, recordLighter } from '../../data/dumps';
 import type { OutcomeSummary } from '../../data/thoughts';
@@ -58,17 +57,10 @@ function PlainClose({ onAgain }: Pick<Props, 'onAgain'>) {
 
 function Saved({ summary, onAgain, onSortNow, sortedDumpId }: Omit<Props, 'afterCrisis'>) {
   const [resting, setResting] = useState(false);
-  const touchable = useCompanionTouch();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  // On arrival, and again when "Done for now" replaces the words: the new heading is read out.
+  const headingRef = useScreenStart(resting ? 'resting' : 'saved');
   const night = onSortNow !== undefined;
   const outcomes = summary ? OUTCOME_ORDER.filter((o) => summary[o] > 0) : [];
-
-  // On arrival, and again when "Done for now" replaces the words: the new heading is read out. The
-  // page starts at its top, not where the last screen was scrolled to, so the pebble is never cut off.
-  useEffect(() => {
-    headingRef.current?.focus({ preventScroll: true });
-    document.documentElement.scrollTop = 0;
-  }, [resting]);
 
   const again = (
     <button type="button" className="btn link" onClick={onAgain}>
@@ -80,8 +72,13 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId }: Omit<Props, 'after
     <section className="screen closed saved" aria-labelledby="closed-title">
       <div className="closed-body">
         <div className="closed-pebble">
-          <TouchCompanion mood={resting || night ? 'sleepy' : 'happy'} size={128} hold />
-          {!resting && touchable && <p className="fine">Press and hold to breathe together.</p>}
+          <TouchCompanion
+            mood={resting || night ? 'sleepy' : 'happy'}
+            size={128}
+            hold
+            {...(resting ? {} : { describedBy: 'hold-hint' })}
+          />
+          {!resting && <HoldHint id="hold-hint" />}
         </div>
         {resting ? (
           <div className="closed-words">
@@ -101,7 +98,7 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId }: Omit<Props, 'after
               </p>
             </div>
             {summary && outcomes.length > 0 && (
-              <ul className="outcome-chips" aria-label="What you chose">
+              <ul className="outcome-chips" aria-label="What you did">
                 {outcomes.map((o) => (
                   <li key={o} className={`outcome-chip outcome-${o}`}>
                     {CHIPS[o](summary[o])}

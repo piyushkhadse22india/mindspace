@@ -41,8 +41,8 @@ Canvas: <https://claude.ai/artifact/N1D7ZCiaqUqUqAndLGo6DP> (row D).
 | `--act` `--plan` `--soothe` `--release` | `#ffd48a` `#9cbcff` `#8fe0c9` `#cbbcff` | Outcome fills (dark text) and outcome text on night                     |
 | `--*-tint`                              | dark mixes                              | Quiet outcome backgrounds                                               |
 
-The night variant (`html.night`, 10 pm to 6 am) is dimmer and warmer and still meets AA. Night
-mode's behaviour is unchanged.
+The night variant (`html.night`, 10 pm to 6 am) is dimmer and warmer and still meets AA. It
+covers every screen except Help now, the safety check and the close after it.
 
 Other tokens:
 
@@ -103,7 +103,7 @@ here." at night), and never where the companion itself is not allowed, nor on th
 ## Haptics
 
 `src/lib/haptics.ts`: `tap()` vibrates for 8 ms, only when "Gentle vibration" is on. It's off by
-default and turned on under Comfort in Your data. Tiles call it when an answer is chosen, the
+default and turned on under Touch and vibration in Your data. Tiles call it when an answer is chosen, the
 companion when it is tapped, and each in-breath while it is held (14 ms).
 
 ## Screen map for the next engineers
