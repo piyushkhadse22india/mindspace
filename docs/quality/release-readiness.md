@@ -22,17 +22,25 @@ PRD requirements R1–R23, all merged, with automated tests:
 
 ## Evidence
 
-| Check                               | Result                                                                                                                                                                                                                                                  |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit and component tests            | 547 passing; CI also enforces coverage                                                                                                                                                                                                                  |
-| Browser tests (Pixel 7 and desktop) | 102 passing. They include axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
-| Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                     |
-| Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                     |
-| Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                          |
-| Release review, R17–R21             | Four separate reviewer agents on 2026-12-24: 0 blockers, 7 high; all high findings fixed with tests ([report](reviews/r17-r21.md))                                                                                                                      |
+| Check                               | Result                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit and component tests            | 640 passing; CI also enforces coverage                                                                                                                                                                                                                                                                                                           |
+| Browser tests (Pixel 7 and desktop) | 192 passing. They include real double taps on small phones, text at 200%, contrast measured on the painted pixels, axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
+| Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                                                                                                              |
+| Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                                                                                                              |
+| Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                                                                                                                   |
+| Release review, R17–R21             | Four separate reviewer agents on 2026-12-24: 0 blockers, 7 high; all high findings fixed with tests ([report](reviews/r17-r21.md))                                                                                                                                                                                                               |
+| Release review, R22–R23             | Two separate reviewer agents on 2026-12-25, before merge: 2 high findings and 23 others; 24 fixed, 1 accepted ([report](reviews/r22-r23.md))                                                                                                                                                                                                     |
 
 All reviews were done by AI agents. No clinician, security professional or person using a screen
 reader has reviewed the app yet.
+
+### What the R22–R23 review changed
+
+1. **Safety:** on small phones, half a double tap could answer "No, I'm safe right now" for someone.
+   New controls now wait a moment before they take a tap; Help now never waits.
+2. **Honesty:** Saved said "1 planned" for a plan the person had skipped, which would never come back.
+   It now lists only what was done.
 
 ### What the R17–R21 review changed
 
@@ -48,6 +56,8 @@ Three findings mattered most; the [report](reviews/r17-r21.md) lists all 47.
 
 ## Known and accepted
 
+- **Help now can scroll out of view** on long pages, as before (SEC3-8). It is back at the top of the
+  page; a header that stays in view is worth testing in M6.
 - **P2 polish** left over from the review is listed in the [triage](release-review.md).
 - **Privacy limits** (in the threat model): feeling words and response metadata stay in clear under
   the app lock; plaintext written before the lock was turned on may persist in browser files; backup
