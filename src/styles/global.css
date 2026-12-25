@@ -558,7 +558,6 @@ p {
 }
 
 .dump:hover,
-.text-input:hover,
 .card textarea:hover {
   border-color: var(--line);
 }
@@ -587,8 +586,14 @@ p {
   width: 100%;
   min-height: var(--target-comfy);
   padding: var(--space-2) var(--space-4);
+  /* The field's edge is what shows it can be typed in: 3.6:1 on a card (WCAG 1.4.11). */
+  border-color: #6a88a1;
   border-radius: var(--radius-sm);
   box-shadow: inset 0 2px 0 var(--ledge);
+}
+
+.text-input:hover {
+  border-color: var(--ink-soft);
 }
 
 .file-input {
@@ -814,17 +819,6 @@ p {
 }
 
 /* ---------- Unload ---------- */
-.companion-row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.companion-row .bubble {
-  flex: 1;
-}
-
 .unload-bubble h1 {
   margin: 0;
   font-size: var(--text-lg);
@@ -1120,13 +1114,25 @@ p {
 }
 
 /* ---------- Welcome ---------- */
-.welcome {
+.welcome-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: var(--space-5);
+  text-align: center;
 }
 
-.welcome .companion-row {
-  margin-top: 0;
+.welcome h1 {
+  max-width: 11em;
+  margin: 0;
+  font-size: 30px;
+}
+
+.welcome .bubble-greeting {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-lg);
 }
 
 .welcome-points {
@@ -1135,56 +1141,34 @@ p {
   padding: 0;
   display: grid;
   gap: var(--space-3);
+  text-align: left;
 }
 
 .welcome-points li {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
-  align-items: baseline;
-  padding: var(--space-4);
-  background: var(--surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
-}
-
-.welcome-points li::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--muted);
-  transform: translateY(-1px);
-}
-
-.welcome-points li:nth-child(1)::before {
-  background: var(--amber);
-}
-
-.welcome-points li:nth-child(2)::before {
-  background: var(--soothe);
-}
-
-.welcome-points li:nth-child(3)::before {
-  background: var(--help);
-}
-
-.welcome-points strong {
-  display: block;
-  font-weight: var(--weight-heading);
-}
-
-.welcome-points span {
+  font-weight: var(--weight-medium);
   color: var(--ink-soft);
 }
 
-.welcome-points strong {
-  color: var(--ink);
+.welcome-points svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--soothe);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.welcome .actions .primary {
-  flex: 1;
-  min-height: 60px;
+.welcome-points svg.help {
+  stroke: var(--help);
+}
+
+.welcome .action-dock .primary {
+  min-height: 56px;
   font-size: 18px;
 }
 
@@ -1489,62 +1473,6 @@ p {
 /* ==========================================================================
    Direction D components (src/components). See docs/design/direction-d.md.
    ========================================================================== */
-
-/* Companion: the pebble. Decorative; bob and blink only when motion is allowed. */
-.companion {
-  flex: none;
-  display: block;
-  overflow: visible;
-}
-
-/*
- * The companion greets you when a screen opens, then rests: every animation ends within 5 s
- * (WCAG 2.2.2), and an even number of alternating runs lands back where it started.
- */
-.companion.animated .companion-body {
-  animation: companion-bob 2.4s ease-in-out 2 alternate both;
-  transform-origin: 50% 100%;
-  transform-box: fill-box;
-}
-
-.companion.animated .companion-eye {
-  animation: companion-blink 4.5s 1 both;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.companion.animated .companion-halo {
-  animation: companion-glow 2.4s ease-in-out 2 alternate both;
-}
-
-@keyframes companion-bob {
-  from {
-    transform: translateY(0) rotate(-2deg);
-  }
-  to {
-    transform: translateY(-5px) rotate(2deg);
-  }
-}
-
-@keyframes companion-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.1);
-  }
-}
-
-@keyframes companion-glow {
-  from {
-    opacity: 0.55;
-  }
-  to {
-    opacity: 1;
-  }
-}
 
 /* Speech bubble: points down-left towards the companion. */
 .bubble {

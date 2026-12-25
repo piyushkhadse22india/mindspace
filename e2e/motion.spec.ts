@@ -11,7 +11,7 @@ test('reduced motion: no animation runs on Welcome, Unload or Saved', async ({ p
     page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
 
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Put down what’s on your mind.' })).toBeVisible();
   expect(await running()).toBe(0);
 
   await page.getByRole('button', { name: 'Start' }).click();

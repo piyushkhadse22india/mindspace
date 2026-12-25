@@ -245,13 +245,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
   }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Put down what’s on your mind.' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Help now' })).toBeVisible();
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Start' }).click();
     await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'What’s on your mind?' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Welcome to Mindspace' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Put down what’s on your mind.' })).toHaveCount(
+      0,
+    );
   });
 }

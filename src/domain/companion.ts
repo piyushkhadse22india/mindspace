@@ -43,7 +43,7 @@ export function unloadGreeting(name: string | null, night: boolean): string | nu
   return night ? `${name}’s here.` : `Hey, it’s ${name}.`;
 }
 
-/** Welcome's greeting line, said before "Welcome to Mindspace". */
+/** Welcome's greeting line, said before "Put down what's on your mind." */
 export function welcomeGreeting(name: string | null): string | null {
   return name ? `Hi, I’m ${name}.` : null;
 }

@@ -11,12 +11,15 @@ import { MAX_DUMP_LENGTH, validateDumpText, type DumpSource } from '../../domain
 import { appendDictated, type DictationError } from '../../lib/speech';
 import { Companion, type CompanionMood } from '../../components/Companion';
 import { SpeechBubble } from '../../components/SpeechBubble';
+import { TouchCompanion } from '../../components/TouchCompanion';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { useDictation } from './useDictation';
 import { PlanCheckIn } from './PlanCheckIn';
 import { VoiceNotice } from './VoiceNotice';
 
 const DRAFT_SAVE_DELAY_MS = 400;
+/** The companion looks down at the words until this long after the last keystroke. */
+const WRITING_PAUSE_MS = 2_000;
 
 const DICTATION_ERRORS: Record<DictationError, string> = {
   'not-allowed': 'Microphone access is off. You can turn it on in your browser settings, or type.',
@@ -53,6 +56,7 @@ export function UnloadScreen({
   const greeting = quiet ? null : unloadGreeting(companionName ?? null, night);
   const [text, setText] = useState('');
   const [typed, setTyped] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
@@ -86,6 +90,21 @@ export function UnloadScreen({
   const [focusTick, setFocusTick] = useState(0);
   const micRef = useRef<HTMLButtonElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const writingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(writingTimer.current);
+    },
+    [],
+  );
+  const noteWriting = () => {
+    setWriting(true);
+    clearTimeout(writingTimer.current);
+    writingTimer.current = setTimeout(() => {
+      setWriting(false);
+    }, WRITING_PAUSE_MS);
+  };
 
   const mounted = useRef(false);
   useEffect(() => {
@@ -292,7 +311,14 @@ export function UnloadScreen({
   return (
     <section className="screen unload" aria-labelledby="unload-title">
       <div className="companion-row rise">
-        <Companion mood={night || quiet ? 'calm' : (checkInMood ?? 'idle')} animated />
+        {quiet ? (
+          <Companion mood="calm" />
+        ) : (
+          <TouchCompanion
+            mood={night ? 'calm' : (checkInMood ?? 'idle')}
+            listening={writing || dictation.listening}
+          />
+        )}
         <SpeechBubble className="unload-bubble">
           <h1 id="unload-title" ref={headingRef} tabIndex={-1}>
             {greeting && <span className="bubble-greeting">{greeting}</span>}
@@ -325,6 +351,7 @@ export function UnloadScreen({
             onChange={(e) => {
               setText(e.target.value);
               setTyped(true);
+              noteWriting();
               setBeforeShared(null);
               setCaptureNote('');
             }}

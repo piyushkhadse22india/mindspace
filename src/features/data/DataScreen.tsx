@@ -10,7 +10,7 @@ import { toDateTimeLocal } from '../../domain/plan';
 import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../lib/backupCrypto';
 import { downloadTextFile } from '../../lib/download';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
-import { HapticsSetting } from '../../components/HapticsSetting';
+import { ComfortSettings } from '../../components/ComfortSettings';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import { AppLockSettings } from '../lock/AppLockSettings';
 import { CompanionNameSetting } from './CompanionNameSetting';
@@ -56,7 +56,7 @@ export function DataScreen() {
         />
       </section>
 
-      <HapticsSetting />
+      <ComfortSettings />
       <AppLockSettings />
       <BackupSection />
       <RestoreSection />
