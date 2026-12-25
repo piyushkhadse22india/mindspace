@@ -1,9 +1,12 @@
 import type { OutcomeSummary } from '../data/thoughts';
+import { sootheBack, type SoothePlace } from '../domain/soothe';
 
 /** Where the person is inside Sort: a thought's card, or the step for its way out. */
 export interface SortAt {
   index: number;
   view: 'card' | 'step';
+  /** Which part of the Soothe step is open; absent on its first screen. */
+  soothe?: SoothePlace;
 }
 
 /** The main path through the app (specs M2, M4). Other views (History, Help) sit outside it. */
@@ -73,6 +76,8 @@ function back(state: Flow): Flow {
     case 'sort': {
       const { at } = state;
       if (!at) return state;
+      const soothe = at.view === 'step' && at.soothe ? sootheBack(at.soothe) : null;
+      if (soothe) return { ...state, at: { ...at, soothe } };
       if (at.view === 'step') return { ...state, at: { index: at.index, view: 'card' } };
       if (at.index > 0) return { ...state, at: { index: at.index - 1, view: 'card' } };
       return { screen: 'separate', dumpId: state.dumpId };

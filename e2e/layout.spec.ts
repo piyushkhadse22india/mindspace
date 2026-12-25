@@ -1,0 +1,152 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * The core flow on a short phone (ui-upgrade.md, R23): the finishing button is always in reach,
+ * every step opens at its top with Help now on screen, and nothing hides what is being typed.
+ */
+test.use({ viewport: { width: 360, height: 640 } });
+
+const WORRY = 'I keep going over what my manager said in the review on Friday afternoon.';
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
+});
+
+async function toCard(page: Page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('textbox').fill(WORRY);
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByRole('heading', { name: 'Thought 1 of 1' })).toBeVisible();
+}
+
+async function toStep(page: Page, answers: readonly string[], action: string) {
+  await toCard(page);
+  for (const name of answers) await page.getByRole('radio', { name, exact: true }).click();
+  await page.getByRole('button', { name: action }).click();
+  await expect(page.locator('#respond-title')).toBeFocused();
+}
+
+/** At the top, with Help now and the main button both whole on screen. */
+async function expectOpensAtTop(page: Page, where: string, main: string) {
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollTop), { message: where })
+    .toBe(0);
+  await expect(page.getByRole('button', { name: 'Help now' }), where).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: main, exact: true }), where).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+const scrollDown = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.scrollTop = 9999;
+  });
+
+test('every step and sub-step opens at the top', async ({ page }) => {
+  await toStep(page, ['No', 'Strong'], 'Soothe first');
+  await expectOpensAtTop(page, 'feeling', 'Skip this step');
+  await scrollDown(page);
+  await page.getByRole('button', { name: 'Not sure' }).click();
+  await expectOpensAtTop(page, 'the two choices', 'Skip this step');
+  await scrollDown(page);
+  await page.getByRole('button', { name: 'Breathe for a minute' }).click();
+  await expectOpensAtTop(page, 'breathing', 'Stop');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await scrollDown(page);
+  await page.getByRole('button', { name: 'Notice what’s around you' }).click();
+  await expectOpensAtTop(page, 'the first sense', 'Next');
+  for (let i = 0; i < 4; i++) {
+    await scrollDown(page);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText(`Step ${String(i + 2)} of 5`)).toBeVisible();
+    await expectOpensAtTop(page, `sense ${String(i + 2)}`, i === 3 ? 'Done' : 'Next');
+  }
+});
+
+for (const [name, answers, action, main] of [
+  ['Act', ['Yes', 'Now'], 'Act on it', 'Act on it'],
+  ['Plan', ['Yes', 'Later'], 'Plan it', 'Plan it'],
+  ['Release', ['No', 'Manageable'], 'Release it', 'Release it'],
+] as const) {
+  test(`${name} opens at the top and fits a short phone`, async ({ page }) => {
+    await toStep(page, answers, action);
+    await expectOpensAtTop(page, name, main);
+    const spare = await page.evaluate(
+      () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    );
+    expect(spare, 'nothing to scroll').toBeLessThanOrEqual(0);
+  });
+}
+
+test('with the keyboard open, the docked buttons never cover the field being typed in', async ({
+  page,
+}) => {
+  /** The line being typed is on screen, and no part of the field is behind the buttons. */
+  const uncovered = (selector: string) =>
+    page.locator(selector).evaluate((el) => {
+      const field = el.getBoundingClientRect();
+      const dock = document.querySelector('.action-dock')?.getBoundingClientRect();
+      const line = field.top + field.height / 2;
+      const hit = document.elementFromPoint(field.left + field.width / 2, line);
+      return dock !== undefined && dock.top >= field.bottom && hit === el;
+    });
+
+  await toStep(page, ['Yes', 'Now'], 'Act on it');
+  await page.getByRole('textbox').click();
+  // A keyboard takes about 300 px; the app's page shrinks to what is left.
+  await page.setViewportSize({ width: 360, height: 340 });
+  await page.getByRole('textbox').pressSequentially('Write one line');
+  expect(await uncovered('.respond .text-input'), 'Act').toBe(true);
+  await page.setViewportSize({ width: 360, height: 640 });
+
+  await page.goBack();
+  await page.getByRole('button', { name: 'Choose another way' }).click();
+  await page.getByRole('button', { name: /^Plan/ }).click();
+  await page.getByRole('radio', { name: 'Pick a time' }).click();
+  await page.locator('.custom-time input').focus();
+  await page.setViewportSize({ width: 360, height: 340 });
+  await page.locator('.custom-time input').press('ArrowUp');
+  expect(await uncovered('.custom-time input'), 'Plan').toBe(true);
+});
+
+for (const width of [320, 360, 380]) {
+  test(`feelings are never cut at ${String(width)} px, with wide text spacing too`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await toStep(page, ['No', 'Strong'], 'Soothe first');
+    for (const spaced of [false, true]) {
+      if (spaced) {
+        // The spacing WCAG 1.4.12 says must not lose any text.
+        await page.evaluate(() => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(
+            '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }',
+          );
+          document.adoptedStyleSheets = [sheet];
+        });
+      }
+      const chips = page.locator('.btn.feeling');
+      await expect(chips).toHaveCount(13);
+      const bad = await chips.evaluateAll((els) =>
+        els.flatMap((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = el.getBoundingClientRect();
+          const text = range.getBoundingClientRect();
+          const whole =
+            text.left >= box.left &&
+            text.right <= box.right &&
+            text.top >= box.top &&
+            text.bottom <= box.bottom &&
+            box.right <= document.documentElement.clientWidth;
+          const oneLine = range.getClientRects().length === 1;
+          return whole && oneLine && box.height >= 44 ? [] : [el.textContent];
+        }),
+      );
+      expect(bad, spaced ? 'with text spacing' : 'as designed').toEqual([]);
+    }
+  });
+}

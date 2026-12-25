@@ -5,7 +5,9 @@ import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
 import { deleteEverything } from '../data/history';
 import { getCompanionTouch } from '../data/settings';
+import type { Outcome } from '../domain/routing';
 import { hapticsEnabled, resetHapticsForTests } from '../lib/haptics';
+import { useWayOutLight } from '../lib/wayOutLight';
 import { Button } from './Button';
 import { Card } from './Card';
 import { ChoiceGroup, defaultColumns } from './ChoiceGroup';
@@ -63,9 +65,27 @@ describe('simple components', () => {
   });
 
   it('keeps the glow decorative', () => {
-    const { container } = render(<GlowBackdrop tone="lilac" />);
-    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-    expect(container.querySelector('svg')).toHaveClass('glow-backdrop', 'lilac');
+    const { container } = render(<GlowBackdrop tone="release" />);
+    expect(container.querySelector('.glow-backdrop')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.glow-light.lit')).toHaveAttribute('data-light', 'release');
+  });
+
+  it('lights the way out that is open, and goes back to amber after it', () => {
+    function Step({ outcome }: { outcome: Outcome | null }) {
+      useWayOutLight(outcome);
+      return null;
+    }
+    const lit = () => document.querySelector('.glow-light.lit')?.getAttribute('data-light');
+    render(<GlowBackdrop />);
+    expect(lit()).toBe('amber');
+    const step = render(<Step outcome="plan" />);
+    expect(lit()).toBe('plan');
+    step.rerender(<Step outcome="soothe" />);
+    expect(lit()).toBe('soothe');
+    // Every light stays on the page, so one can fade into the next.
+    expect(document.querySelectorAll('.glow-light')).toHaveLength(5);
+    step.unmount();
+    expect(lit()).toBe('amber');
   });
 
   it('maps Button variants onto the shared classes and defaults to type=button', () => {

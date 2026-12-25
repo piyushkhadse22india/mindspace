@@ -1,33 +1,28 @@
-import { useId } from 'react';
+import type { Outcome } from '../domain/routing';
+import { useCurrentLight } from '../lib/wayOutLight';
+
+export type GlowTone = 'amber' | Outcome;
+
+const TONES: readonly GlowTone[] = ['amber', 'act', 'plan', 'soothe', 'release'];
 
 interface Props {
-  /** Amber for most screens; lilac for Release. */
-  tone?: 'amber' | 'lilac';
+  /** Defaults to the light of the way out that is open, or amber when none is. */
+  tone?: GlowTone;
 }
 
 /**
- * One soft light source in the corner of the night ground. Purely decorative: fixed behind
- * all content, hidden from assistive technology, and never intercepting a tap.
+ * One soft light source behind the night ground: amber in the corner, or low and centred in the
+ * colour of the way out that is open. All of them are always here, so one can fade into the next.
+ * Purely decorative: behind all content, hidden from assistive technology, never taking a tap.
  */
-export function GlowBackdrop({ tone = 'amber' }: Props) {
-  const id = useId();
-  const inner = tone === 'amber' ? '#ffd48a' : '#cbbcff';
-  const outer = tone === 'amber' ? '#4c7fa8' : '#0f2233';
+export function GlowBackdrop({ tone }: Props) {
+  const open = useCurrentLight();
+  const lit = tone ?? open ?? 'amber';
   return (
-    <svg
-      className={`glow-backdrop ${tone}`}
-      viewBox="0 0 400 400"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        <radialGradient id={id} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={inner} stopOpacity={tone === 'amber' ? 0.4 : 0.3} />
-          <stop offset="60%" stopColor={outer} stopOpacity={tone === 'amber' ? 0.14 : 0} />
-          <stop offset="100%" stopColor="#0f2233" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="200" cy="200" r="200" fill={`url(#${id})`} />
-    </svg>
+    <div className="glow-backdrop" data-tone={lit} aria-hidden="true">
+      {TONES.map((t) => (
+        <span key={t} className={t === lit ? 'glow-light lit' : 'glow-light'} data-light={t} />
+      ))}
+    </div>
   );
 }

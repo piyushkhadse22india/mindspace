@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
 import { saveResponse } from '../../data/responses';
 import { chooseOutcome, getThoughts, saveThoughts } from '../../data/thoughts';
+import { OUTCOMES } from '../../domain/routing';
 import { SortScreen, SUGGESTION_MOOD } from './SortScreen';
 
 /** Holds `at` the way the app's flow does, so cards and steps move as they do in the app. */
@@ -54,19 +55,26 @@ describe('Sort (Direction D)', () => {
   });
 
   it.each([
-    ['Yes', 'Now', 'Act', 'happy'],
-    ['Yes', 'Later', 'Plan', 'curious'],
-    ['No', 'Strong', 'Soothe', 'calm'],
-    ['No', 'Manageable', 'Release', 'calm'],
-  ])('%s + %s suggests %s on its colour, with the companion %s', async (q1, q2, label, mood) => {
-    const user = userEvent.setup();
-    await renderSort();
-    await user.click(screen.getByRole('radio', { name: q1 }));
-    await user.click(screen.getByRole('radio', { name: q2 }));
-    const card = screen.getByRole('heading', { name: `Try: ${label}` }).closest('section');
-    expect(card).toHaveClass('filled', `outcome-${label.toLowerCase()}`);
-    expect(card?.querySelector('svg.companion')).toHaveAttribute('data-mood', mood);
-  });
+    ['Yes', 'Now', 'act', 'Do one small step now', 'happy'],
+    ['Yes', 'Later', 'plan', 'Park it for later', 'curious'],
+    ['No', 'Strong', 'soothe', 'Calm your body first', 'calm'],
+    ['No', 'Manageable', 'release', 'Step back and let it rest', 'calm'],
+  ] as const)(
+    '%s + %s suggests %s: what it gives you as the headline, its colour, its companion',
+    async (q1, q2, outcome, headline, mood) => {
+      const user = userEvent.setup();
+      await renderSort();
+      await user.click(screen.getByRole('radio', { name: q1 }));
+      await user.click(screen.getByRole('radio', { name: q2 }));
+      const { label } = OUTCOMES[outcome];
+      const card = screen.getByRole('region', { name: `${label} ${headline}` });
+      expect(within(card).getByRole('heading', { name: headline })).toBeInTheDocument();
+      expect(card).toHaveClass('filled', `outcome-${outcome}`);
+      // On its own dark ground, so it never fades into the card.
+      const companion = card.querySelector('.suggestion-companion svg.companion');
+      expect(companion).toHaveAttribute('data-mood', mood);
+    },
+  );
 
   it('maps every way out to a companion mood that is never playful for Soothe or Release', () => {
     expect(SUGGESTION_MOOD).toEqual({
@@ -89,6 +97,60 @@ describe('Sort (Direction D)', () => {
   });
 });
 
+describe('Sort: answered questions fold away', () => {
+  const answerBoth = async (
+    user: ReturnType<typeof userEvent.setup>,
+    first: string,
+    then: string,
+  ) => {
+    await user.click(screen.getByRole('radio', { name: first }));
+    await user.click(screen.getByRole('radio', { name: then }));
+  };
+
+  it('into one row with the answers and "Change", with focus on it', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    await user.click(screen.getByRole('radio', { name: 'A little' }));
+    expect(screen.queryByRole('button', { name: 'Change your answers' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByText('A little · Later')).toBeInTheDocument();
+    // The answered radio is gone, so focus goes to what took its place (A11Y-2).
+    const change = screen.getByRole('button', { name: 'Change your answers' });
+    expect(change).toHaveFocus();
+    expect(change).toHaveTextContent(/^Change$/);
+  });
+
+  it('"Change" reopens them with the answers still in, on the first one', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    await answerBoth(user, 'Yes', 'Now');
+    await user.click(screen.getByRole('button', { name: 'Change your answers' }));
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Yes' })).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Now' })).toBeChecked();
+
+    // A new first answer waits for the second, so arrowing through never folds them early.
+    await user.click(screen.getByRole('radio', { name: 'A little' }));
+    expect(screen.getByRole('radio', { name: 'Now' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Later' }));
+    expect(screen.getByText('A little · Later')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Park it for later' })).toBeInTheDocument();
+  });
+
+  it('an answer that asks another second question waits for it', async () => {
+    const user = userEvent.setup();
+    await renderSort();
+    await answerBoth(user, 'Yes', 'Now');
+    await user.click(screen.getByRole('button', { name: 'Change your answers' }));
+    await user.click(screen.getByRole('radio', { name: 'No' }));
+    expect(screen.queryByRole('heading', { name: 'Do one small step now' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Manageable' }));
+    expect(screen.getByText('No · Manageable')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Step back and let it rest' })).toBeInTheDocument();
+  });
+});
+
 describe('Sort: suggestion and choices', () => {
   it('announces the suggestion through a status that exists before it (A11Y-5)', async () => {
     const user = userEvent.setup();
@@ -98,10 +160,10 @@ describe('Sort: suggestion and choices', () => {
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('radio', { name: 'Later' }));
     expect(screen.getByRole('status')).toBe(status);
-    expect(status).toHaveTextContent('Suggestion: Plan. Park it with a time to deal with it.');
+    expect(status).toHaveTextContent('Suggestion: Plan. Park it for later.');
     // The card itself is no longer a live region full of buttons.
     expect(
-      screen.getByRole('heading', { name: 'Try: Plan' }).closest('section'),
+      screen.getByRole('heading', { name: 'Park it for later' }).closest('section'),
     ).not.toHaveAttribute('aria-live');
   });
 
@@ -110,9 +172,10 @@ describe('Sort: suggestion and choices', () => {
     await renderSort();
     await user.click(screen.getByRole('radio', { name: 'No' }));
     await user.click(screen.getByRole('radio', { name: 'Strong' }));
-    const card = screen.getByRole('heading', { name: 'Try: Soothe' }).closest('section');
-    const labels = [...(card?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
-    expect(labels).toEqual(['Soothe first', 'Choose another way']);
+    const buttons = [...document.querySelectorAll('.action-dock button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Soothe first', 'Choose another way']);
+    expect(buttons[0]).toHaveClass('primary');
+    expect(buttons[1]).toHaveClass('link');
   });
 
   it('moves focus to the list and back, and a new answer shows the new suggestion (A11Y-2, QA-8)', async () => {
@@ -123,12 +186,13 @@ describe('Sort: suggestion and choices', () => {
     await user.click(screen.getByRole('button', { name: 'Choose another way' }));
     expect(screen.getByRole('heading', { name: 'Which way out fits?' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back to the suggestion' }));
-    expect(screen.getByRole('heading', { name: 'Try: Act' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Do one small step now' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'Choose another way' }));
+    await user.click(screen.getByRole('button', { name: 'Change your answers' }));
     await user.click(screen.getByRole('radio', { name: 'Later' }));
     expect(screen.queryByRole('heading', { name: 'Which way out fits?' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Park it for later' })).toBeInTheDocument();
   });
 
   it('a double tap on the suggested action chooses once and opens one step (QA-2)', async () => {
@@ -143,7 +207,7 @@ describe('Sort: suggestion and choices', () => {
     expect(second?.outcome).toBeNull();
   });
 
-  it('Back shows the way out already chosen, with Continue and Change (QA-8)', async () => {
+  it('Back shows the way out already chosen, with Continue and another way (QA-8)', async () => {
     const user = userEvent.setup();
     await renderSort();
     await user.click(screen.getByRole('radio', { name: 'No' }));
@@ -155,7 +219,7 @@ describe('Sort: suggestion and choices', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back to the previous thought' }));
     expect(await screen.findByRole('heading', { name: 'You chose: Act' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Try: Soothe' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Calm your body first' })).toBeNull();
     expect(screen.getByText('Done for now.')).toBeInTheDocument();
 
     // Continue goes past a finished thought to the next open one.
@@ -163,8 +227,10 @@ describe('Sort: suggestion and choices', () => {
     expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Back to the previous thought' }));
-    await user.click(await screen.findByRole('button', { name: 'Change' }));
-    expect(screen.getByRole('heading', { name: 'Try: Soothe' })).toHaveFocus();
+    await user.click(await screen.findByRole('button', { name: 'Choose another way' }));
+    expect(screen.getByRole('heading', { name: 'Which way out fits?' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Back to the suggestion' }));
+    expect(screen.getByRole('heading', { name: 'Calm your body first' })).toHaveFocus();
   });
 });
 

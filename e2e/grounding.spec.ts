@@ -26,8 +26,11 @@ async function toSoothe(page: Page) {
   await page.getByRole('radio', { name: 'No', exact: true }).click();
   await page.getByRole('radio', { name: 'Strong', exact: true }).click();
   await page.getByRole('button', { name: 'Soothe first' }).click();
-  await expect(page.getByRole('heading', { name: 'Name it, then settle' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What are you feeling?' })).toBeVisible();
 }
+
+const CHOICES = 'Now let your body settle';
+const NOTICE = 'Notice what’s around you';
 
 const STEPS = [
   '5 things you can see',
@@ -37,7 +40,7 @@ const STEPS = [
   '1 thing you can taste',
 ] as const;
 
-test('ground yourself: all five steps, accessible, offline, then shown in History', async ({
+test('notice what’s around you: all five steps, accessible, offline, then shown in History', async ({
   page,
   context,
 }) => {
@@ -48,11 +51,13 @@ test('ground yourself: all five steps, accessible, offline, then shown in Histor
   });
 
   await toSoothe(page);
-  await page.getByRole('radio', { name: 'Anxious' }).click();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Anxious' }).click();
+  await expect(page.getByRole('heading', { name: CHOICES })).toBeFocused();
   await expectAccessible(page);
   // Grounding needs no network at all.
   await context.setOffline(true);
-  await page.getByRole('button', { name: 'Ground yourself' }).click();
+  await page.getByRole('button', { name: NOTICE }).click();
 
   for (const [i, title] of STEPS.entries()) {
     const heading = page.getByRole('heading', { name: title });
@@ -82,9 +87,11 @@ test('ground yourself: all five steps, accessible, offline, then shown in Histor
   expect(errors).toEqual([]);
 });
 
-test('ground yourself by keyboard alone; Stop ends early and is not counted', async ({ page }) => {
+test('by keyboard alone; Stop returns to the choices and is not counted', async ({ page }) => {
   await toSoothe(page);
-  await page.getByRole('button', { name: 'Ground yourself' }).focus();
+  await page.getByRole('button', { name: 'Not sure' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: NOTICE }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: STEPS[0] })).toBeFocused();
   // From the heading, Tab reaches the dots, then Next.
@@ -100,6 +107,9 @@ test('ground yourself by keyboard alone; Stop ends early and is not counted', as
   await expect(page.getByRole('heading', { name: STEPS[1] })).toBeFocused();
   await page.getByRole('button', { name: 'Stop' }).focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: CHOICES })).toBeFocused();
+  await page.getByRole('button', { name: 'Finish here' }).focus();
+  await page.keyboard.press('Enter');
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   await page.getByRole('button', { name: 'History' }).click();
@@ -111,7 +121,8 @@ test('ground yourself by keyboard alone; Stop ends early and is not counted', as
 test('reduced motion: nothing animates while grounding', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await toSoothe(page);
-  await page.getByRole('button', { name: 'Ground yourself' }).click();
+  await page.getByRole('button', { name: 'Not sure' }).click();
+  await page.getByRole('button', { name: NOTICE }).click();
   await expect(page.getByRole('heading', { name: STEPS[0] })).toBeFocused();
   await page.getByRole('button', { name: 'Thing 2' }).click();
   await page.getByRole('button', { name: 'Skip this one' }).click();
@@ -120,4 +131,47 @@ test('reduced motion: nothing animates while grounding', async ({ page }) => {
     () => document.getAnimations().filter((a) => a.playState === 'running').length,
   );
   expect(running).toBe(0);
+});
+
+test('the browser’s Back from either exercise returns to the two choices', async ({ page }) => {
+  await toSoothe(page);
+  await page.getByRole('button', { name: 'Sad', exact: true }).click();
+  for (const exercise of ['Breathe for a minute', NOTICE]) {
+    await page.getByRole('button', { name: exercise }).click();
+    await expect(page.getByRole('heading', { name: CHOICES })).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: CHOICES })).toBeFocused();
+  }
+  // Help now comes back to where the person was, with the feeling still named.
+  await page.getByRole('button', { name: 'Help now' }).click();
+  await page.getByRole('button', { name: 'Back to Mindspace' }).click();
+  await expect(page.getByText(/^Feeling sad\./)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: 'Sad', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'You chose: Soothe' })).toBeVisible();
+});
+
+test('contrast themes: a marked dot is told apart by its fill, not only its shadow', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await toSoothe(page);
+  await page.getByRole('button', { name: 'Not sure' }).click();
+  await page.getByRole('button', { name: NOTICE }).click();
+  await page.getByRole('button', { name: 'Thing 1' }).click();
+  const dot = (n: number) =>
+    page
+      .getByRole('button', { name: `Thing ${String(n)}` })
+      .locator('span')
+      .evaluate((el) => {
+        const { backgroundColor, borderTopWidth, borderTopStyle } = getComputedStyle(el);
+        return { backgroundColor, edge: `${borderTopWidth} ${borderTopStyle}` };
+      });
+  expect((await dot(1)).edge).toBe('2px solid');
+  expect((await dot(2)).edge).toBe('2px solid');
+  expect((await dot(1)).backgroundColor).not.toBe((await dot(2)).backgroundColor);
 });

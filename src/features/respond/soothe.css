@@ -3,67 +3,268 @@
    Uses only the foundation tokens in src/styles/global.css. See docs/design/direction-d.md.
    ========================================================================== */
 
-/* ---------- Two equal choices: breathe or ground ---------- */
-.settle {
-  display: grid;
-  gap: var(--space-3);
+/* ---------- What are you feeling?: one tap, whole words ---------- */
+/* Chips take the width of their word and wrap onto the next line, so no word is ever cut, even
+   with extra letter spacing on a 320 px screen (WCAG 1.4.12). */
+.feelings {
+  flex: 1 0 auto;
+  align-content: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px var(--space-2);
+}
+
+.btn.feeling {
+  --ledge-size: 4px;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.btn.feeling[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: 0 var(--ledge-size) 0 var(--primary-ledge);
+}
+
+/* "Not sure" is an answer too, only a quieter one. */
+.btn.feeling.unsure {
+  background: none;
+  color: var(--ink-soft);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+
+/* ---------- Two equal choices: breathe, or notice what's around you ---------- */
+.soothe-settle .step-body {
+  justify-content: center;
+}
+
+.settle-companion {
+  align-self: center;
+}
+
+/* On a short phone the words and the choices need the room. */
+@media (max-height: 719px) {
+  .settle-companion {
+    display: none;
+  }
+}
+
+/* Narrow: the question keeps to one line; the pebble comes on the next screen. */
+@media (max-width: 460px) {
+  .soothe-feelings .step-companion {
+    display: none;
+  }
 }
 
 .settle-q {
+  text-align: center;
+  font-size: var(--text-lg);
   font-weight: var(--weight-strong);
   color: var(--ink-soft);
 }
 
-/* Both choices share one look (the Soothe fill, dark ink, a ledge), so neither reads as the
-   default. Two lines: the choice, then what it is. */
-.btn.settle-choice {
-  --on-fill: #1a1420;
-  width: 100%;
-  white-space: normal;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  text-align: left;
-  /* Fill the line before wrapping: balance splits the short description oddly. */
-  text-wrap: pretty;
-  background: var(--soothe);
-  color: var(--on-fill);
-  box-shadow: 0 var(--ledge-size) 0 rgba(0, 0, 0, 0.35);
+.settle {
+  display: grid;
+  gap: var(--space-4);
 }
 
-.btn.settle-choice strong {
+/* Both choices share one look, so neither reads as the default. */
+.btn.settle-choice {
+  justify-content: flex-start;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 112px;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  text-align: left;
+}
+
+.settle-art {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.settle-art .art-ground {
+  fill: var(--bg);
+}
+
+.settle-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settle-words strong {
   font-size: var(--text-lg);
   font-weight: var(--weight-heading);
-  color: var(--on-fill);
 }
 
-.btn.settle-choice span {
+.settle-words span {
   font-weight: var(--weight-medium);
-  color: var(--on-fill);
+  color: var(--ink-soft);
 }
 
-.btn.settle-choice:active:not(:disabled) {
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+.settle-words .phrase {
+  white-space: nowrap;
 }
 
-.btn.settle-choice:focus-visible {
-  outline-color: var(--focus);
+/* ---------- Breathing: the companion breathes with you ---------- */
+/* One calm, centred column (UX-20). */
+.breathing .step-body {
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.breath-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 320px, max(240px, 46vh));
+  aspect-ratio: 1;
+}
+
+.breath-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(143 224 201 / 45%), rgb(143 224 201 / 0%));
+  transform: scale(0.7);
+}
+
+.breath-progress {
+  position: absolute;
+  inset: 0;
+}
+
+.breath-ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.breath-ring circle {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.breath-ring-track {
+  stroke: rgb(143 224 201 / 16%);
+}
+
+.breath-ring-fill {
+  stroke: var(--soothe);
+  transition: stroke-dashoffset 250ms linear;
+}
+
+.breath-companion {
+  position: relative;
+  display: grid;
+  place-items: center;
+  transform: scale(0.84);
+}
+
+/* Animations, not transitions: they run from the very first breath. */
+.breath-glow.in {
+  animation: glow-in 4s ease-in-out both;
+}
+
+.breath-glow.out {
+  animation: glow-out 6s ease-in-out both;
+}
+
+.breath-companion.in {
+  animation: breathe-in 4s ease-in-out both;
+}
+
+.breath-companion.out {
+  animation: breathe-out 6s ease-in-out both;
+}
+
+@keyframes breathe-in {
+  from {
+    transform: scale(0.84);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes breathe-out {
+  from {
+    transform: scale(1.1);
+  }
+  to {
+    transform: scale(0.84);
+  }
+}
+
+@keyframes glow-in {
+  from {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes glow-out {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.7);
+  }
+}
+
+.breathing .breath-cue {
+  font-size: 28px;
+  line-height: 1.3;
+  color: var(--soothe);
+}
+
+/* Reduced motion: words only. The companion and its glow keep one size (A11Y-14). */
+@media (prefers-reduced-motion: reduce) {
+  .breath-glow,
+  .breath-companion {
+    transform: none;
+  }
 }
 
 /* ---------- Grounding: one sense per screen ---------- */
+.grounding .step-body {
+  gap: var(--space-4);
+}
+
 .grounding .ground-progress {
   margin: 0;
   font-weight: var(--weight-strong);
 }
 
+.ground-focus {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: var(--space-4);
+}
+
+.ground-count {
+  display: grid;
+  gap: var(--space-2);
+}
+
 /* The count is the focal point, like the companion while breathing. Decorative: the heading
    carries the number for screen readers. */
 .grounding .ground-number {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   text-align: center;
-  font-size: clamp(88px, 28vw, 128px);
+  font-size: clamp(88px, 20vh, 184px);
   font-weight: var(--weight-heading);
   line-height: 1;
   color: var(--soothe);
@@ -124,15 +325,28 @@
   transform: translateY(2px);
 }
 
-.grounding .step-actions {
-  align-self: center;
-  width: min(100%, 360px);
+.dock-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--space-5);
 }
 
-.grounding .step-actions .btn.link.ground-stop {
+.dock-links .btn.link {
   align-self: center;
-  width: auto;
-  text-align: center;
+  padding-inline: var(--space-2);
+}
+
+/* Contrast themes drop fills and shadows, which is all these dots are made of. */
+@media (forced-colors: active) {
+  .ground-dot span {
+    border: 2px solid ButtonText;
+  }
+
+  .ground-dot[aria-pressed='true'] span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

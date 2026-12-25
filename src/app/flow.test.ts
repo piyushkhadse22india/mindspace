@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SoothePlace } from '../domain/soothe';
 import { flowReducer, initialFlow, isInSession, isPlainScreen, type Flow } from './flow';
 
 const summary = { act: 1, plan: 0, soothe: 0, release: 0 };
@@ -147,6 +148,27 @@ describe('flowReducer', () => {
     expect(flowReducer(initialFlow, { type: 'back' })).toBe(initialFlow);
     const loading: Flow = { screen: 'sort', dumpId: 5, at: null };
     expect(flowReducer(loading, { type: 'back' })).toBe(loading);
+  });
+
+  it('steps back inside Soothe first: exercise, the two choices, the feeling, then the card', () => {
+    const soothe: SoothePlace = {
+      stage: 'breathing',
+      feeling: 'sad',
+      breathed: false,
+      grounded: null,
+    };
+    const breathing: Flow = { screen: 'sort', dumpId: 5, at: { index: 0, view: 'step', soothe } };
+    const settle = flowReducer(breathing, { type: 'back' });
+    expect(settle).toMatchObject({
+      at: { index: 0, view: 'step', soothe: { ...soothe, stage: 'settle' } },
+    });
+    const feeling = flowReducer(settle, { type: 'back' });
+    expect(feeling).toMatchObject({ at: { soothe: { stage: 'feeling', feeling: 'sad' } } });
+    expect(flowReducer(feeling, { type: 'back' })).toEqual({
+      screen: 'sort',
+      dumpId: 5,
+      at: { index: 0, view: 'card' },
+    });
   });
 
   it('knows which screens are a session and which stay plain', () => {

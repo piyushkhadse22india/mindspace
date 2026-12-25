@@ -49,7 +49,7 @@ describe('App: unload flow', () => {
     await expectFocus(await screen.findByRole('heading', { name: 'Thought 1 of 2' }));
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('radio', { name: 'Later' }));
-    expect(screen.getByRole('heading', { name: 'Try: Plan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Park it for later' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Plan it' }));
     await expectFocus(await screen.findByRole('heading', { name: 'Park it with a time' }));
     await user.click(screen.getByRole('button', { name: 'Skip this step' }));
@@ -58,7 +58,7 @@ describe('App: unload flow', () => {
     expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'No' }));
     await user.click(screen.getByRole('radio', { name: 'Manageable' }));
-    expect(screen.getByRole('heading', { name: 'Try: Release' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Step back and let it rest' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Choose another way' }));
     await user.click(screen.getByRole('button', { name: /Act/ }));
     await user.type(
@@ -170,7 +170,7 @@ describe('App: unload flow', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back to the previous thought' }));
     expect(await screen.findByRole('heading', { name: 'Thought 1 of 2' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'A little' })).toBeChecked();
+    expect(screen.getByText('A little · Now')).toBeInTheDocument();
 
     unmount();
     render(<App />);
@@ -187,11 +187,12 @@ describe('App: unload flow', () => {
     await user.click(await screen.findByRole('button', { name: 'Looks right' }));
     await user.click(await screen.findByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('radio', { name: 'Later' }));
+    await user.click(screen.getByRole('button', { name: 'Change your answers' }));
     await user.click(screen.getByRole('radio', { name: 'No' }));
     expect(
       screen.getByRole('group', { name: 'How strong is the feeling right now?' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /^Try:/ })).toBeNull();
+    expect(document.querySelector('.suggestion')).toBeNull();
   });
 
   it('restores an unsent draft', async () => {

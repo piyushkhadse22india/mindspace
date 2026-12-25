@@ -1512,23 +1512,85 @@ p {
   transition: width var(--duration-slow) var(--ease-out);
 }
 
-/* Glow backdrop: one soft light source, top right. Behind everything, never interactive. */
+/* Glow backdrop: one soft light source. Behind everything, never interactive. */
 .glow-backdrop {
   position: fixed;
-  top: -200px;
-  right: -250px;
-  width: 560px;
-  height: 560px;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: -1;
 }
 
-.glow-backdrop.lilac {
-  left: -110px;
-  right: auto;
-  top: -330px;
-  width: 600px;
-  height: 600px;
+/* Every light is always here, so one fades into the next (at once with reduced motion). */
+.glow-light {
+  position: absolute;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-slow) linear,
+    visibility var(--duration-slow) linear;
+}
+
+.glow-light.lit {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* The usual light, in the top right corner. */
+.glow-light[data-light='amber'] {
+  top: -200px;
+  right: -250px;
+  width: 560px;
+  height: 560px;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 212 138 / 40%),
+    rgb(76 127 168 / 14%) 60%,
+    rgb(15 34 51 / 0%)
+  );
+}
+
+/*
+ * A way out's own light: low and centred. It is only as strong as the quietest text allows, by day
+ * and by night (4.5:1; e2e/light.spec.ts measures the pixels). Act's is a deeper amber than its
+ * card: the card's own colour turns grey when it is thinned over night blue.
+ */
+.glow-light:not([data-light='amber']) {
+  inset: 0;
+  background: radial-gradient(
+    max(420px, 60vw) min(420px, 48vh) at 50% var(--centre, 76%),
+    rgb(var(--light) / var(--strength)),
+    rgb(var(--light) / calc(var(--strength) * 0.55)) 45%,
+    rgb(var(--light) / 0%)
+  );
+}
+
+.glow-light[data-light='act'] {
+  --light: 255 150 50;
+  --strength: 26%;
+}
+
+.glow-light[data-light='plan'] {
+  --light: 140 176 255;
+  --strength: 22%;
+}
+
+.glow-light[data-light='soothe'] {
+  --light: 130 224 198;
+  --strength: 19%;
+}
+
+.glow-light[data-light='release'] {
+  --light: 190 170 255;
+  --strength: 26%;
+  /* Behind the horizon of its night stream. */
+  --centre: 58%;
+}
+
+@media (forced-colors: active) {
+  .glow-backdrop {
+    display: none;
+  }
 }
 
 /* ---------- Motion utilities ---------- */

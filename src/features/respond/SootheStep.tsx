@@ -1,95 +1,208 @@
-import { useId, useRef, useState } from 'react';
-import { ChoiceGroup } from '../../components/ChoiceGroup';
-import { Companion } from '../../components/Companion';
+import { Fragment, useId, useRef, useState } from 'react';
+import { TouchCompanion } from '../../components/TouchCompanion';
 import { saveResponse } from '../../data/responses';
-import { breathingState } from '../../domain/breathing';
 import { FEELINGS, type Feeling } from '../../domain/feelings';
-import { useElapsed } from '../../lib/useElapsed';
+import {
+  hasSootheResult,
+  sootheResult,
+  startExercise,
+  type SoothePlace,
+  type SootheStage,
+} from '../../domain/soothe';
+import { tap } from '../../lib/haptics';
+import { Breathing } from './Breathing';
 import { Grounding } from './Grounding';
-import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
+import { SAVE_ERROR, SAVE_ERROR_NO_SKIP, SkipStep, StepLayout, type StepError } from './StepLayout';
 import './soothe.css';
 
-const FEELING_OPTIONS = FEELINGS.map((f) => ({
-  value: f,
-  label: f.charAt(0).toUpperCase() + f.slice(1),
-}));
+const capitalised = (f: Feeling) => f.charAt(0).toUpperCase() + f.slice(1);
 
 interface Props {
   thoughtId: number;
   thought: string;
+  /** Kept in the flow, so the browser's Back and Help now know where the person is. */
+  place: SoothePlace;
+  onPlace: (place: SoothePlace) => void;
   onDone: () => void;
   onSkip: () => void;
 }
 
-type Stage = 'feeling' | 'breathing' | 'grounding';
-
 /**
- * Soothe: name the feeling (optional), then one of two equal ways to settle: a minute of paced
- * breathing, or 5-4-3-2-1 grounding (F3). Finishing or stopping either one saves the response.
+ * Soothe in two small screens: name the feeling (optional, one tap), then one of two equal ways to
+ * settle: a minute of paced breathing, or 5-4-3-2-1 grounding (F3). Finishing either one saves and
+ * moves on; stopping comes back to the two choices, where the person can finish or skip.
  */
-export function SootheStep({ thoughtId, thought, onDone, onSkip }: Props) {
-  const [stage, setStage] = useState<Stage>('feeling');
-  const [feeling, setFeeling] = useState<Feeling | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const ids = useId();
-  // A double tap on Stop, Done or Continue saves once and moves on once (QA-2).
+export function SootheStep({ thoughtId, thought, place, onPlace, onDone, onSkip }: Props) {
+  const [failure, setFailure] = useState({ stage: place.stage, attempt: 0 });
+  // A double tap saves once and moves on once (QA-2).
   const busy = useRef(false);
 
-  const finish = async (result: { breathed: boolean | null; grounded: boolean | null }) => {
+  const go = (next: SoothePlace) => {
+    setFailure({ stage: next.stage, attempt: 0 });
+    onPlace(next);
+  };
+  const finish = async (result: SoothePlace) => {
     if (busy.current) return;
     busy.current = true;
     try {
-      await saveResponse(thoughtId, { kind: 'soothe', feeling, ...result });
+      await saveResponse(thoughtId, { kind: 'soothe', ...sootheResult(result) });
       onDone();
     } catch {
       busy.current = false;
-      setError(SAVE_ERROR);
+      setFailure((f) => ({ stage: place.stage, attempt: f.attempt + 1 }));
     }
   };
+  const errorOn = (stage: SootheStage, message: string): StepError | null =>
+    failure.stage === stage && failure.attempt > 0 ? { message, attempt: failure.attempt } : null;
+  const stop = () => {
+    go({ ...place, stage: 'settle' });
+  };
 
-  if (stage === 'breathing') {
-    return (
-      <Breathing error={error} onFinish={(breathed) => void finish({ breathed, grounded: null })} />
-    );
+  switch (place.stage) {
+    case 'feeling':
+      return (
+        <FeelingScreen
+          thought={thought}
+          chosen={place.feeling}
+          onChoose={(feeling) => {
+            go({ ...place, stage: 'settle', feeling });
+          }}
+          onSkip={onSkip}
+        />
+      );
+    case 'settle':
+      return (
+        <SettleScreen
+          place={place}
+          error={errorOn('settle', SAVE_ERROR)}
+          onStart={(exercise) => {
+            go(startExercise(place, exercise));
+          }}
+          onFinish={() => void finish(place)}
+          onSkip={onSkip}
+        />
+      );
+    case 'breathing':
+      return (
+        <Breathing
+          error={errorOn('breathing', SAVE_ERROR_NO_SKIP)}
+          onMinute={() => {
+            onPlace({ ...place, breathed: true });
+          }}
+          onContinue={() => void finish({ ...place, breathed: true })}
+          onStop={stop}
+        />
+      );
+    case 'grounding':
+      return (
+        <Grounding
+          error={errorOn('grounding', SAVE_ERROR_NO_SKIP)}
+          onFinish={(grounded) => void finish({ ...place, grounded })}
+          onStop={stop}
+        />
+      );
   }
-  if (stage === 'grounding') {
-    return (
-      <Grounding error={error} onFinish={(grounded) => void finish({ breathed: null, grounded })} />
-    );
-  }
+}
 
+interface FeelingProps {
+  thought: string;
+  chosen: Feeling | null;
+  /** null: "Not sure". */
+  onChoose: (feeling: Feeling | null) => void;
+  onSkip: () => void;
+}
+
+/** One tap moves on, so these are buttons: a radio would jump away while arrowing through it. */
+function FeelingScreen({ thought, chosen, onChoose, onSkip }: FeelingProps) {
   return (
     <StepLayout
-      title="Name it, then settle"
+      title="What are you feeling?"
       thought={thought}
-      error={error}
       outcome="soothe"
       companion="calm"
       className="soothe-feelings"
+      actions={<SkipStep onSkip={onSkip} />}
     >
-      <ChoiceGroup
-        legend="What are you feeling?"
-        options={FEELING_OPTIONS}
-        value={feeling}
-        onChange={setFeeling}
-        columns={3}
-      />
-      {/* Two equal choices: same size, same colour, neither is the default. */}
+      <div className="feelings" role="group" aria-labelledby="respond-title">
+        {FEELINGS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            className="btn feeling"
+            aria-pressed={chosen === f}
+            onClick={() => {
+              tap();
+              onChoose(f);
+            }}
+          >
+            {capitalised(f)}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="btn feeling unsure"
+          onClick={() => {
+            tap();
+            onChoose(null);
+          }}
+        >
+          Not sure
+        </button>
+      </div>
+    </StepLayout>
+  );
+}
+
+interface SettleProps {
+  place: SoothePlace;
+  error: StepError | null;
+  onStart: (exercise: 'breathing' | 'grounding') => void;
+  onFinish: () => void;
+  onSkip: () => void;
+}
+
+/** Two equal choices: same size, same colour, neither is the default. */
+function SettleScreen({ place, error, onStart, onFinish, onSkip }: SettleProps) {
+  const ids = useId();
+  const tried = place.breathed !== null || place.grounded !== null;
+  return (
+    <StepLayout
+      title="Now let your body settle"
+      error={error}
+      outcome="soothe"
+      className="soothe-settle"
+      actions={
+        <>
+          {hasSootheResult(place) && (
+            <button type="button" className={tried ? 'btn primary' : 'btn'} onClick={onFinish}>
+              Finish here
+            </button>
+          )}
+          <SkipStep onSkip={onSkip} />
+        </>
+      }
+    >
+      <div className="settle-companion">
+        <TouchCompanion mood="calm" size={120} />
+      </div>
+      <p id={`${ids}-q`} className="settle-q">
+        {place.feeling ? `Feeling ${place.feeling}. ` : ''}Pick whichever sounds easier.
+      </p>
       <div className="settle" role="group" aria-labelledby={`${ids}-q`}>
-        <p id={`${ids}-q`} className="settle-q">
-          Naming it is optional. Then choose one:
-        </p>
         <button
           type="button"
           className="btn settle-choice"
           aria-describedby={`${ids}-breathe`}
           onClick={() => {
-            setStage('breathing');
+            onStart('breathing');
           }}
         >
-          <strong>Breathe for a minute</strong>
-          <span id={`${ids}-breathe`} aria-hidden="true">
-            Slow breaths: in for 4, out for 6.
+          <BreatheArt />
+          <span className="settle-words">
+            <strong>Breathe for a minute</strong>
+            <span id={`${ids}-breathe`} aria-hidden="true">
+              <Phrases of={['Slow breaths:', 'in for 4,', 'out for 6.']} />
+            </span>
           </span>
         </button>
         <button
@@ -97,72 +210,60 @@ export function SootheStep({ thoughtId, thought, onDone, onSkip }: Props) {
           className="btn settle-choice"
           aria-describedby={`${ids}-ground`}
           onClick={() => {
-            setStage('grounding');
+            onStart('grounding');
           }}
         >
-          <strong>Ground yourself</strong>
-          <span id={`${ids}-ground`} aria-hidden="true">
-            Notice what&rsquo;s around you, 5 to 1.
+          <NoticeArt />
+          <span className="settle-words">
+            <strong>Notice what&rsquo;s around you</strong>
+            <span id={`${ids}-ground`} aria-hidden="true">
+              <Phrases of={['5 things you see,', '4 you feel,', '3 you hear…']} />
+            </span>
           </span>
-        </button>
-      </div>
-      <div className="actions step-actions">
-        <button type="button" className="btn" onClick={onSkip}>
-          {SKIP_LABEL}
         </button>
       </div>
     </StepLayout>
   );
 }
 
-function Breathing({
-  error,
-  onFinish,
-}: {
-  error: string | null;
-  onFinish: (breathed: boolean) => void;
-}) {
-  const elapsed = useElapsed();
-  const { phase, totalSecondsLeft } = breathingState(elapsed);
-  const done = phase === 'done';
+/** A hint that only breaks between its parts, never inside "4 you feel". */
+function Phrases({ of }: { of: readonly string[] }) {
+  return of.map((phrase, i) => (
+    <Fragment key={phrase}>
+      {i > 0 && ' '}
+      <span className="phrase">{phrase}</span>
+    </Fragment>
+  ));
+}
 
+/** Rings opening outwards, like a breath. */
+function BreatheArt() {
   return (
-    <StepLayout title="Breathe along" error={error} outcome="soothe" className="breathing">
-      {/* The companion is the guide: it grows on the in-breath and settles on the out-breath. */}
-      <div className="breath-stage" aria-hidden="true" data-phase={phase}>
-        <div className={`breath-glow ${phase}`} />
-        <div className={`breath-companion ${phase}`}>
-          <Companion mood="calm" size={140} halo={false} />
-        </div>
-      </div>
-      <p className="breath-cue" aria-live="polite">
-        {done ? 'That’s a minute.' : phase === 'in' ? 'Breathe in' : 'Breathe out'}
-      </p>
-      {!done && <p className="hint">{totalSecondsLeft} seconds left</p>}
-      <p className="fine">Breathe gently. Stop if you feel dizzy.</p>
-      <div className="actions step-actions">
-        {done ? (
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              onFinish(true);
-            }}
-          >
-            Continue
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              onFinish(false);
-            }}
-          >
-            Stop
-          </button>
-        )}
-      </div>
-    </StepLayout>
+    <svg className="settle-art" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+      <circle className="art-ground" cx="36" cy="36" r="36" />
+      <g fill="none" stroke="#8fe0c9" strokeWidth="2.5">
+        <circle cx="36" cy="36" r="26" opacity="0.35" />
+        <circle cx="36" cy="36" r="19" opacity="0.65" />
+      </g>
+      <circle cx="36" cy="36" r="12" fill="#8fe0c9" />
+    </svg>
+  );
+}
+
+/** An open eye: looking around the room. */
+function NoticeArt() {
+  return (
+    <svg className="settle-art" viewBox="0 0 72 72" aria-hidden="true" focusable="false">
+      <circle className="art-ground" cx="36" cy="36" r="36" />
+      <path
+        d="M12 36c6.5-10 14.5-15 24-15s17.5 5 24 15c-6.5 10-14.5 15-24 15s-17.5-5-24-15z"
+        fill="none"
+        stroke="#8fe0c9"
+        strokeWidth="2.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="36" cy="36" r="9.5" fill="#8fe0c9" />
+      <circle cx="39.5" cy="32.5" r="3" fill="#0f2233" />
+    </svg>
   );
 }

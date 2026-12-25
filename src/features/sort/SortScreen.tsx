@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActionDock } from '../../components/ActionDock';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
-import { Companion, type CompanionMood } from '../../components/Companion';
+import type { CompanionMood } from '../../components/Companion';
 import { ProgressBar } from '../../components/ProgressBar';
+import { TouchCompanion } from '../../components/TouchCompanion';
 import type { Thought } from '../../data/db';
 import {
   chooseOutcome,
@@ -20,13 +22,16 @@ import {
   secondQuestionFor,
   suggestOutcome,
   toAnswers,
+  type Answers,
   type Influence,
   type Intensity,
   type Outcome,
   type Timing,
 } from '../../domain/routing';
+import { SOOTHE_START } from '../../domain/soothe';
 import { prefersReducedMotion } from '../../lib/motion';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useDockWait, useScreenStart } from '../../lib/useScreenStart';
+import { useWayOutLight } from '../../lib/wayOutLight';
 import type { SortAt } from '../../app/flow';
 import { RespondStep } from '../respond/RespondStep';
 import '../../styles/flow.css';
@@ -175,6 +180,7 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
         plannedFor: null,
         feeling: null,
         breathed: null,
+        grounded: null,
         respondedAt: null,
       });
       onMove({ index, view: 'step' });
@@ -204,12 +210,19 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
     });
 
   if (at.view === 'step' && current.outcome) {
+    const soothe = at.soothe ?? SOOTHE_START;
     return (
       <RespondStep
         key={`respond-${String(id)}`}
         outcome={current.outcome}
         thoughtId={id}
         thought={current.text}
+        soothe={soothe}
+        onSoothe={(next) => {
+          const to = { ...at, soothe: next };
+          if (next.stage === soothe.stage) onPlace(to);
+          else onMove(to);
+        }}
         onDone={() => void stepDone()}
         onSkip={() => void stepSkipped()}
       />
@@ -254,27 +267,45 @@ interface CardProps {
 
 type Panel = 'chosen' | 'suggestion' | 'other';
 
+const labelOf = <T extends string>(options: readonly { value: T; label: string }[], value: T) =>
+  options.find((o) => o.value === value)?.label ?? '';
+
+/** Both answers in the person's own taps, e.g. "Yes · Now". */
+function answersInWords(answers: Answers): string {
+  const second =
+    answers.influence === 'no'
+      ? labelOf(INTENSITY, answers.intensity)
+      : labelOf(TIMING, answers.timing);
+  return `${labelOf(INFLUENCE, answers.influence)} · ${second}`;
+}
+
 function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, onBack }: CardProps) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  // A thought with a way out shows it first (QA-8); "Change" opens the choice again.
+  const headingRef = useScreenStart();
+  // A thought with a way out shows it first (QA-8); "Choose another way" opens the choice again.
   const [panel, setPanel] = useState<Panel>(thought.outcome ? 'chosen' : 'suggestion');
   const [answeredHere, setAnsweredHere] = useState(false);
+  // Once both questions are answered they fold into one row, until "Change" reopens them.
+  const [reopened, setReopened] = useState(false);
   const focusNext = useRef<string | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const answers = toAnswers(thought.influence, thought.timing, thought.intensity);
   const suggestion = answers ? suggestOutcome(answers) : null;
   const second = thought.influence ? secondQuestionFor(thought.influence) : null;
   const chosen = panel === 'chosen' ? thought.outcome : null;
+  const suggested = panel === 'suggestion' && suggestion ? suggestion.outcome : null;
+  const folded = answers !== null && !reopened;
 
-  // Keep keyboard and screen-reader focus on the panel that replaced the button (A11Y-2).
+  useDockWait(headingRef, `${panel}/${String(suggested)}/${String(folded)}`);
+  useWayOutLight(chosen ?? suggested);
+
+  // Keep keyboard and screen-reader focus on what replaced the control that was used (A11Y-2).
   useEffect(() => {
     if (!focusNext.current) return;
-    document.getElementById(focusNext.current)?.focus();
+    document.querySelector<HTMLElement>(focusNext.current)?.focus();
     focusNext.current = null;
-  }, [panel]);
+  }, [panel, folded]);
 
-  // Bring a new suggestion and its button into view (UX-5).
-  const suggested = panel === 'suggestion' && suggestion ? suggestion.outcome : null;
+  // Bring a new suggestion into view (UX-5).
   useEffect(() => {
     if (!answeredHere || !suggested) return;
     const el = panelRef.current;
@@ -290,13 +321,19 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
     setPanel('suggestion');
     onAnswer(patch);
   };
+  /** The second answer completes the pair: fold the questions away. */
+  const answerSecond = (patch: AnswerPatch) => {
+    focusNext.current = '#answers-change';
+    setReopened(false);
+    answer(patch);
+  };
   const show = (next: Panel, focusId: string) => {
-    focusNext.current = focusId;
+    focusNext.current = `#${focusId}`;
     setPanel(next);
   };
 
   const status = suggested
-    ? `Suggestion: ${OUTCOMES[suggested].label}. ${OUTCOMES[suggested].description}`
+    ? `Suggestion: ${OUTCOMES[suggested].label}. ${OUTCOMES[suggested].benefit}.`
     : '';
 
   return (
@@ -306,39 +343,79 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
         max={total}
         label={`Thought ${String(position)} of ${String(total)}`}
       />
-      <h1 id="sort-title" className="sort-title" ref={headingRef} tabIndex={-1}>
-        Thought {position} of {total}
-      </h1>
+      <div className="sort-head">
+        <h1 id="sort-title" className="sort-title" ref={headingRef} tabIndex={-1}>
+          Thought {position} of {total}
+        </h1>
+        {onBack && (
+          <button
+            type="button"
+            className="btn link sort-back"
+            aria-label="Back to the previous thought"
+            onClick={onBack}
+          >
+            Previous thought
+          </button>
+        )}
+      </div>
       <blockquote className="thought">{thought.text}</blockquote>
 
-      <ChoiceGroup
-        legend="Can you do anything about this?"
-        options={INFLUENCE}
-        value={thought.influence}
-        onChange={(influence) => {
-          const changesQuestion = second !== null && secondQuestionFor(influence) !== second;
-          answer(changesQuestion ? { influence, timing: null, intensity: null } : { influence });
-        }}
-      />
-      {second === 'timing' && (
-        <ChoiceGroup
-          legend="When does it need attention?"
-          options={TIMING}
-          value={thought.timing}
-          onChange={(timing) => {
-            answer({ timing });
-          }}
-        />
-      )}
-      {second === 'intensity' && (
-        <ChoiceGroup
-          legend="How strong is the feeling right now?"
-          options={INTENSITY}
-          value={thought.intensity}
-          onChange={(intensity) => {
-            answer({ intensity });
-          }}
-        />
+      {folded ? (
+        <div className="answers">
+          <p>
+            <span className="visually-hidden">Your answers: </span>
+            {answersInWords(answers)}
+          </p>
+          <button
+            type="button"
+            id="answers-change"
+            className="btn link"
+            aria-label="Change your answers"
+            onClick={() => {
+              focusNext.current = '.questions input:checked';
+              setReopened(true);
+            }}
+          >
+            Change
+          </button>
+        </div>
+      ) : (
+        <div className="questions">
+          <ChoiceGroup
+            legend="Can you do anything about this?"
+            options={INFLUENCE}
+            value={thought.influence}
+            onChange={(influence) => {
+              const changesQuestion = second !== null && secondQuestionFor(influence) !== second;
+              answer(
+                changesQuestion ? { influence, timing: null, intensity: null } : { influence },
+              );
+            }}
+          />
+          {/* Always takes its space, so the first question never moves under a finger. */}
+          <div className="second-question">
+            {second === 'timing' && (
+              <ChoiceGroup
+                legend="When does it need attention?"
+                options={TIMING}
+                value={thought.timing}
+                onChange={(timing) => {
+                  answerSecond({ timing });
+                }}
+              />
+            )}
+            {second === 'intensity' && (
+              <ChoiceGroup
+                legend="How strong is the feeling right now?"
+                options={INTENSITY}
+                value={thought.intensity}
+                onChange={(intensity) => {
+                  answerSecond({ intensity });
+                }}
+              />
+            )}
+          </div>
+        </div>
       )}
 
       {/* Mounted before it has words, so the suggestion is announced when it appears (A11Y-5). */}
@@ -347,53 +424,65 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
       </p>
 
       {chosen && (
-        <section
-          ref={panelRef}
-          className={`suggestion filled outcome-${chosen}`}
-          aria-labelledby="chosen-title"
-        >
-          <h2 id="chosen-title" tabIndex={-1}>
-            You chose: {OUTCOMES[chosen].label}
-          </h2>
-          <p className="suggestion-what">{OUTCOMES[chosen].description}</p>
-          {thought.respondedAt !== null && <p className="suggestion-why">Done for now.</p>}
-          <div className="actions">
-            <button type="button" className="btn dark-on-fill" onClick={onContinue}>
+        <>
+          <section
+            ref={panelRef}
+            className={`suggestion filled outcome-${chosen}`}
+            aria-labelledby="chosen-title"
+          >
+            <div className="suggestion-words">
+              <h2 id="chosen-title" tabIndex={-1}>
+                You chose: {OUTCOMES[chosen].label}
+              </h2>
+              <p className="suggestion-why">{OUTCOMES[chosen].description}</p>
+              {thought.respondedAt !== null && <p className="suggestion-why">Done for now.</p>}
+            </div>
+            <div className="suggestion-companion">
+              <TouchCompanion mood={SUGGESTION_MOOD[chosen]} size={56} halo={false} />
+            </div>
+          </section>
+          <ActionDock>
+            <button type="button" className="btn primary" onClick={onContinue}>
               Continue
             </button>
             <button
               type="button"
-              className="btn on-fill"
+              className="btn link"
               onClick={() => {
-                if (suggestion) show('suggestion', 'suggestion-title');
-                else show('other', 'other-title');
+                show('other', 'other-title');
               }}
             >
-              Change
+              Choose another way
             </button>
-          </div>
-        </section>
+          </ActionDock>
+        </>
       )}
 
       {!chosen && suggestion && panel === 'suggestion' && (
-        <section
-          ref={panelRef}
-          key={suggestion.outcome}
-          className={`suggestion filled suggestion-pop outcome-${suggestion.outcome}`}
-          aria-labelledby="suggestion-title"
-        >
-          <div className="suggestion-head">
-            <Companion mood={SUGGESTION_MOOD[suggestion.outcome]} size={56} halo={false} />
-            <h2 id="suggestion-title" tabIndex={-1}>
-              Try: {OUTCOMES[suggestion.outcome].label}
-            </h2>
-          </div>
-          <p className="suggestion-what">{OUTCOMES[suggestion.outcome].description}</p>
-          <p className="suggestion-why">{suggestion.reason}</p>
-          <div className="actions">
+        <>
+          <section
+            ref={panelRef}
+            key={suggestion.outcome}
+            className={`suggestion filled suggestion-pop outcome-${suggestion.outcome}`}
+            aria-labelledby="suggestion-way suggestion-title"
+          >
+            <div className="suggestion-words">
+              <p id="suggestion-way" className="suggestion-way">
+                {OUTCOMES[suggestion.outcome].label}
+              </p>
+              <h2 id="suggestion-title" tabIndex={-1}>
+                {OUTCOMES[suggestion.outcome].benefit}
+              </h2>
+              <p className="suggestion-why">{suggestion.reason}</p>
+            </div>
+            <div className="suggestion-companion">
+              <TouchCompanion mood={SUGGESTION_MOOD[suggestion.outcome]} size={56} halo={false} />
+            </div>
+          </section>
+          <ActionDock>
             <button
               type="button"
-              className="btn dark-on-fill"
+              className="btn primary"
               onClick={() => {
                 onChoose(suggestion.outcome, true);
               }}
@@ -402,56 +491,54 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
             </button>
             <button
               type="button"
-              className="btn on-fill"
+              className="btn link"
               onClick={() => {
                 show('other', 'other-title');
               }}
             >
               Choose another way
             </button>
-          </div>
-        </section>
+          </ActionDock>
+        </>
       )}
 
       {!chosen && panel === 'other' && (
-        <section className="suggestion other rise" aria-labelledby="other-title">
-          <h2 id="other-title" tabIndex={-1}>
-            Which way out fits?
-          </h2>
-          <ul className="outcomes">
-            {OUTCOME_ORDER.map((o) => (
-              <li key={o}>
-                <button
-                  type="button"
-                  className={`btn outcome outcome-${o}`}
-                  onClick={() => {
-                    onChoose(o, o === suggestion?.outcome);
-                  }}
-                >
-                  <strong>{OUTCOMES[o].label}</strong>
-                  <span>{OUTCOMES[o].description}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <>
+          <section className="suggestion other rise" aria-labelledby="other-title">
+            <h2 id="other-title" tabIndex={-1}>
+              Which way out fits?
+            </h2>
+            <ul className="outcomes">
+              {OUTCOME_ORDER.map((o) => (
+                <li key={o}>
+                  <button
+                    type="button"
+                    className={`btn outcome outcome-${o}`}
+                    onClick={() => {
+                      onChoose(o, o === suggestion?.outcome);
+                    }}
+                  >
+                    <strong>{OUTCOMES[o].label}</strong>
+                    <span>{OUTCOMES[o].description}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
           {suggestion && (
-            <button
-              type="button"
-              className="btn link"
-              onClick={() => {
-                show('suggestion', 'suggestion-title');
-              }}
-            >
-              Back to the suggestion
-            </button>
+            <ActionDock>
+              <button
+                type="button"
+                className="btn link"
+                onClick={() => {
+                  show('suggestion', 'suggestion-title');
+                }}
+              >
+                Back to the suggestion
+              </button>
+            </ActionDock>
           )}
-        </section>
-      )}
-
-      {onBack && (
-        <button type="button" className="btn link" onClick={onBack}>
-          Back to the previous thought
-        </button>
+        </>
       )}
     </section>
   );

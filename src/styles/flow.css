@@ -10,7 +10,95 @@
   --on-fill: #1a1420;
 }
 
-/* ---------- Step header (Act, Plan, Soothe, Release) ---------- */
+/* ---------- One layout for Sort and every step ---------- */
+/* Title at the top, content in the space, finishing buttons docked in thumb reach. The dock has
+   its own padding, so the page adds none under it. */
+.screen.sort,
+.screen.respond {
+  gap: var(--space-4);
+  padding-bottom: 0;
+}
+
+/* The dock's ground is drawn on its own layer, so it can step aside when nothing is behind it. */
+.sort .action-dock,
+.respond .action-dock {
+  padding-bottom: 0;
+  background: none;
+}
+
+.sort .action-dock::before,
+.respond .action-dock::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 calc(-1 * max(var(--space-4), env(safe-area-inset-bottom)));
+  background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
+  pointer-events: none;
+}
+
+/* Wider than a phone, the ground ends inside the page: soft sides, not a box. */
+@media (min-width: 640px) {
+  .sort .action-dock::before,
+  .respond .action-dock::before {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--space-5),
+      #000 calc(100% - var(--space-5)),
+      transparent
+    );
+  }
+}
+
+/* Where the browser can tell: the ground only shows while the page is scrolling behind the dock.
+   Otherwise the way out's light carries on under the buttons. */
+@supports (container-type: scroll-state) {
+  .sort .action-dock,
+  .respond .action-dock {
+    container-type: scroll-state;
+  }
+
+  .sort .action-dock::before,
+  .respond .action-dock::before {
+    opacity: 0;
+    transition: opacity var(--duration-base) linear;
+  }
+
+  @container scroll-state(stuck: bottom) {
+    .sort .action-dock::before,
+    .respond .action-dock::before {
+      opacity: 1;
+    }
+  }
+}
+
+.sort .action-dock > .btn:not(.link),
+.respond .action-dock > .btn:not(.link) {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+/* A link under the main button needs no second gap: its 44 px target already gives it room. */
+.sort .action-dock > .btn.link,
+.respond .action-dock > .btn.link {
+  padding-inline: var(--space-3);
+}
+
+/* The buttons were just replaced: they wait a moment, so half a double tap can't press them
+   (src/lib/useScreenStart.ts). The dock itself still takes the tap, not the page behind it. */
+.screen[data-dock-wait] .action-dock > * {
+  pointer-events: none;
+}
+
+/* Very short windows (the keyboard is open, a phone on its side, 200% zoom): the dock scrolls
+   with the page, so it never covers the field being filled in (WCAG 1.4.10, 2.4.11). */
+@media (max-height: 520px) {
+  .sort .action-dock,
+  .respond .action-dock {
+    position: relative;
+  }
+}
+
 .step-head {
   display: flex;
   align-items: flex-end;
@@ -21,6 +109,64 @@
 .step-titles {
   display: grid;
   gap: var(--space-1);
+}
+
+.step-titles h1 {
+  margin: 0;
+}
+
+.step-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* The thought is the quiet centre of these screens. Its card and what is asked about it share the
+   height that is left, so there is never one large gap at the end. */
+.sort .thought,
+.step-body .thought {
+  flex: 1 0 auto;
+  display: grid;
+  align-content: center;
+  font-size: clamp(22px, 3.1vh, 28px);
+  text-wrap: balance;
+}
+
+/* The person has just read it in full on its card, so a long one is trimmed on the step itself
+   (screen readers still get all of it). */
+.thought-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  text-wrap: inherit;
+}
+
+.step-ask {
+  flex: 1 0 auto;
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+}
+
+.step-question {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
+  line-height: 1.3;
+}
+
+.custom-time {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.planned-time {
+  min-height: 1.5em;
+  font-weight: var(--weight-heading);
+  color: var(--plan);
 }
 
 .step-kicker {
@@ -46,19 +192,88 @@
 }
 
 /* ---------- Sort ---------- */
+.sort-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+  min-height: var(--target-min);
+  margin-block: calc(-1 * var(--space-2));
+}
+
 .sort .sort-title {
-  margin-top: var(--space-2);
+  margin: 0;
   font-size: var(--text-sm);
   font-weight: var(--weight-heading);
   color: var(--muted);
 }
 
+.btn.link.sort-back {
+  align-self: center;
+  font-size: var(--text-sm);
+}
+
+.questions {
+  flex: 0.35 0 auto;
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+/* As tall as one question, so nothing jumps when it arrives. */
+.second-question {
+  min-height: 107px;
+}
+
+/* Both answers, folded into one quiet row. */
+.answers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--target-min);
+  padding-inline: var(--space-4) var(--space-3);
+  background: var(--bubble);
+  border-radius: var(--radius-sm);
+  font-weight: var(--weight-strong);
+}
+
+.answers .btn.link {
+  align-self: center;
+}
+
 .suggestion.filled {
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5);
   border: 0;
   color: var(--on-fill);
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.suggestion-words {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The suggestion rests between the thought and the buttons. */
+.sort > .suggestion {
+  margin-block: auto;
+}
+
+/* Night behind the pebble, so it stands out on every fill, Act's amber too. */
+.suggestion-companion {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--bg);
 }
 
 .suggestion.filled.outcome-act {
@@ -77,58 +292,41 @@
   background: var(--release);
 }
 
+.suggestion-way {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-heading);
+}
+
 .suggestion.filled h2,
 .suggestion.filled.outcome-act h2,
 .suggestion.filled.outcome-plan h2,
 .suggestion.filled.outcome-soothe h2,
 .suggestion.filled.outcome-release h2 {
   margin: 0;
-  font-size: 28px;
-  line-height: 1.1;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-heading);
+  line-height: 1.2;
+  text-wrap: balance;
   color: var(--on-fill);
-}
-
-.suggestion-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.suggestion-what {
-  margin: 0;
-  font-size: var(--text-base);
-  font-weight: var(--weight-strong);
 }
 
 .suggestion-why {
   margin: 0;
-  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+  line-height: 1.4;
   color: var(--on-fill);
 }
 
-/* Buttons that sit on an outcome fill: the ring is drawn on the pastel, so it's in night ink.
-   Tiles and buttons on the night ground keep the standard light ring (A11Y-1). */
-.suggestion.filled .btn:focus-visible {
-  outline-color: var(--bg);
+/* Room for the docked buttons when the suggestion is scrolled into view. */
+.suggestion {
+  scroll-margin-block-end: 144px;
 }
 
 .btn.outcome:focus-visible,
 .btn.release-btn:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
-}
-
-/* The primary action comes first and spans the card, so it's never the one below the fold
-   (UX-5, QA-18). The quieter choice sits under it. */
-.suggestion.filled .actions {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.suggestion.filled .actions .btn {
-  width: 100%;
-  white-space: normal;
 }
 
 .suggestion.filled h2:focus {
@@ -140,8 +338,10 @@
   outline-offset: 2px;
 }
 
-.suggestion.other .btn.link {
-  justify-self: start;
+@media (forced-colors: active) {
+  .suggestion.filled {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* Text for screen readers only (a status that is mounted before it has words). */
@@ -157,41 +357,9 @@
   border: 0;
 }
 
-/* Steps: one main button, first and full width, with "Skip this step" quietly under it. */
-.step-actions {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.step-actions .btn {
-  width: 100%;
-  white-space: normal;
-}
-
 /* The progress fill glides to its new width between thoughts (off with reduced motion). */
 .sort .progress-fill {
   transition: width var(--duration-slow) var(--ease-out);
-}
-
-.btn.on-fill {
-  background: rgba(15, 34, 51, 0.14);
-  color: var(--on-fill);
-  box-shadow: none;
-}
-
-.btn.on-fill:hover:not(:disabled) {
-  background: rgba(15, 34, 51, 0.22);
-}
-
-.btn.dark-on-fill {
-  background: var(--bg);
-  color: var(--ink);
-  box-shadow: 0 4px 0 #050d14;
-}
-
-.btn.dark-on-fill:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #050d14;
 }
 
 /* "Which way out fits?": each way out is its own outcome-coloured tile. */
@@ -245,137 +413,111 @@
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-/* ---------- Soothe: the companion breathes with you ---------- */
-.breath-stage {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: min(64vw, 300px);
-}
-
-.breath-glow {
-  position: absolute;
-  width: min(60vw, 260px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(143, 224, 201, 0.45) 0%, rgba(143, 224, 201, 0) 70%);
-  transform: scale(0.7);
-}
-
-.breath-companion {
-  position: relative;
-  transform: scale(0.85);
-}
-
-.breath-glow.in,
-.breath-companion.in {
-  transition: transform 4s ease-in-out;
-}
-
-.breath-glow.in {
-  transform: scale(1.15);
-}
-
-.breath-companion.in {
-  transform: scale(1.18);
-}
-
-.breath-glow.out,
-.breath-companion.out {
-  transition: transform 6s ease-in-out;
-}
-
-.breath-glow.out {
-  transform: scale(0.7);
-}
-
-.breath-companion.out {
-  transform: scale(0.85);
-}
-
-.breathing .breath-cue {
-  color: var(--soothe);
-}
-
-/* One calm, centred column while breathing (UX-20). */
-.breathing .fine {
-  text-align: center;
-}
-
-.breathing .step-actions {
-  align-self: center;
-  width: min(100%, 360px);
-}
-
-/* Reduced motion: words only. The companion and its glow keep one size (A11Y-14). */
-@media (prefers-reduced-motion: reduce) {
-  .breath-glow,
-  .breath-glow.in,
-  .breath-glow.out,
-  .breath-companion,
-  .breath-companion.in,
-  .breath-companion.out {
-    transform: none;
-  }
-}
-
 /* ---------- Release: a leaf on the night stream ---------- */
+/*
+ * The water is fixed to the bottom of the window and runs behind the docked buttons and from edge
+ * to edge. The scene is measured from the bottom too, so the leaf always rides on the water.
+ */
+.release {
+  --dock: 132px;
+  --words: 72px;
+  --leaf: clamp(150px, 27vh, 260px);
+}
+
+.release .step-body {
+  gap: var(--space-3);
+}
+
 .release .calm {
   margin: 0;
 }
 
 .stream {
+  flex: 1;
   position: relative;
-  height: 300px;
+  min-height: 270px;
   margin-inline: calc(-1 * var(--space));
   overflow: hidden;
-  /* The water fades into the night instead of ending on a hard edge (UX-15). */
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent);
 }
 
 .stream-water {
-  position: absolute;
-  inset: 0;
+  position: fixed;
+  z-index: -1;
+  inset-inline: 0;
+  bottom: 0;
   width: 100%;
-  height: 100%;
+  height: calc(
+    var(--dock) + var(--words) + var(--leaf) + var(--space-6) +
+      max(var(--space-4), env(safe-area-inset-bottom))
+  );
 }
 
 .stream-bank {
   position: absolute;
   right: var(--space-5);
-  top: var(--space-6);
+  bottom: calc(var(--leaf) - 28px);
+  display: grid;
+  justify-items: center;
+}
+
+.stream-bank > :first-child {
+  position: relative;
+  margin-bottom: -10px;
+}
+
+.stream-rock {
+  width: 132px;
+  height: auto;
+}
+
+/* It watches the leaf: down and to the left, then after it as it goes. */
+.stream-bank .companion-eye {
+  translate: -4px 3px;
+  transition: translate 2.2s cubic-bezier(0.45, 0.05, 0.3, 1);
+}
+
+.stream[data-stage='drifting'] .companion-eye {
+  translate: 4px 3px;
 }
 
 .leaf {
   position: absolute;
   left: var(--space-5);
-  top: 92px;
-  width: min(280px, calc(100% - 2 * var(--space-5)));
+  bottom: calc((var(--leaf) - 150px) / 2);
+  width: min(300px, calc(100% - 2 * var(--space-5)));
   transition:
     transform 2.2s cubic-bezier(0.45, 0.05, 0.3, 1),
-    opacity 2.2s ease;
+    opacity 2.2s ease-in;
 }
 
 .leaf.away {
-  transform: translate(380px, 50px) rotate(16deg);
+  transform: translate(min(100vw, 660px), 40px) rotate(16deg);
   opacity: 0;
 }
 
+/* Wider than a phone, the stream is wider than its column: the leaf fades before the column's edge
+   would cut it. */
+@media (min-width: 640px) {
+  .leaf.away {
+    transform: translate(330px, 36px) rotate(12deg);
+  }
+}
+
+/* It rocks as the screen opens, then rests: never longer than 5 s (WCAG 2.2.2). */
 .leaf-bob {
   position: relative;
   /* Keeps the text's top margin inside the leaf instead of collapsing through it. */
   display: flow-root;
-  min-height: 150px;
-  animation: leaf-drift 2.4s ease-in-out infinite alternate;
+  min-height: 160px;
+  animation: leaf-drift 2.4s ease-in-out 2 alternate;
 }
 
 @keyframes leaf-drift {
   from {
-    transform: translateY(0) rotate(-1.5deg);
+    transform: none;
   }
   to {
-    transform: translateY(5px) rotate(1.5deg);
+    transform: translateY(6px) rotate(2.5deg);
   }
 }
 
@@ -383,15 +525,14 @@
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 150px;
+  height: auto;
 }
 
 /* The thought rides the leaf, inside its safe area above the vein: two lines at most, trimmed
    with an ellipsis (it was shown in full on the card before; screen readers get all of it). */
 .leaf-text {
   position: relative;
-  margin: 44px 22% 0 20%;
-  max-height: calc(2 * 1.3em);
+  margin: 17% 22% 0 20%;
   font-size: var(--text-sm);
   font-weight: var(--weight-heading);
   line-height: 1.3;
@@ -403,22 +544,35 @@
   overflow-wrap: anywhere;
 }
 
-.released {
+/* A fixed place on the water, so the goodbye never moves the scene. */
+.stream-words {
+  min-height: var(--words);
   text-align: center;
+  color: var(--ink-soft);
 }
 
-.release > .hint {
-  margin: 0;
+.stream-words p {
+  text-wrap: balance;
 }
 
 .released-title {
-  margin: 0;
-  font-size: 26px;
+  font-size: var(--text-xl);
   font-weight: var(--weight-heading);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* Nothing scrolls behind the dock here: the water runs on under it instead. */
+.release .action-dock {
+  align-content: start;
+  min-height: var(--dock);
+}
+
+.release .action-dock::before {
+  content: none;
 }
 
 .btn.release-btn {
-  flex: 1;
   background: var(--release);
   color: var(--on-fill);
   box-shadow: 0 5px 0 #8a79c4;
@@ -447,16 +601,91 @@
   }
 }
 
-/* Soothe feeling tiles: three across, sized so the longest word ("Overwhelmed") never breaks. */
-.soothe-feelings .pill span {
-  padding-inline: var(--space-1);
-  font-size: var(--text-sm);
-  overflow-wrap: normal;
-  word-break: keep-all;
-}
+/*
+ * Short phones (360 by 640): tighter, so a whole step fits without scrolling. That keeps Help now
+ * on screen and nothing hidden behind the docked buttons.
+ */
+@media (max-height: 700px) {
+  .screen.sort,
+  .screen.respond {
+    gap: var(--space-3);
+  }
 
-@media (max-width: 359px) {
-  .soothe-feelings .choice-options {
-    --choice-columns: 2 !important;
+  .step-body {
+    gap: var(--space-3);
+  }
+
+  .sort .thought,
+  .step-body .thought {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .step-companion {
+    display: none;
+  }
+
+  .step-ask {
+    gap: var(--space-2);
+  }
+
+  .step-ask .pill span {
+    min-height: 52px;
+    padding: var(--space-1);
+    line-height: 1.25;
+  }
+
+  .step-ask .choice-options {
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .thought-text {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* The reason runs under the pebble, so it takes one line fewer. */
+  .suggestion.filled {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+  }
+
+  .suggestion-words {
+    display: contents;
+  }
+
+  .suggestion-why {
+    grid-column: 1 / -1;
+  }
+
+  .suggestion-companion {
+    grid-area: 1 / 2 / 3 / 3;
+    width: 68px;
+    height: 68px;
+  }
+
+  .sort .action-dock,
+  .respond .action-dock {
+    gap: var(--space-1);
+    padding-top: var(--space-3);
+  }
+
+  .release {
+    --dock: 120px;
+    --words: 54px;
+    --leaf: 140px;
+  }
+
+  .release .stream {
+    min-height: 200px;
+  }
+
+  .stream-words {
+    line-height: 1.4;
+  }
+
+  .released-title {
+    font-size: var(--text-lg);
   }
 }

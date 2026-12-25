@@ -94,8 +94,10 @@ describe('"Lighter than before?" is asked exactly once (QA-2, UX-4)', () => {
     await user.click(screen.getByRole('radio', { name: 'No' }));
     await user.click(screen.getByRole('radio', { name: 'Strong' }));
     await user.click(screen.getByRole('button', { name: 'Soothe first' }));
+    await user.click(await screen.findByRole('button', { name: 'Anxious' }));
     await user.click(await screen.findByRole('button', { name: 'Breathe for a minute' }));
-    await user.dblClick(screen.getByRole('button', { name: 'Stop' }));
+    await user.click(await screen.findByRole('button', { name: 'Stop' }));
+    await user.dblClick(await screen.findByRole('button', { name: 'Finish here' }));
     expect(await screen.findByText('Lighter than before?')).toBeInTheDocument();
   });
 

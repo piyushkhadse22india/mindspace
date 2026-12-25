@@ -1,12 +1,44 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
 import { getThoughts, saveThoughts } from '../../data/thoughts';
 import { CALENDAR_TITLE } from '../../domain/plan';
 import type { Outcome } from '../../domain/routing';
+import { SOOTHE_START, sootheBack } from '../../domain/soothe';
+import { DOUBLE_TAP_MS } from '../../lib/useScreenStart';
 import { RespondStep } from './RespondStep';
+
+interface HarnessProps {
+  outcome: Outcome;
+  thoughtId: number;
+  thought: string;
+  onDone: () => void;
+  onSkip: () => void;
+}
+
+/** Holds Soothe's place the way the app's flow does; "Browser back" is the reducer's Back. */
+function Harness(props: HarnessProps) {
+  const [soothe, setSoothe] = useState(SOOTHE_START);
+  return (
+    <>
+      <RespondStep {...props} soothe={soothe} onSoothe={setSoothe} />
+      <button
+        type="button"
+        onClick={() => {
+          setSoothe((place) => sootheBack(place) ?? place);
+        }}
+      >
+        Browser back
+      </button>
+    </>
+  );
+}
+
+/** Long enough that the next press is a new one, not half of a double tap. */
+const pause = () => new Promise((r) => setTimeout(r, DOUBLE_TAP_MS + 20));
 
 async function setup(outcome: Outcome) {
   const dumpId = await saveDump('Slides for Monday', 'typed');
@@ -16,13 +48,7 @@ async function setup(outcome: Outcome) {
   const onDone = vi.fn();
   const onSkip = vi.fn();
   render(
-    <RespondStep
-      outcome={outcome}
-      thoughtId={t.id}
-      thought={t.text}
-      onDone={onDone}
-      onSkip={onSkip}
-    />,
+    <Harness outcome={outcome} thoughtId={t.id} thought={t.text} onDone={onDone} onSkip={onSkip} />,
   );
   return { id: t.id, onDone, onSkip };
 }
@@ -60,8 +86,13 @@ describe('Act', () => {
 
   it('puts the main button first, so it is the first stop after the field', async () => {
     await setup('act');
-    const buttons = screen.getAllByRole('button').map((b) => b.textContent);
-    expect(buttons).toEqual(['Act on it', 'Skip this step']);
+    const dock = document.querySelector<HTMLElement>('.action-dock');
+    if (!dock) throw new Error('no dock');
+    const buttons = within(dock).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Act on it', 'Skip this step']);
+    // One main button; skipping is a link.
+    expect(buttons[0]).toHaveClass('primary');
+    expect(buttons[1]).toHaveClass('link');
   });
 
   it('a double tap saves once and moves on once (QA-2)', async () => {
@@ -154,20 +185,56 @@ describe('Plan: time moves on while the screen is open (QA-15)', () => {
 });
 
 describe('Soothe', () => {
+  const notice = 'Notice what’s around you';
+
+  it('asks for the feeling first: one tap names it and moves on', async () => {
+    const user = userEvent.setup();
+    await setup('soothe');
+    expect(screen.getByRole('heading', { name: 'What are you feeling?' })).toHaveFocus();
+    const chips = within(screen.getByRole('group', { name: 'What are you feeling?' }));
+    expect(chips.getAllByRole('button')).toHaveLength(13);
+    expect(screen.queryByRole('button', { name: 'Breathe for a minute' })).toBeNull();
+    await user.click(chips.getByRole('button', { name: 'Overwhelmed' }));
+    expect(screen.getByRole('heading', { name: 'Now let your body settle' })).toHaveFocus();
+    expect(screen.getByText(/^Feeling overwhelmed\./)).toBeInTheDocument();
+  });
+
+  it('offers two equal choices, each with a picture and a hint', async () => {
+    const user = userEvent.setup();
+    await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Not sure' }));
+    const group = screen.getByRole('group', { name: 'Pick whichever sounds easier.' });
+    const breathe = within(group).getByRole('button', { name: 'Breathe for a minute' });
+    const ground = within(group).getByRole('button', { name: notice });
+    // Same look, neither the default; each says what it is.
+    expect(breathe.className).toBe(ground.className);
+    expect(breathe).toHaveAccessibleDescription('Slow breaths: in for 4, out for 6.');
+    expect(ground).toHaveAccessibleDescription('5 things you see, 4 you feel, 3 you hear…');
+    for (const card of [breathe, ground]) {
+      expect(card.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    }
+    // Nothing has been named or tried, so there is nothing to finish yet; skipping is there.
+    expect(screen.queryByRole('button', { name: 'Finish here' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Skip this step' })).toBeInTheDocument();
+  });
+
   it('names a feeling, breathes for a minute and saves both', async () => {
     const user = userEvent.setup();
     const { id, onDone } = await setup('soothe');
     // Fake only the clock and interval the breathing timer uses; the database needs real timers.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    await user.click(screen.getByRole('radio', { name: 'Overwhelmed' }));
+    await user.click(screen.getByRole('button', { name: 'Overwhelmed' }));
     await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
 
     expect(screen.getByRole('heading', { name: 'Breathe along' })).toHaveFocus();
     expect(screen.getByText('Breathe in')).toBeInTheDocument();
+    expect(screen.getByText('Breathe gently. Stop if you feel dizzy.')).toBeInTheDocument();
     // The companion is the guide: it grows on the in-breath and settles on the out-breath.
     const guide = () => document.querySelector('.breath-companion');
     expect(guide()).toHaveClass('in');
     expect(guide()?.querySelector('svg')).toHaveAttribute('data-mood', 'calm');
+    // A drawing, not something to touch: it guides the breath here.
+    expect(guide()?.querySelector('button')).toBeNull();
     act(() => {
       vi.advanceTimersByTime(4_500);
     });
@@ -191,46 +258,107 @@ describe('Soothe', () => {
     });
   });
 
-  it('offers breathing and grounding as two equal choices, the feeling optional', async () => {
+  it('shows a ring that fills, never a countdown', async () => {
+    const user = userEvent.setup();
     await setup('soothe');
-    expect(screen.getByRole('heading', { name: 'Name it, then settle' })).toHaveFocus();
-    const group = screen.getByRole('group', { name: /Then choose one/ });
-    const breathe = screen.getByRole('button', { name: 'Breathe for a minute' });
-    const ground = screen.getByRole('button', { name: 'Ground yourself' });
-    expect(group).toContainElement(breathe);
-    expect(group).toContainElement(ground);
-    // Same look, neither the default; each says what it is.
-    expect(breathe.className).toBe(ground.className);
-    expect(breathe).toHaveAccessibleDescription('Slow breaths: in for 4, out for 6.');
-    expect(ground).toHaveAccessibleDescription('Notice what’s around you, 5 to 1.');
-    expect(screen.getByRole('button', { name: 'Skip this step' })).toBeInTheDocument();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    await user.click(screen.getByRole('button', { name: 'Not sure' }));
+    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
+    const left = () =>
+      Number(document.querySelector('.breath-ring-fill')?.getAttribute('stroke-dashoffset'));
+    const start = left();
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(start).toBeGreaterThan(0.95);
+    expect(left()).toBeCloseTo(0.75, 1);
+    expect(screen.queryByText(/second/)).toBeNull();
+    // For screen readers it moves once per breath, not four times a second.
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '17');
   });
 
-  it('can skip the feeling word and stop breathing early', async () => {
+  it('with reduced motion, the ring moves only once per breath', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const user = userEvent.setup();
+    await setup('soothe');
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    await user.click(screen.getByRole('button', { name: 'Not sure' }));
+    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
+    const offset = () =>
+      document.querySelector('.breath-ring-fill')?.getAttribute('stroke-dashoffset');
+    act(() => {
+      vi.advanceTimersByTime(9_000);
+    });
+    expect(offset()).toBe('1');
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    const afterOne = offset();
+    expect(Number(afterOne)).toBeCloseTo(5 / 6, 3);
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(offset()).toBe(afterOne);
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['Breathe for a minute', { breathed: false, grounded: null }],
+    [notice, { breathed: null, grounded: false }],
+  ])('Stop in "%s" returns to the two choices; finishing there saves it', async (name, saved) => {
     const user = userEvent.setup();
     const { id, onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
+    await user.click(screen.getByRole('button', { name: 'Anxious' }));
+    await user.click(screen.getByRole('button', { name }));
     await user.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.getByRole('heading', { name: 'Now let your body settle' })).toHaveFocus();
+    expect(onDone).not.toHaveBeenCalled();
+    expect((await db.thoughts.get(id))?.respondedAt).toBeNull();
+    expect(screen.getByRole('button', { name: 'Finish here' })).toHaveClass('primary');
+
+    // A double tap saves once and moves on once (QA-2).
+    await user.dblClick(screen.getByRole('button', { name: 'Finish here' }));
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalledOnce();
+    });
+    await pause();
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(await db.thoughts.get(id)).toMatchObject({ feeling: 'anxious', ...saved });
+  });
+
+  it('Back from an exercise returns to the choices, then to the feeling, still chosen', async () => {
+    const user = userEvent.setup();
+    const { onDone, onSkip } = await setup('soothe');
+    const back = screen.getByRole('button', { name: 'Browser back' });
+    await user.click(screen.getByRole('button', { name: 'Sad' }));
+    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
+    await user.click(back);
+    expect(screen.getByRole('heading', { name: 'Now let your body settle' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: notice }));
+    await user.click(back);
+    expect(screen.getByRole('heading', { name: 'Now let your body settle' })).toHaveFocus();
+    await user.click(back);
+    expect(screen.getByRole('heading', { name: 'What are you feeling?' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Sad' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('button', { name: 'Not sure' }));
+    await user.click(screen.getByRole('button', { name: 'Skip this step' }));
+    expect(onSkip).toHaveBeenCalledOnce();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('can finish with only the feeling named', async () => {
+    const user = userEvent.setup();
+    const { id, onDone } = await setup('soothe');
+    await user.click(screen.getByRole('button', { name: 'Lonely' }));
+    await user.click(screen.getByRole('button', { name: 'Finish here' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
     });
     expect(await db.thoughts.get(id)).toMatchObject({
-      feeling: null,
-      breathed: false,
+      feeling: 'lonely',
+      breathed: null,
       grounded: null,
     });
-  });
-
-  it('a double tap on Stop saves once and moves on once (QA-2)', async () => {
-    const user = userEvent.setup();
-    const { onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Breathe for a minute' }));
-    await user.dblClick(screen.getByRole('button', { name: 'Stop' }));
-    await waitFor(() => {
-      expect(onDone).toHaveBeenCalledOnce();
-    });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(onDone).toHaveBeenCalledOnce();
   });
 });
 
@@ -243,11 +371,16 @@ describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
     '1 thing you can taste',
   ];
 
+  async function open(user: ReturnType<typeof userEvent.setup>, feeling = 'Not sure') {
+    const result = await setup('soothe');
+    await user.click(screen.getByRole('button', { name: feeling }));
+    await user.click(screen.getByRole('button', { name: 'Notice what’s around you' }));
+    return result;
+  }
+
   it('walks all five senses, one per screen, and saves grounded with the feeling', async () => {
     const user = userEvent.setup();
-    const { id, onDone } = await setup('soothe');
-    await user.click(screen.getByRole('radio', { name: 'Anxious' }));
-    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    const { id, onDone } = await open(user, 'Anxious');
 
     for (const [i, title] of steps.entries()) {
       // Focus lands on each step's heading; the live region says where we are.
@@ -260,6 +393,7 @@ describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
       expect(dots).toHaveLength(count);
       expect(onDone).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: i === 4 ? 'Done' : 'Next' }));
+      await pause();
     }
 
     await waitFor(() => {
@@ -274,8 +408,7 @@ describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
 
   it('dots are optional toggles for counting, with no typing anywhere', async () => {
     const user = userEvent.setup();
-    await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    await open(user);
     expect(screen.queryByRole('textbox')).toBeNull();
     const first = screen.getByRole('button', { name: 'Thing 1' });
     expect(first).toHaveAttribute('aria-pressed', 'false');
@@ -292,13 +425,34 @@ describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
     );
   });
 
+  it('a very fast double tap on Next never skips a sense, by touch or keyboard', async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await user.dblClick(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: steps[1] ?? '' })).toBeInTheDocument();
+    await pause();
+
+    const next = screen.getByRole('button', { name: 'Next' });
+    next.focus();
+    await user.keyboard('{Enter}');
+    next.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('heading', { name: steps[2] ?? '' })).toBeInTheDocument();
+    await pause();
+
+    // Next and then Skip count as one double tap too: both leave the same step.
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Skip this one' }));
+    expect(screen.getByRole('heading', { name: steps[3] ?? '' })).toBeInTheDocument();
+  });
+
   it('Skip this one moves on; skipping every sense saves grounded as false', async () => {
     const user = userEvent.setup();
-    const { id, onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    const { id, onDone } = await open(user);
     for (const title of steps) {
       expect(screen.getByRole('heading', { name: title })).toHaveFocus();
       await user.click(screen.getByRole('button', { name: 'Skip this one' }));
+      await pause();
     }
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
@@ -306,36 +460,33 @@ describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
     expect(await db.thoughts.get(id)).toMatchObject({ breathed: null, grounded: false });
   });
 
-  it('Stop ends early on any step and saves grounded as false', async () => {
+  it('a failed save stays on the last step, names no missing button, and is announced again', async () => {
     const user = userEvent.setup();
-    const { id, onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Skip this one' }));
-    expect(screen.getByRole('heading', { name: '3 things you can hear' })).toHaveFocus();
-    await user.dblClick(screen.getByRole('button', { name: 'Stop' }));
-    await waitFor(() => {
-      expect(onDone).toHaveBeenCalledOnce();
-    });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(onDone).toHaveBeenCalledOnce();
-    expect(await db.thoughts.get(id)).toMatchObject({
-      feeling: null,
-      breathed: null,
-      grounded: false,
-    });
-  });
-
-  it('a failed save keeps the last step on screen so Done can be tried again', async () => {
-    const user = userEvent.setup();
-    const { id, onDone } = await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
-    for (let i = 0; i < 4; i++) await user.click(screen.getByRole('button', { name: 'Next' }));
-    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    const { id, onDone } = await open(user);
+    for (let i = 0; i < 4; i++) {
+      await user.click(screen.getByRole('button', { name: 'Next' }));
+      await pause();
+    }
+    vi.spyOn(db.thoughts, 'update')
+      .mockRejectedValueOnce(new Error('disk'))
+      .mockRejectedValueOnce(new Error('disk'));
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn’t save/);
+    const first = await screen.findByRole('alert');
+    expect(first).toHaveTextContent('Couldn’t save that just now. Please try again.');
+    // "Skip this step" isn't on this screen, so the words don't send anyone looking for it.
+    expect(first).not.toHaveTextContent(/skip/i);
     expect(screen.getByRole('heading', { name: '1 thing you can taste' })).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
+
+    // The same words again: a new alert, because an unchanged one is never read out twice.
+    await pause();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(first).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(/Please try again/);
+
+    await pause();
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledOnce();
@@ -345,8 +496,7 @@ describe('Soothe: 5-4-3-2-1 grounding (F3)', () => {
 
   it('shows the companion calm and hidden from screen readers; the big number is decorative', async () => {
     const user = userEvent.setup();
-    await setup('soothe');
-    await user.click(screen.getByRole('button', { name: 'Ground yourself' }));
+    await open(user);
     const companion = document.querySelector('.grounding svg[data-mood]');
     expect(companion).toHaveAttribute('data-mood', 'calm');
     expect(companion).toHaveAttribute('aria-hidden', 'true');
@@ -361,13 +511,18 @@ describe('Release', () => {
     expect(screen.getByRole('heading', { name: 'Let it drift away' })).toHaveFocus();
     expect(screen.getByText('I’m noticing the thought that…')).toBeInTheDocument();
     expect(screen.getByText('Slides for Monday')).toBeInTheDocument();
+    expect(screen.getByText(/^Watch it drift downstream/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Release it' }));
-    expect(await screen.findByText('Off it goes.')).toBeInTheDocument();
-    expect(document.querySelector('.leaf')).toHaveClass('away');
     // Focus moves to the next thing to do, never to the page (A11Y-2).
-    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: 'Continue' })).toHaveFocus();
+    expect(document.querySelector('.leaf')).toHaveClass('away');
+    // The goodbye waits until the leaf has gone, and takes the place of the line before it.
+    expect(screen.queryByText('Off it goes.')).toBeNull();
+    const words = (await screen.findByText('Off it goes.')).closest('[aria-live="polite"]');
+    expect(words).not.toBeNull();
+    expect(screen.queryByText(/^Watch it drift/)).toBeNull();
     // Nothing moves on by itself.
-    await new Promise((r) => setTimeout(r, 2_500));
+    await new Promise((r) => setTimeout(r, 500));
     expect(onDone).not.toHaveBeenCalled();
     expect((await db.thoughts.get(id))?.respondedAt).not.toBeNull();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
@@ -382,11 +537,26 @@ describe('Release', () => {
     expect(onDone).toHaveBeenCalledOnce();
   });
 
-  it('shows the companion calmly on the bank, hidden from screen readers', async () => {
+  it('the companion watches the leaf, then closes its eyes once it has gone', async () => {
+    const user = userEvent.setup();
     await setup('release');
-    const companion = document.querySelector('.stream-bank svg');
-    expect(companion).toHaveAttribute('data-mood', 'calm');
-    expect(companion).toHaveAttribute('aria-hidden', 'true');
+    const companion = () => document.querySelector('.stream-bank svg[data-mood]');
+    expect(companion()).toHaveAttribute('data-mood', 'idle');
+    expect(companion()).toHaveAttribute('aria-hidden', 'true');
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
+    await screen.findByRole('button', { name: 'Continue' });
+    expect(companion()).toHaveAttribute('data-mood', 'idle');
+    await screen.findByText('Off it goes.');
+    expect(companion()).toHaveAttribute('data-mood', 'calm');
+  });
+
+  it('with reduced motion there is no drift to wait for', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const user = userEvent.setup();
+    await setup('release');
+    await user.click(screen.getByRole('button', { name: 'Release it' }));
+    await screen.findByText('Off it goes.', undefined, { timeout: 500 });
+    vi.unstubAllGlobals();
   });
 });
 

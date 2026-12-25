@@ -59,7 +59,7 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await expect(page.getByRole('heading', { name: 'Thought 1 of 2' })).toBeVisible();
   await page.getByRole('radio', { name: 'Yes', exact: true }).click();
   await page.getByRole('radio', { name: 'Later', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Try: Plan' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Park it for later' })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Plan it' }).click();
 
@@ -74,14 +74,17 @@ test('unload, separate, sort, close: accessible, no errors, no external requests
   await page.getByRole('radio', { name: 'Strong', exact: true }).click();
   await page.getByRole('button', { name: 'Soothe first' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Name it, then settle' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Anxious' }).click();
+  await expect(page.getByRole('heading', { name: 'What are you feeling?' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Anxious' }).click();
+  await expect(page.getByRole('heading', { name: 'Now let your body settle' })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Breathe for a minute' }).click();
   await expect(page.getByText('Breathe in')).toBeVisible();
   await expectAccessible(page);
   // The full minute is covered by the unit test with a fake clock.
   await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Finish here' }).click();
 
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   const chosen = page.getByRole('list', { name: 'What you chose' }).getByRole('listitem');

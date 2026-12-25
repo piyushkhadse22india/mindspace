@@ -62,6 +62,40 @@ test('Saved: chips arrive one by one, or all at once with reduced motion', async
   }
 });
 
+test('reduced motion: Soothe and Release stay still, and breathing keeps its words and ring', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = async (where: string) => {
+    const running = () =>
+      page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+    expect(await running(), where).toBe(0);
+  };
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('textbox').fill('One thought here. Another thought there.');
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await page.getByRole('radio', { name: 'No', exact: true }).click();
+  await page.getByRole('radio', { name: 'Strong' }).click();
+  await still('the suggestion');
+  await page.getByRole('button', { name: 'Soothe first' }).click();
+  await page.getByRole('button', { name: 'Not sure' }).click();
+  await page.getByRole('button', { name: 'Breathe for a minute' }).click();
+  await expect(page.getByText('Breathe in')).toBeVisible();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await still('breathing');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await page.getByRole('button', { name: 'Finish here' }).click();
+
+  await page.getByRole('radio', { name: 'No', exact: true }).click();
+  await page.getByRole('radio', { name: 'Manageable' }).click();
+  await page.getByRole('button', { name: 'Release it' }).click();
+  await page.getByRole('button', { name: 'Release it' }).click();
+  await expect(page.getByText('Off it goes.')).toBeVisible();
+  await still('released');
+});
+
 test('with motion allowed, the companion idles and answer tiles stay clickable', async ({
   page,
 }) => {
