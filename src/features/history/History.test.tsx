@@ -409,7 +409,13 @@ describe('History: a row that is being changed', () => {
       'Rent is due. On Friday',
     );
     expect(screen.getByRole('heading', { name: 'History' })).toHaveFocus();
+    // Sorting would start from the old words, so that waits.
+    expect(screen.queryByRole('button', { name: 'Sort this' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /^Edit words/ })).toHaveFocus();
+    });
+    expect(screen.getByRole('button', { name: 'Sort this' })).toBeInTheDocument();
     second.unmount();
 
     render(<HistoryScreen onSort={vi.fn()} onOpenData={vi.fn()} />);

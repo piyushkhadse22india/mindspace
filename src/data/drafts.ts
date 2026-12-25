@@ -306,3 +306,21 @@ export function clearEditDrafts(
     if (left.length !== edits.length) await writeEditDrafts(left, database, Date.now);
   });
 }
+
+/** The entry's thoughts were saved again under new ids: each correction follows, or goes. */
+export function moveEditDrafts(
+  dumpId: number,
+  ids: ReadonlyMap<number, number>,
+  database: MindspaceDB = db,
+): Promise<void> {
+  return serial(async () => {
+    const edits = await readEditDrafts(database);
+    if (!edits.some((e) => e.dumpId === dumpId)) return;
+    const left = edits.flatMap((e) => {
+      if (e.dumpId !== dumpId) return [e];
+      const to = e.thoughtId === null ? undefined : ids.get(e.thoughtId);
+      return to === undefined ? [] : [{ ...e, thoughtId: to }];
+    });
+    await writeEditDrafts(left, database, Date.now);
+  });
+}

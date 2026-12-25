@@ -4,6 +4,7 @@ import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
 import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
+import { moveEditDrafts } from './drafts';
 
 export class ThoughtsValidationError extends Error {
   constructor(message: string) {
@@ -41,6 +42,7 @@ const PROGRESS_FIELDS = [
   'respondedAt',
   'checkIn',
   'checkInAt',
+  'forWorryTime',
 ] as const satisfies readonly (keyof Thought)[];
 
 type Progress = Pick<Thought, (typeof PROGRESS_FIELDS)[number]>;
@@ -60,6 +62,7 @@ const NO_PROGRESS: Progress = {
   respondedAt: null,
   checkIn: null,
   checkInAt: null,
+  forWorryTime: null,
 };
 
 function progressOf(t: Thought): Progress {
@@ -89,12 +92,11 @@ export async function saveThoughts(
 
   const previous = await getThoughts(dumpId, database);
   const unused = [...previous];
-  const carried = clean.map((text) => {
+  const matches = clean.map((text) => {
     const i = unused.findIndex((t) => t.text === text);
-    if (i === -1) return { ...NO_PROGRESS };
-    const [match] = unused.splice(i, 1);
-    return match ? progressOf(match) : { ...NO_PROGRESS };
+    return i === -1 ? undefined : unused.splice(i, 1)[0];
   });
+  const carried = matches.map((match) => (match ? progressOf(match) : { ...NO_PROGRESS }));
   // Seal before the transaction: an IndexedDB transaction can't wait on Web Crypto.
   const sealed = await Promise.all(clean.map((t) => sealField(database, 'thoughts.text', t)));
   const sealedSteps = await Promise.all(
@@ -103,13 +105,13 @@ export async function saveThoughts(
     ),
   );
 
-  await database.transaction('rw', database.dumps, database.thoughts, async () => {
+  const ids = await database.transaction('rw', database.dumps, database.thoughts, async () => {
     if (!(await database.dumps.get(dumpId))) {
       throw new ThoughtsValidationError(`No dump ${dumpId}`);
     }
     await database.thoughts.where('dumpId').equals(dumpId).delete();
     const t = now();
-    await database.thoughts.bulkAdd(
+    const added = await database.thoughts.bulkAdd(
       sealed.map((text, position) => ({
         ...(carried[position] ?? NO_PROGRESS),
         step: sealedSteps[position] ?? null,
@@ -119,9 +121,19 @@ export async function saveThoughts(
         createdAt: t,
         updatedAt: t,
       })),
+      { allKeys: true },
     );
     await database.dumps.update(dumpId, { status: 'unsorted' });
+    return added;
   });
+  // A correction being written in History follows its thought to the new id. For words that were
+  // changed or separated here, it goes: this is the newer version, and it could never be shown.
+  const moved = new Map<number, number>();
+  matches.forEach((match, i) => {
+    const to = ids[i];
+    if (match?.id !== undefined && to !== undefined) moved.set(match.id, to);
+  });
+  await moveEditDrafts(dumpId, moved, database).catch(() => undefined);
 }
 
 export interface AnswerPatch {
@@ -163,6 +175,7 @@ export async function chooseOutcome(
     respondedAt: null,
     checkIn: null,
     checkInAt: null,
+    forWorryTime: null,
     updatedAt: now(),
   });
   if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);

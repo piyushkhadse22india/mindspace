@@ -161,4 +161,18 @@ describe('a correction being written (H-08)', () => {
     await deleteDump(b.dumpId);
     expect(await db.drafts.get('edits')).toBeUndefined();
   });
+
+  it('follows its thought when the entry is separated again, and goes with changed words', async () => {
+    const { dumpId, ids } = await entry(['One.', 'Two.']);
+    await saveEditDraft({ dumpId, thoughtId: at(ids, 0), text: 'Half of one' });
+    await saveEditDraft({ dumpId, thoughtId: at(ids, 1), text: 'Half of two' });
+    await saveThoughts(dumpId, ['Two.', 'One, changed.']);
+    const [two] = await getThoughts(dumpId);
+    expect(await loadEditDrafts()).toEqual([{ dumpId, thoughtId: two?.id, text: 'Half of two' }]);
+
+    const whole = await saveDump('Three. Four.', 'typed');
+    await saveEditDraft({ dumpId: whole, thoughtId: null, text: 'Half' });
+    await saveThoughts(whole, ['Three.', 'Four.']);
+    expect((await loadEditDrafts()).filter((e) => e.dumpId === whole)).toEqual([]);
+  });
 });

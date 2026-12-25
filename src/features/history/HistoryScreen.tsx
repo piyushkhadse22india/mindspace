@@ -269,7 +269,16 @@ function Entry({
 }) {
   const { dump, thoughts } = entry;
   // By thought, not by place: deleting one never opens or closes another.
-  const [toggled, setToggled] = useState<ReadonlyMap<number, boolean>>(new Map());
+  // One with an unfinished correction starts open, so closing the editor leaves its buttons there.
+  const [restored] = useState(() =>
+    (thoughts.length ? thoughts.map((t) => t.id ?? null) : [null])
+      .filter((id) => unfinished?.get(dump.id, id) != null)
+      .map((id) => id ?? 0),
+  );
+  const [toggled, setToggled] = useState<ReadonlyMap<number, boolean>>(
+    () => new Map(restored.map((id) => [id, true])),
+  );
+  const [editing, setEditing] = useState<ReadonlySet<number>>(() => new Set(restored));
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const when = dateFormat.format(dump.createdAt);
@@ -287,6 +296,10 @@ function Entry({
   const isOpen = (thought: Thought | null) =>
     toggled.get(thought?.id ?? 0) ?? foundInDetails(thought, words);
   const anyOpen = rows.some(({ thought }) => isOpen(thought));
+
+  // Sorting starts from the saved words, so a correction is saved or cancelled first.
+  const beingEdited = rows.some(({ thought }) => editing.has(thought?.id ?? 0));
+  const canSort = dump.status === 'unsorted' && !beingEdited;
 
   const saveWords = async (thought: Thought | null, text: string) => {
     onChanging();
@@ -331,6 +344,12 @@ function Entry({
             }}
             onSaveWords={(words) => saveWords(thought, words)}
             unfinished={unfinished?.get(dump.id, thought?.id ?? null) ?? null}
+            onEditing={(on) => {
+              const next = new Set(editing);
+              if (on) next.add(thought?.id ?? 0);
+              else next.delete(thought?.id ?? 0);
+              setEditing(next);
+            }}
             onDraft={(text) => {
               const thoughtId = thought?.id ?? null;
               if (text === null) unfinished?.drop(dump.id, thoughtId);
@@ -383,9 +402,9 @@ function Entry({
           </div>
         </div>
       ) : (
-        (dump.status === 'unsorted' || anyOpen) && (
+        (canSort || anyOpen) && (
           <div className="entry-actions">
-            {dump.status === 'unsorted' && (
+            {canSort && (
               <button
                 type="button"
                 className="btn small"

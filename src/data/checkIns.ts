@@ -160,6 +160,7 @@ export async function reschedulePlan(
   plannedFor: number,
   database: MindspaceDB = db,
   now: () => number = Date.now,
+  { forWorryTime = false }: { forWorryTime?: boolean } = {},
 ): Promise<CheckIn | null> {
   const t = now();
   if (!isValidPlannedTime(plannedFor, t)) {
@@ -173,6 +174,7 @@ export async function reschedulePlan(
       plannedFor,
       offeredDays: null,
       offeredAt: null,
+      forWorryTime: forWorryTime ? true : null,
       updatedAt: t,
     });
     return null;

@@ -86,7 +86,11 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
     }
     busy.current = true;
     try {
-      await saveResponse(thoughtId, { kind: 'plan', plannedFor: fresh });
+      await saveResponse(thoughtId, {
+        kind: 'plan',
+        plannedFor: fresh,
+        forWorryTime: pick === 'worry-time',
+      });
     } catch {
       busy.current = false;
       fail();

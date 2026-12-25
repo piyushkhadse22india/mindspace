@@ -251,7 +251,9 @@ export function PlanCheckIn({
     }
     busy.current = true;
     setError(null);
-    reschedulePlan(thought.id, fresh).then(
+    reschedulePlan(thought.id, fresh, undefined, undefined, {
+      forWorryTime: pick === 'worry-time',
+    }).then(
       (answered) => {
         void finish(
           answered ? RESULTS[answered] : `New time: ${describePlannedTime(fresh, at)}.`,

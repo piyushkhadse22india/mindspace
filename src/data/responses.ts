@@ -6,7 +6,8 @@ import { db, type MindspaceDB, type Thought } from './db';
 
 export type Response =
   | { kind: 'act'; step: string; stepDone: boolean }
-  | { kind: 'plan'; plannedFor: number }
+  /** `forWorryTime`: left for worry time, rather than for an hour the person picked. */
+  | { kind: 'plan'; plannedFor: number; forWorryTime?: boolean }
   | {
       kind: 'soothe';
       feeling: Feeling | null;
@@ -44,6 +45,7 @@ function toPatch(response: Response, now: number): Partial<Thought> {
         checkInAt: null,
         offeredDays: null,
         offeredAt: null,
+        forWorryTime: response.forWorryTime ? true : null,
       };
     case 'soothe':
       if (response.feeling !== null && !isFeeling(response.feeling)) {

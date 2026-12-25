@@ -52,6 +52,11 @@ export interface Thought {
    */
   offeredDays?: number | null;
   offeredAt?: number | null;
+  /**
+   * The plan was left for worry time (PRD R26), so it moves when that time is changed. A plan the
+   * person set for the same hour themselves never does. Optional, like the ones above.
+   */
+  forWorryTime?: boolean | null;
   createdAt: number;
   updatedAt: number;
 }

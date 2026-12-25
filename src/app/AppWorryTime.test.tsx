@@ -5,7 +5,7 @@ import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
 import { saveDump } from '../data/dumps';
 import { saveResponse } from '../data/responses';
-import { getWorryTime, setWorryTime } from '../data/settings';
+import { clearWorryTime, getWorryTime, setWorryTime } from '../data/settings';
 import { chooseOutcome, getThoughts, saveThoughts } from '../data/thoughts';
 import { App } from './App';
 
@@ -26,14 +26,19 @@ afterEach(() => {
 });
 
 /** A thought planned for a time on 16 December, saved at 8:00 that morning. */
-async function planned(text: string, when: Date): Promise<number> {
+async function planned(text: string, when: Date, forWorryTime = false): Promise<number> {
   const saved = at(8).getTime();
   const dumpId = await saveDump(text, 'typed', db, () => saved);
   await saveThoughts(dumpId, [text]);
   const [t] = await getThoughts(dumpId);
   if (t?.id === undefined) throw new Error('no thought');
   await chooseOutcome(t.id, 'plan', true);
-  await saveResponse(t.id, { kind: 'plan', plannedFor: when.getTime() }, db, () => saved);
+  await saveResponse(
+    t.id,
+    { kind: 'plan', plannedFor: when.getTime(), forWorryTime },
+    db,
+    () => saved,
+  );
   return t.id;
 }
 
@@ -106,10 +111,10 @@ describe('setting a worry time in Your data', () => {
     expect(screen.queryByRole('button', { name: /daily reminder/ })).toBeNull();
   });
 
-  it('takes along what was left for the old time, and says so', async () => {
+  it('takes along what was left for it, never a plan set for that hour, and says so', async () => {
     await setWorryTime(SIX);
-    const left = await planned('What if I fail the exam', at(18));
-    const elsewhere = await planned('Call the landlord', at(19));
+    const left = await planned('What if I fail the exam', at(18), true);
+    const own = await planned('Ring the doctor back at six', at(18));
     const user = await openRow();
     const field = await screen.findByLabelText('Time');
     await user.clear(field);
@@ -122,7 +127,15 @@ describe('setting a worry time in Your data', () => {
       await screen.findByText(/^Your worry time is now 4:30.*moved too\..*delete the old one/),
     ).toBeInTheDocument();
     expect((await db.thoughts.get(left))?.plannedFor).toBe(at(16, 30).getTime());
-    expect((await db.thoughts.get(elsewhere))?.plannedFor).toBe(at(19).getTime());
+    expect((await db.thoughts.get(own))?.plannedFor).toBe(at(18).getTime());
+  });
+
+  it('takes it along after being switched off and on again, too', async () => {
+    await setWorryTime(SIX);
+    const left = await planned('What if I fail the exam', at(18), true);
+    await clearWorryTime();
+    expect(await setWorryTime(16 * 60 + 30)).toBe(true);
+    expect((await db.thoughts.get(left))?.plannedFor).toBe(at(16, 30).getTime());
   });
 
   it('makes a daily reminder that says nothing about worry (H-13)', async () => {

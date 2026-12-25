@@ -68,9 +68,10 @@ export function WorryTimeSetting() {
       setTyped(null);
       const when = describeWorryTime(minutes);
       if (on && minutes === stored) return `Your worry time is ${when}.`;
+      const along = moved ? ' What you left for it has moved too.' : '';
       return on
-        ? `Your worry time is now ${when}.${moved ? ' What you left for it has moved too.' : ''} If you added the daily reminder, delete the old one in your calendar and add it again.`
-        : `Worry time is on, every day at ${when}. When you plan a thought, you can leave it for then.`;
+        ? `Your worry time is now ${when}.${along} Your calendar doesn’t change by itself: if you added a reminder, delete the old one there and add it again.`
+        : `Worry time is on, every day at ${when}.${along} When you plan a thought, you can leave it for then.`;
     });
   };
 

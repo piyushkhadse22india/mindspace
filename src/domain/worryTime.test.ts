@@ -6,7 +6,7 @@ import {
   fromTimeInput,
   isWorryTime,
   isWorryTimeNow,
-  movedWithWorryTime,
+  movedToWorryTime,
   LATEST_WORRY_TIME,
   nextWorryTime,
   toTimeInput,
@@ -59,7 +59,7 @@ describe('worry time (PRD R26)', () => {
 describe('changing worry time', () => {
   const day = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min);
   const moved = (plan: Date, to: number, now: Date) => {
-    const time = movedWithWorryTime(plan.getTime(), 18 * 60, to, now);
+    const time = movedToWorryTime(plan.getTime(), to, now);
     return time === null ? null : new Date(time);
   };
 
@@ -73,8 +73,7 @@ describe('changing worry time', () => {
     expect(moved(day(16, 18), 16 * 60 + 30, day(16, 16, 50))).toEqual(day(16, 16, 30));
   });
 
-  it('leaves other plans, and what is already due, where they are', () => {
-    expect(moved(day(16, 19), 20 * 60, day(16, 12))).toBeNull();
+  it('leaves what is already due, or right as it is', () => {
     expect(moved(day(15, 18), 20 * 60, day(16, 12))).toBeNull();
     expect(moved(day(16, 18), 18 * 60, day(16, 12))).toBeNull();
   });

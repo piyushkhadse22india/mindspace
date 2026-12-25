@@ -45,22 +45,15 @@ export function isWorryTimeNow(minutes: number | null, now: Date): boolean {
 }
 
 /**
- * Where a plan left for the old worry time goes when that time changes: the same day at the new
- * time, or the next one if that has gone by. Null for a plan at any other time, which stays.
+ * Where a plan left for worry time goes when that time is set to `minutes`: the same day at the new
+ * time, or the next one if that has gone by. Null when it can stay: already due, or right as it is.
  */
-export function movedWithWorryTime(
-  plannedFor: number,
-  from: number,
-  to: number,
-  now: Date,
-): number | null {
-  const day = new Date(plannedFor);
-  if (from === to || plannedFor <= now.getTime()) return null;
-  if (worryTimeOn(day, from).getTime() !== plannedFor) return null;
-  const moved = worryTimeOn(day, to);
+export function movedToWorryTime(plannedFor: number, minutes: number, now: Date): number | null {
+  if (plannedFor <= now.getTime()) return null;
+  const sameDay = worryTimeOn(new Date(plannedFor), minutes);
   // Moved to a time that has just begun: it is there right away.
-  if (moved > now || isWorryTimeNow(to, now)) return moved.getTime();
-  return nextWorryTime(to, now).getTime();
+  const to = sameDay > now || isWorryTimeNow(minutes, now) ? sameDay : nextWorryTime(minutes, now);
+  return to.getTime() === plannedFor ? null : to.getTime();
 }
 
 /** "6:00 pm". */

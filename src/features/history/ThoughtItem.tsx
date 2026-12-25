@@ -41,6 +41,8 @@ interface ItemProps {
   onSaveWords: (text: string) => Promise<void>;
   /** A correction left unfinished earlier: the row opens with it, as it was (H-08). */
   unfinished: string | null;
+  /** Its words are being corrected, or no longer. */
+  onEditing: (editing: boolean) => void;
   /** Every change to a correction, so none is lost; null once it is cancelled. */
   onDraft: (text: string | null) => void;
   /** Only where the entry has other thoughts: the last one goes with "Delete this entry". */
@@ -60,6 +62,7 @@ export function ThoughtItem({
   onToggle,
   onSaveWords,
   unfinished,
+  onEditing,
   onDraft,
   onDelete,
   onAnnounce,
@@ -80,6 +83,7 @@ export function ThoughtItem({
   const done = () => {
     setRestored(null);
     setMode('reading');
+    onEditing(false);
     focusAfterRender(editRef);
   };
 
@@ -144,6 +148,7 @@ export function ThoughtItem({
                 aria-label={`Edit words: “${snippet(text)}”`}
                 onClick={() => {
                   setMode('editing');
+                  onEditing(true);
                 }}
               >
                 Edit words
