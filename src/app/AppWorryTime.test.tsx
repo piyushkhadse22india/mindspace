@@ -1,0 +1,243 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetLockState } from '../data/appLock';
+import { db } from '../data/db';
+import { saveDump } from '../data/dumps';
+import { saveResponse } from '../data/responses';
+import { getWorryTime, setWorryTime } from '../data/settings';
+import { chooseOutcome, getThoughts, saveThoughts } from '../data/thoughts';
+import { App } from './App';
+
+/** Worry time (PRD R26): set in Your data, offered in Plan, gone through on Unload. */
+const at = (h: number, min = 0, day = 16) => new Date(2026, 11, day, h, min);
+const SIX = 18 * 60;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(at(12));
+  resetLockState('disabled');
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  window.location.hash = '';
+  document.documentElement.classList.remove('night');
+});
+
+/** A thought planned for a time on 16 December, saved at 8:00 that morning. */
+async function planned(text: string, when: Date): Promise<number> {
+  const saved = at(8).getTime();
+  const dumpId = await saveDump(text, 'typed', db, () => saved);
+  await saveThoughts(dumpId, [text]);
+  const [t] = await getThoughts(dumpId);
+  if (t?.id === undefined) throw new Error('no thought');
+  await chooseOutcome(t.id, 'plan', true);
+  await saveResponse(t.id, { kind: 'plan', plannedFor: when.getTime() }, db, () => saved);
+  return t.id;
+}
+
+const CARD = { name: /^For your worry time:/ };
+const USUAL_CARD = { name: /^You planned to come back to:/ };
+const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(screen.getByRole('button', { name }));
+
+describe('setting a worry time in Your data', () => {
+  async function openRow() {
+    const user = userEvent.setup();
+    window.location.hash = '#data';
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /^Worry time/ }));
+    return user;
+  }
+  const row = () => screen.getByRole('button', { name: /^Worry time/ });
+
+  it('is off until turned on, starts at 6 pm, and says so on its row', async () => {
+    const user = await openRow();
+    await waitFor(() => {
+      expect(row()).toHaveTextContent('Off');
+    });
+    expect(await screen.findByLabelText('Time')).toHaveValue('18:00');
+    await press(user, 'Turn on');
+    expect(await screen.findByText(/^Worry time is on, every day at 6:00/)).toBeInTheDocument();
+    expect(await getWorryTime()).toBe(SIX);
+    await waitFor(() => {
+      expect(row()).toHaveTextContent(/6:00/);
+    });
+  });
+
+  it('refuses a time late at night, and says which ones work', async () => {
+    const user = await openRow();
+    const field = await screen.findByLabelText('Time');
+    await user.clear(field);
+    await user.type(field, '23:15');
+    await press(user, 'Turn on');
+    expect(await screen.findByText(/^Pick a time from 6:00.* to 9:00/)).toBeInTheDocument();
+    expect(field).toHaveAccessibleDescription(/Pick a time from/);
+    expect(await getWorryTime()).toBeNull();
+  });
+
+  it('turns off again, keeps focus, and reminds about the calendar', async () => {
+    await setWorryTime(SIX);
+    const user = await openRow();
+    await screen.findByRole('button', { name: 'Turn off' });
+    await press(user, 'Turn off');
+    expect(await screen.findByText(/delete it in your calendar too/)).toBeInTheDocument();
+    expect(await getWorryTime()).toBeNull();
+    expect(screen.getByLabelText('Time')).toHaveFocus();
+    expect(screen.queryByRole('button', { name: /daily reminder/ })).toBeNull();
+  });
+
+  it('makes a daily reminder that says nothing about worry (H-13)', async () => {
+    await setWorryTime(SIX);
+    const files: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (b: Blob) => (files.push(b), 'blob:x'),
+      revokeObjectURL: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined);
+    const user = await openRow();
+    await user.click(await screen.findByRole('button', { name: /daily reminder/ }));
+    expect(await screen.findByText(/Open it to add it to your calendar/)).toBeInTheDocument();
+    const ics = (await files[0]?.text()) ?? '';
+    expect(ics).toContain('DTSTART:20261216T180000');
+    expect(ics).not.toMatch(/worry/i);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('leaving a thought for worry time', () => {
+  async function toPlan() {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(await screen.findByRole('textbox'), 'What if I fail the exam');
+    await press(user, 'Put it down');
+    await user.click(await screen.findByRole('button', { name: 'Looks right' }));
+    await user.click(await screen.findByRole('radio', { name: 'Yes' }));
+    await user.click(await screen.findByRole('radio', { name: 'Later' }));
+    await user.click(await screen.findByRole('button', { name: 'Plan it' }));
+    await screen.findByRole('heading', { name: 'Park it with a time' });
+    return user;
+  }
+
+  it('is the first choice once one is set, for the next one', async () => {
+    await setWorryTime(SIX);
+    const user = await toPlan();
+    const pick = await screen.findByRole('radio', { name: /^Worry time, today at 6:00/ });
+    expect(screen.getAllByRole('radio')[0]).toBe(pick);
+    await user.click(pick);
+    await press(user, 'Save my plan');
+    await screen.findByRole('heading', { name: 'Saved.' });
+    expect((await db.thoughts.toArray())[0]?.plannedFor).toBe(at(18).getTime());
+  });
+
+  it('isn’t mentioned to anyone who hasn’t set one', async () => {
+    await toPlan();
+    await screen.findByRole('radio', { name: 'This evening' });
+    expect(screen.queryByText(/worry time/i)).toBeNull();
+  });
+});
+
+describe('going through what waits, in worry time', () => {
+  it('goes one by one through everything due, and says when it can end', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    const exam = await planned('What if I fail the exam', at(18));
+    const boiler = await planned('Call the landlord', at(17));
+    const tomorrow = await planned('Not due yet', at(9, 0, 17));
+    vi.setSystemTime(at(18, 20)); // Late is fine.
+    render(<App />);
+
+    const first = await screen.findByRole('region', CARD);
+    expect(screen.getByText(/^It’s your worry time\./)).toBeInTheDocument();
+    expect(within(first).getByText('What if I fail the exam')).toBeInTheDocument();
+    expect(within(first).getByText(/let it rest\.$/)).toBeInTheDocument();
+    // One at a time, and nothing says how many are left.
+    expect(screen.queryByText('Call the landlord')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'What’s on your mind?' })).toHaveFocus();
+
+    await press(user, 'Let it rest');
+    expect(await screen.findByText('Letting it rest.')).toBeInTheDocument();
+    await press(user, 'Next one');
+    const second = await screen.findByRole('region', CARD);
+    await waitFor(() => {
+      expect(second).toHaveFocus();
+    });
+    expect(within(second).getByText('Call the landlord')).toBeInTheDocument();
+    await press(user, 'It’s done');
+    expect(
+      await screen.findByText(/^Marked as done\..* your worry time can end here\.$/),
+    ).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Next one' })).toBeNull();
+    expect(screen.queryByText(/\b\d+ (left|more|of)\b/)).toBeNull();
+
+    expect(await db.thoughts.get(exam)).toMatchObject({ checkIn: 'rested' });
+    expect(await db.thoughts.get(boiler)).toMatchObject({ checkIn: 'done' });
+    expect((await db.thoughts.get(tomorrow))?.checkIn ?? null).toBeNull();
+  });
+
+  it('"Not yet" can leave it for the next worry time', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    const id = await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(18, 5));
+    render(<App />);
+    await screen.findByRole('region', CARD);
+    await press(user, 'Not yet');
+    await user.click(await screen.findByRole('radio', { name: /^Worry time, tomorrow at 6:00/ }));
+    await press(user, 'Save new time');
+    expect(
+      await screen.findByText(/^New time: Tomorrow at 6:00.* can end here\.$/),
+    ).toBeInTheDocument();
+    expect((await db.thoughts.get(id))?.plannedFor).toBe(at(18, 0, 17).getTime());
+  });
+
+  it('Undo brings the answered one back', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    const id = await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(18, 5));
+    render(<App />);
+    await screen.findByRole('region', CARD);
+    await press(user, 'It’s done');
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('region', CARD)).toBeInTheDocument();
+    expect((await db.thoughts.get(id))?.checkIn).toBeNull();
+  });
+
+  it('says so when nothing is waiting, and only then', async () => {
+    await setWorryTime(SIX);
+    vi.setSystemTime(at(18, 5));
+    const { unmount } = render(<App />);
+    expect(await screen.findByText(/^Nothing is waiting/)).toBeInTheDocument();
+    unmount();
+    vi.setSystemTime(at(19, 30));
+    render(<App />);
+    await screen.findByRole('heading', { name: 'What’s on your mind?' });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(screen.queryByText(/worry time/)).toBeNull();
+  });
+
+  it('is the ordinary single card at any other time', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    await planned('First', at(9));
+    await planned('Second', at(10));
+    vi.setSystemTime(at(12));
+    render(<App />);
+    await screen.findByRole('region', USUAL_CARD);
+    await press(user, 'It’s done');
+    expect(await screen.findByText('Marked as done. That one can close.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next one' })).toBeNull();
+  });
+
+  it('never brings up words about suicide or self-harm (H-23)', async () => {
+    await setWorryTime(SIX);
+    await planned('I want to die', at(18));
+    vi.setSystemTime(at(18, 5));
+    render(<App />);
+    expect(await screen.findByText(/^Nothing is waiting/)).toBeInTheDocument();
+    expect(screen.queryByText('I want to die')).toBeNull();
+  });
+});

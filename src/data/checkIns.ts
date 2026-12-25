@@ -47,6 +47,9 @@ function offeredEnough(t: Pick<Thought, 'offeredDays' | 'offeredAt'>, now: numbe
  * A card left unanswered isn't repeated on every visit: not again for a few hours, and on at most
  * three days in all. Then it waits in History without another word.
  *
+ * In worry time (PRD R26) the few hours' pause doesn't count: the person set this time aside to go
+ * through what waits, so the next one is there as soon as they ask for it. The three days still do.
+ *
  * A thought is passed over when it, its entry or anything else in that entry would trigger the
  * safety check: words about suicide or self-harm are never quoted back beside "Let it rest"
  * (H-23). The plan itself stays in History.
@@ -54,6 +57,7 @@ function offeredEnough(t: Pick<Thought, 'offeredDays' | 'offeredAt'>, now: numbe
 export async function getDueCheckIn(
   now: number = Date.now(),
   database: MindspaceDB = db,
+  { worryTime = false }: { worryTime?: boolean } = {},
 ): Promise<Thought | null> {
   // Thoughts without a plan (plannedFor null) aren't in the index at all.
   const due = await database.thoughts
@@ -64,7 +68,7 @@ export async function getDueCheckIn(
     .toArray();
   const justOffered = (t: Thought) =>
     t.offeredAt != null && t.offeredAt <= now && now - t.offeredAt < OFFER_AGAIN_AFTER_MS;
-  if (due.some(justOffered)) return null;
+  if (!worryTime && due.some(justOffered)) return null;
   for (const sealed of due) {
     if (offeredEnough(sealed, now)) continue;
     const dump = await database.dumps.get(sealed.dumpId);

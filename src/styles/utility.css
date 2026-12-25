@@ -166,7 +166,8 @@
   font-size: var(--text-base);
 }
 
-.companion-name-form {
+.companion-name-form,
+.worry-time-form {
   display: grid;
   gap: var(--space-3);
 }

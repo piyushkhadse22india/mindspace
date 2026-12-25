@@ -40,6 +40,9 @@ interface Props {
   quiet?: boolean;
   /** No plan card before this moment: never straight after closing a session (H-23). */
   checkInFrom?: number;
+  /** The person's worry time in minutes after midnight, or null (PRD R26). */
+  worryTime?: number | null;
+  worryTimeNow?: boolean;
 }
 
 export function UnloadScreen({
@@ -48,6 +51,8 @@ export function UnloadScreen({
   night = false,
   quiet = false,
   checkInFrom = 0,
+  worryTime = null,
+  worryTimeNow = false,
 }: Props) {
   const headingRef = useScreenStart();
   const hintId = useId();
@@ -70,6 +75,9 @@ export function UnloadScreen({
   const [beforeShared, setBeforeShared] = useState<string | null>(null);
   // The shortcut or a share opened the app to write something: no plan card this time (UX2-11).
   const [openedToWrite] = useState(hasLaunchCapture);
+  // Below the box, so it never moves it, and outside the form, so Enter on one of its choices can't
+  // put the words down (UX2-2, QA2-3). Daytime only: at night Unload is capture-only.
+  const offersPlans = !night && !quiet && !openedToWrite;
 
   const onFinal = useCallback((dictated: string) => {
     setText((prev) => appendDictated(prev, dictated).slice(0, MAX_DUMP_LENGTH));
@@ -330,7 +338,9 @@ export function UnloadScreen({
           <p id={hintId} className="hint">
             {night
               ? 'It’s late. Put it down, and leave the sorting for the morning.'
-              : 'Put it all down. It doesn’t need to make sense.'}
+              : offersPlans && worryTimeNow
+                ? 'It’s your worry time. See what’s waiting below, or put down something new.'
+                : 'Put it all down. It doesn’t need to make sense.'}
           </p>
         </SpeechBubble>
       </div>
@@ -456,10 +466,13 @@ export function UnloadScreen({
         )}
       </form>
 
-      {/* Below the box, so it never moves it, and outside the form, so Enter on one of its choices
-          can't put the words down (UX2-2, QA2-3). Daytime only: at night Unload is capture-only. */}
-      {!night && !quiet && !openedToWrite && (
-        <PlanCheckIn onMood={setCheckInMood} from={checkInFrom} />
+      {offersPlans && (
+        <PlanCheckIn
+          onMood={setCheckInMood}
+          from={checkInFrom}
+          worryTime={worryTime}
+          worryTimeNow={worryTimeNow}
+        />
       )}
     </section>
   );

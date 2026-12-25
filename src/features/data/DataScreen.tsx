@@ -8,10 +8,12 @@ import {
   getCompanionName,
   getCompanionTouch,
   getNightSetting,
+  getWorryTime,
   setNightSetting,
 } from '../../data/settings';
 import type { NightSetting } from '../../domain/night';
 import { toDateTimeLocal } from '../../domain/plan';
+import { describeWorryTime } from '../../domain/worryTime';
 import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../lib/backupCrypto';
 import { downloadTextFile } from '../../lib/download';
 import { loadHapticsPreference } from '../../lib/haptics';
@@ -21,6 +23,7 @@ import { AppLockSettings } from '../lock/AppLockSettings';
 import { useLockStatus } from '../lock/useLockStatus';
 import { CompanionNameSetting } from './CompanionNameSetting';
 import { SettingRow, useKeepRowOpen } from './SettingRow';
+import { WorryTimeSetting } from './WorryTimeSetting';
 import '../../styles/utility.css';
 
 const NIGHT_OPTIONS = [
@@ -52,6 +55,7 @@ export function DataScreen({ onErased }: { onErased?: () => void }) {
   const night = useLiveQuery(getNightSetting, []);
   const companionName = useLiveQuery(getCompanionName, []);
   const comfort = useLiveQuery(readComfort, []);
+  const worryTime = useLiveQuery(getWorryTime, []);
   const [deleted, setDeleted] = useState('');
 
   return (
@@ -77,6 +81,18 @@ export function DataScreen({ onErased }: { onErased?: () => void }) {
       </SettingsGroup>
 
       <SettingsGroup title="Make it yours">
+        <SettingRow
+          title="Worry time"
+          state={
+            worryTime === undefined
+              ? undefined
+              : worryTime === null
+                ? 'Off'
+                : describeWorryTime(worryTime)
+          }
+        >
+          <WorryTimeSetting />
+        </SettingRow>
         <SettingRow
           title="Your companion"
           state={companionName === undefined ? undefined : (companionName ?? 'No name')}

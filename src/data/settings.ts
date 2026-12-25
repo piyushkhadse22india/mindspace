@@ -1,5 +1,6 @@
 import { isCompanionName, validateCompanionName } from '../domain/companion';
 import { isNightSetting, type NightSetting } from '../domain/night';
+import { isWorryTime } from '../domain/worryTime';
 import { db, type MindspaceDB } from './db';
 
 /**
@@ -67,6 +68,26 @@ export async function setCompanionName(raw: string, database: MindspaceDB = db):
 
 export async function clearCompanionName(database: MindspaceDB = db): Promise<void> {
   await database.settings.delete(COMPANION_NAME_KEY);
+}
+
+/* ---------- Worry time (PRD R26) ---------- */
+
+const WORRY_TIME_KEY = 'worryTime';
+
+/** The set time in minutes after midnight, or null when there is none (or it isn't a valid one). */
+export async function getWorryTime(database: MindspaceDB = db): Promise<number | null> {
+  const row = await database.settings.get(WORRY_TIME_KEY);
+  return isWorryTime(row?.value) ? row.value : null;
+}
+
+export async function setWorryTime(minutes: number, database: MindspaceDB = db): Promise<void> {
+  if (!isWorryTime(minutes)) throw new Error('Invalid worry time');
+  await database.settings.put({ key: WORRY_TIME_KEY, value: minutes });
+}
+
+/** Plans already made for it stay as they are: plans at a time. */
+export async function clearWorryTime(database: MindspaceDB = db): Promise<void> {
+  await database.settings.delete(WORRY_TIME_KEY);
 }
 
 /* ---------- Touch the companion (R22, ADR 0014) ---------- */

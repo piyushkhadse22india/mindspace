@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_WORRY_TIME,
+  describeWorryTime,
+  EARLIEST_WORRY_TIME,
+  fromTimeInput,
+  isWorryTime,
+  isWorryTimeNow,
+  LATEST_WORRY_TIME,
+  nextWorryTime,
+  toTimeInput,
+} from './worryTime';
+import { NIGHT_STARTS_HOUR } from './night';
+
+const at = (day: number, h: number, min = 0, s = 0) => new Date(2026, 11, day, h, min, s);
+
+describe('worry time (PRD R26)', () => {
+  it('is a time of day between 6 am and 9 pm, and nothing else', () => {
+    for (const ok of [EARLIEST_WORRY_TIME, DEFAULT_WORRY_TIME, LATEST_WORRY_TIME, 1000]) {
+      expect(isWorryTime(ok)).toBe(true);
+    }
+    for (const bad of [359, 1261, 18.5, Number.NaN, '18:00', null, undefined, {}]) {
+      expect(isWorryTime(bad)).toBe(false);
+    }
+  });
+
+  it('is next today, or tomorrow once it has started', () => {
+    expect(nextWorryTime(18 * 60, at(16, 17, 59))).toEqual(at(16, 18));
+    expect(nextWorryTime(18 * 60, at(16, 18))).toEqual(at(17, 18));
+    expect(nextWorryTime(18 * 60, at(31, 20))).toEqual(new Date(2027, 0, 1, 18));
+  });
+
+  it('can be started for an hour, so being late is fine', () => {
+    const six = 18 * 60;
+    expect(isWorryTimeNow(six, at(16, 17, 59, 59))).toBe(false);
+    expect(isWorryTimeNow(six, at(16, 18))).toBe(true);
+    expect(isWorryTimeNow(six, at(16, 18, 59, 59))).toBe(true);
+    expect(isWorryTimeNow(six, at(16, 19))).toBe(false);
+    expect(isWorryTimeNow(null, at(16, 18))).toBe(false);
+  });
+
+  it('is always over by the time night mode starts', () => {
+    const nightStarts = at(16, NIGHT_STARTS_HOUR);
+    expect(isWorryTimeNow(LATEST_WORRY_TIME, new Date(nightStarts.getTime() - 1))).toBe(true);
+    expect(isWorryTimeNow(LATEST_WORRY_TIME, nightStarts)).toBe(false);
+  });
+
+  it('reads and writes the time field, and a person’s own way of writing times', () => {
+    expect(toTimeInput(6 * 60 + 5)).toBe('06:05');
+    expect(fromTimeInput('18:30')).toBe(18 * 60 + 30);
+    expect(fromTimeInput('18:30:00')).toBe(18 * 60 + 30);
+    for (const bad of ['', '24:00', '9:5', 'soon']) expect(fromTimeInput(bad)).toBeNull();
+    expect(describeWorryTime(18 * 60, 'en-GB')).toBe('18:00');
+    expect(describeWorryTime(18 * 60, 'en-IN')).toMatch(/^6:00/);
+  });
+});

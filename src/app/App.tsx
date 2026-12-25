@@ -3,10 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { AppHeader } from '../components/AppHeader';
 import { pruneSeparateDraft } from '../data/drafts';
 import { OFFER_AGAIN_AFTER_MS } from '../data/checkIns';
-import { getNightSetting } from '../data/settings';
+import { getNightSetting, getWorryTime } from '../data/settings';
 import { findUnsortedDump, type OutcomeSummary, type UnsortedDump } from '../data/thoughts';
 import { isNight } from '../domain/night';
 import { needsSafetyCheck } from '../domain/safety';
+import { isWorryTimeNow } from '../domain/worryTime';
 import { ClosedScreen } from '../features/close/ClosedScreen';
 import { DataScreen } from '../features/data/DataScreen';
 import { HelpScreen } from '../features/help/HelpScreen';
@@ -72,6 +73,7 @@ export function App() {
   );
   const [unsorted, setUnsorted] = useState<UnsortedDump | null>(null);
   const nightSetting = useLiveQuery(getNightSetting, []);
+  const worryTime = useLiveQuery(getWorryTime, []) ?? null;
   const welcomed = useLiveQuery(hasBeenWelcomed, []);
   const [clock, setClock] = useState(() => new Date());
   const lockStatus = useLockStatus();
@@ -254,6 +256,8 @@ export function App() {
                 night={night}
                 quiet={quiet}
                 checkInFrom={closedAt === null ? 0 : closedAt + OFFER_AGAIN_AFTER_MS}
+                worryTime={worryTime}
+                worryTimeNow={isWorryTimeNow(worryTime, clock)}
                 onSaved={(dumpId, text) => {
                   dispatch({
                     type: 'saved',

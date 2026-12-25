@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import type { CompanionMood } from '../../components/Companion';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
@@ -11,20 +11,34 @@ import {
 } from '../../data/checkIns';
 import type { CheckIn, Thought } from '../../data/db';
 import { describePlannedTime, quickPicks, quickPickTime, type QuickPick } from '../../domain/plan';
+import { useTapWait } from '../../lib/useScreenStart';
 
 interface Props {
   /** The Unload companion's mood: happy once a plan is done, otherwise its own (null). */
   onMood: (mood: CompanionMood | null) => void;
   /** No card before this moment: never straight after closing a session (H-23). */
   from?: number;
+  /** The person's worry time in minutes after midnight, or null when they have none (PRD R26). */
+  worryTime?: number | null;
+  /** It is that time now: everything due is offered, one after another, as they ask for it. */
+  worryTimeNow?: boolean;
 }
 
 type View = 'asking' | 'picking';
+type Due = Thought & { id: number };
+
+async function findDue(worryTime: boolean): Promise<Due | null> {
+  const due = await getDueCheckIn(Date.now(), undefined, { worryTime });
+  return due?.id === undefined ? null : { ...due, id: due.id };
+}
 
 const RESULTS: Record<CheckIn, string> = {
   done: 'Marked as done. That one can close.',
   rested: 'Letting it rest.',
 };
+
+/** The end of worry time, said by the last answer. Going on worrying isn't asked for. */
+const ALL_DONE = 'That’s everything, so your worry time can end here.';
 
 /** Away for this long counts as a new visit, so an answered card can make way for the next one. */
 const NEW_VISIT_MS = 30 * 60 * 1000;
@@ -33,12 +47,18 @@ const NEW_VISIT_MS = 30 * 60 * 1000;
  * Plan check-in (PRD R17): one quiet card below the Unload box for a plan whose time has come.
  * Never more than one, never a count, never required, and never in the way of the box.
  * Unload only renders it in daytime, and only while Mindspace is unlocked.
+ *
+ * In worry time (PRD R26) it goes on to the next one when the person asks, until nothing is left.
  */
-export function PlanCheckIn({ onMood, from = 0 }: Props) {
+export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow = false }: Props) {
   const titleId = useId();
   const thoughtId = useId();
   const pickedId = useId();
-  const [thought, setThought] = useState<(Thought & { id: number }) | null>(null);
+  const [thought, setThought] = useState<Due | null>(null);
+  // Going through what waits, one by one. Started in worry time, it may end after it.
+  const [running, setRunning] = useState(false);
+  const [next, setNext] = useState<Due | null>(null);
+  const [nothingWaiting, setNothingWaiting] = useState(false);
   const [view, setView] = useState<View>('asking');
   const [pick, setPick] = useState<QuickPick | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -49,7 +69,24 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
   const resultRef = useRef<HTMLParagraphElement>(null);
   const newTimeRef = useRef<HTMLButtonElement>(null);
   const picksRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const focusAfterRender = useFocusAfterRender();
+
+  // One answer's buttons make way for the next ones: half a double tap never presses those.
+  useTapWait(`${String(thought?.id)} ${view} ${result}`);
+
+  const show = useCallback((due: Due, inWorryTime: boolean) => {
+    busy.current = false;
+    setView('asking');
+    setPick(null);
+    setError(null);
+    setResult('');
+    setNext(null);
+    setNothingWaiting(false);
+    setRunning(inWorryTime);
+    setThought(due);
+    markOffered(due.id).catch(() => undefined);
+  }, []);
 
   // What is on screen, for the look-up below: nothing, a card still open, or an answered one.
   const shown = useRef<'none' | 'open' | 'answered'>('none');
@@ -62,18 +99,16 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
   useEffect(() => {
     let cancelled = false;
     let hiddenAt: number | null = null;
-    const look = () => {
-      if (Date.now() < from) return;
-      getDueCheckIn(Date.now())
+    const look = (newVisit: boolean) => {
+      // The pause after closing a session doesn't hold back a time the person set themselves.
+      if (!worryTimeNow && Date.now() < from) return;
+      findDue(worryTimeNow)
         .then((due) => {
-          if (cancelled || due?.id === undefined || shown.current === 'open') return;
-          busy.current = false;
-          setView('asking');
-          setPick(null);
-          setError(null);
-          setResult('');
-          setThought({ ...due, id: due.id });
-          markOffered(due.id).catch(() => undefined);
+          if (cancelled || shown.current === 'open') return;
+          // Worry time begins while an answer is still on screen: offer the next, don't swap it in.
+          if (shown.current === 'answered' && !newVisit) setNext(due);
+          else if (due) show(due, worryTimeNow);
+          else setNothingWaiting(worryTimeNow);
         })
         .catch(() => undefined);
     };
@@ -86,26 +121,34 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
       hiddenAt = null;
       // One card per visit: a quick switch to another app and back doesn't bring the next one.
       if (shown.current === 'none' || (shown.current === 'answered' && awayFor >= NEW_VISIT_MS)) {
-        look();
+        look(true);
       }
     };
-    look();
+    look(false);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [from]);
+  }, [from, worryTimeNow, show]);
 
   useEffect(() => {
     if (view === 'picking') picksRef.current?.querySelector('input')?.focus();
   }, [view]);
 
-  if (!thought) return null;
+  if (!thought) {
+    return nothingWaiting && worryTimeNow ? (
+      <p className="check-in-slot check-in-result">Nothing is waiting for you today.</p>
+    ) : null;
+  }
 
-  const finish = (message: string, mood: CompanionMood | null, undoable: boolean) => {
+  const finish = async (message: string, mood: CompanionMood | null, undoable: boolean) => {
+    // Looked up before anything is said, so the line is read out once, and whole.
+    const following =
+      running || worryTimeNow ? await findDue(true).catch(() => undefined) : undefined;
     busy.current = false;
-    setResult(message);
+    setNext(following ?? null);
+    setResult(following === null ? `${message} ${ALL_DONE}` : message);
     setCanUndo(undoable);
     setError(null);
     onMood(mood);
@@ -121,6 +164,7 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
       () => {
         busy.current = false;
         setResult('');
+        setNext(null);
         setView('asking');
         onMood(null);
         focusAfterRender(newTimeRef);
@@ -132,6 +176,13 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
     );
   };
 
+  const goOn = (due: Due) => {
+    show(due, true);
+    onMood(null);
+    // The button that was pressed is gone: focus goes to what it brought (A11Y-2).
+    focusAfterRender(cardRef);
+  };
+
   const answer = (checkIn: CheckIn) => {
     if (busy.current) return;
     busy.current = true;
@@ -139,7 +190,7 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
     recordCheckIn(thought.id, checkIn).then(
       // The answer that stands: another tab may have answered first (QA2-9).
       (stands) => {
-        finish(RESULTS[stands], stands === 'done' ? 'happy' : null, true);
+        void finish(RESULTS[stands], stands === 'done' ? 'happy' : null, true);
       },
       () => {
         busy.current = false;
@@ -148,13 +199,15 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
     );
   };
 
-  const pickedTime = pick === null ? null : quickPickTime(pick, now).getTime();
+  const pickedTime =
+    pick === null ? null : (quickPickTime(pick, now, worryTime)?.getTime() ?? null);
 
   const saveNewTime = () => {
     if (busy.current || pick === null) return;
     // Quick picks are worked out from now; if the card sat open a while, show the fresh time.
     const at = new Date();
-    const fresh = quickPickTime(pick, at).getTime();
+    const fresh = quickPickTime(pick, at, worryTime)?.getTime();
+    if (fresh === undefined) return;
     if (fresh !== pickedTime) {
       setNow(at);
       setError(`That time has passed. Save ${describePlannedTime(fresh, at)} instead?`);
@@ -164,7 +217,7 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
     setError(null);
     reschedulePlan(thought.id, fresh).then(
       (answered) => {
-        finish(
+        void finish(
           answered ? RESULTS[answered] : `New time: ${describePlannedTime(fresh, at)}.`,
           answered === 'done' ? 'happy' : null,
           false,
@@ -188,19 +241,44 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
       >
         {result}
       </p>
-      {result && canUndo && (
-        <button type="button" className="btn small" onClick={undo}>
-          Undo
-        </button>
+      {result && (canUndo || next) && (
+        <div className="check-in-actions">
+          {next && (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                goOn(next);
+              }}
+            >
+              Next one
+            </button>
+          )}
+          {canUndo && (
+            <button type="button" className="btn small" onClick={undo}>
+              Undo
+            </button>
+          )}
+        </div>
       )}
       {!result && (
-        <section className="d-card check-in rise" aria-labelledby={`${titleId} ${thoughtId}`}>
+        <section
+          ref={cardRef}
+          className="d-card check-in rise"
+          aria-labelledby={`${titleId} ${thoughtId}`}
+          tabIndex={-1}
+        >
           <h2 id={titleId} className="check-in-title">
-            You planned to come back to:
+            {running ? 'For your worry time:' : 'You planned to come back to:'}
           </h2>
           <p id={thoughtId} className="check-in-thought">
             {thought.text}
           </p>
+          {running && view === 'asking' && (
+            <p className="hint">
+              Take a few minutes with it. If it doesn’t bother you any more, let it rest.
+            </p>
+          )}
           {view === 'asking' ? (
             <div className="check-in-actions">
               <button
@@ -240,7 +318,7 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
             <div ref={picksRef} className="check-in-picks">
               <ChoiceGroup
                 legend="When will you come back to it?"
-                options={quickPicks(now)}
+                options={quickPicks(now, worryTime)}
                 value={pick}
                 onChange={setPick}
               />
@@ -251,7 +329,7 @@ export function PlanCheckIn({ onMood, from = 0 }: Props) {
                 <button
                   type="button"
                   className="btn small"
-                  disabled={pick === null}
+                  disabled={pickedTime === null}
                   aria-describedby={pickedId}
                   onClick={saveNewTime}
                 >

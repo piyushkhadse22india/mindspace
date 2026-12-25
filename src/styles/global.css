@@ -853,6 +853,10 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
   min-width: 0;
 }
 
+.pill.wide {
+  grid-column: 1 / -1;
+}
+
 .pill input {
   position: absolute;
   inset: 0;
@@ -1579,6 +1583,15 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
 }
 
 .check-in-result:focus {
+  outline: none;
+}
+
+.check-in-result + .check-in-actions {
+  margin-top: var(--space-2);
+}
+
+/* The next one takes focus when asked for; its own edge shows where it is. */
+.check-in:focus:not(:focus-visible) {
   outline: none;
 }
 
