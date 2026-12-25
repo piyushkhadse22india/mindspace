@@ -22,6 +22,8 @@ interface Props {
   worryTime?: number | null;
   /** It is that time now: everything due is offered, one after another, as they ask for it. */
   worryTimeNow?: boolean;
+  /** In worry time: whether anything is waiting, once that is known. */
+  onWaiting?: (waiting: boolean) => void;
 }
 
 type View = 'asking' | 'picking';
@@ -50,7 +52,13 @@ const NEW_VISIT_MS = 30 * 60 * 1000;
  *
  * In worry time (PRD R26) it goes on to the next one when the person asks, until nothing is left.
  */
-export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow = false }: Props) {
+export function PlanCheckIn({
+  onMood,
+  from = 0,
+  worryTime = null,
+  worryTimeNow = false,
+  onWaiting,
+}: Props) {
   const titleId = useId();
   const thoughtId = useId();
   const pickedId = useId();
@@ -58,7 +66,6 @@ export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow =
   // Going through what waits, one by one. Started in worry time, it may end after it.
   const [running, setRunning] = useState(false);
   const [next, setNext] = useState<Due | null>(null);
-  const [nothingWaiting, setNothingWaiting] = useState(false);
   const [view, setView] = useState<View>('asking');
   const [pick, setPick] = useState<QuickPick | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -82,7 +89,6 @@ export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow =
     setError(null);
     setResult('');
     setNext(null);
-    setNothingWaiting(false);
     setRunning(inWorryTime);
     setThought(due);
     markOffered(due.id).catch(() => undefined);
@@ -94,21 +100,32 @@ export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow =
     shown.current = result ? 'answered' : thought ? 'open' : 'none';
   }, [result, thought]);
 
-  // Looked up when Unload opens, and again when the app comes back into view: an installed app is
-  // often resumed without a reload (QA2-5). Locked or unavailable storage: no card.
+  // Back after a while: an answer from the visit before can make way for a new card.
+  const newVisit = useRef(false);
+
+  // Looked up when Unload opens, when worry time begins, and again when the app comes back into
+  // view: an installed app is often resumed without a reload (QA2-5). Locked or unavailable
+  // storage: no card.
   useEffect(() => {
     let cancelled = false;
     let hiddenAt: number | null = null;
-    const look = (newVisit: boolean) => {
+    const look = () => {
       // The pause after closing a session doesn't hold back a time the person set themselves.
       if (!worryTimeNow && Date.now() < from) return;
       findDue(worryTimeNow)
         .then((due) => {
-          if (cancelled || shown.current === 'open') return;
-          // Worry time begins while an answer is still on screen: offer the next, don't swap it in.
-          if (shown.current === 'answered' && !newVisit) setNext(due);
-          else if (due) show(due, worryTimeNow);
-          else setNothingWaiting(worryTimeNow);
+          if (cancelled) return;
+          if (worryTimeNow) onWaiting?.(due !== null);
+          if (shown.current === 'none' || (shown.current === 'answered' && newVisit.current)) {
+            if (!due) return;
+            newVisit.current = false;
+            show(due, worryTimeNow);
+          } else if (worryTimeNow) {
+            // It began while a card or its answer was on screen. That card is the first, and the
+            // next one is offered, not swapped in. When it ends, what is on screen stays as it is.
+            if (shown.current === 'open') setRunning(true);
+            else setNext(due);
+          }
         })
         .catch(() => undefined);
     };
@@ -120,27 +137,22 @@ export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow =
       const awayFor = hiddenAt === null ? 0 : Date.now() - hiddenAt;
       hiddenAt = null;
       // One card per visit: a quick switch to another app and back doesn't bring the next one.
-      if (shown.current === 'none' || (shown.current === 'answered' && awayFor >= NEW_VISIT_MS)) {
-        look(true);
-      }
+      if (awayFor >= NEW_VISIT_MS) newVisit.current = true;
+      if (shown.current === 'none' || (shown.current === 'answered' && newVisit.current)) look();
     };
-    look(false);
+    look();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [from, worryTimeNow, show]);
+  }, [from, worryTimeNow, show, onWaiting]);
 
   useEffect(() => {
     if (view === 'picking') picksRef.current?.querySelector('input')?.focus();
   }, [view]);
 
-  if (!thought) {
-    return nothingWaiting && worryTimeNow ? (
-      <p className="check-in-slot check-in-result">Nothing is waiting for you today.</p>
-    ) : null;
-  }
+  if (!thought) return null;
 
   const finish = async (message: string, mood: CompanionMood | null, undoable: boolean) => {
     // Looked up before anything is said, so the line is read out once, and whole.
@@ -149,6 +161,7 @@ export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow =
     busy.current = false;
     setNext(following ?? null);
     setResult(following === null ? `${message} ${ALL_DONE}` : message);
+    if (following === null) onWaiting?.(false);
     setCanUndo(undoable);
     setError(null);
     onMood(mood);
@@ -167,6 +180,7 @@ export function PlanCheckIn({ onMood, from = 0, worryTime = null, worryTimeNow =
         setNext(null);
         setView('asking');
         onMood(null);
+        onWaiting?.(true);
         focusAfterRender(newTimeRef);
       },
       () => {

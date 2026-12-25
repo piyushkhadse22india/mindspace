@@ -99,13 +99,17 @@ export function App() {
     [rawNavigate],
   );
 
-  // Re-check the time every minute so night mode starts and ends on its own.
+  // Re-check the time every minute, so night mode and worry time start and end on their own, and at
+  // once when the app comes back into view: a sleeping phone doesn't count the minutes.
   useEffect(() => {
-    const id = setInterval(() => {
+    const tick = () => {
       setClock(new Date());
-    }, CLOCK_TICK_MS);
+    };
+    const id = setInterval(tick, CLOCK_TICK_MS);
+    document.addEventListener('visibilitychange', tick);
     return () => {
       clearInterval(id);
+      document.removeEventListener('visibilitychange', tick);
     };
   }, []);
 

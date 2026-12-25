@@ -78,6 +78,8 @@ export function UnloadScreen({
   // Below the box, so it never moves it, and outside the form, so Enter on one of its choices can't
   // put the words down (UX2-2, QA2-3). Daytime only: at night Unload is capture-only.
   const offersPlans = !night && !quiet && !openedToWrite;
+  // In worry time: whether anything is waiting, or null until that is known.
+  const [waiting, setWaiting] = useState<boolean | null>(null);
 
   const onFinal = useCallback((dictated: string) => {
     setText((prev) => appendDictated(prev, dictated).slice(0, MAX_DUMP_LENGTH));
@@ -338,8 +340,10 @@ export function UnloadScreen({
           <p id={hintId} className="hint">
             {night
               ? 'It’s late. Put it down, and leave the sorting for the morning.'
-              : offersPlans && worryTimeNow
-                ? 'It’s your worry time. See what’s waiting below, or put down something new.'
+              : offersPlans && worryTimeNow && waiting !== null
+                ? waiting
+                  ? 'It’s your worry time. See what’s waiting below, or put down something new.'
+                  : 'It’s your worry time, and nothing is waiting. Anything new can go below.'
                 : 'Put it all down. It doesn’t need to make sense.'}
           </p>
         </SpeechBubble>
@@ -472,6 +476,7 @@ export function UnloadScreen({
           from={checkInFrom}
           worryTime={worryTime}
           worryTimeNow={worryTimeNow}
+          onWaiting={setWaiting}
         />
       )}
     </section>

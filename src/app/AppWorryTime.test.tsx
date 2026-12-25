@@ -39,6 +39,23 @@ async function planned(text: string, when: Date): Promise<number> {
 
 const CARD = { name: /^For your worry time:/ };
 const USUAL_CARD = { name: /^You planned to come back to:/ };
+const NOTHING = /^It’s your worry time, and nothing is waiting\./;
+const USUAL_HINT = 'Put it all down. It doesn’t need to make sense.';
+
+/** The app goes to the background and is opened again at another time. */
+async function comeBackAt(when: Date) {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get');
+  visibility.mockReturnValue('hidden');
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  vi.setSystemTime(when);
+  visibility.mockReturnValue('visible');
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+}
 const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(screen.getByRole('button', { name }));
 
@@ -210,7 +227,8 @@ describe('going through what waits, in worry time', () => {
     await setWorryTime(SIX);
     vi.setSystemTime(at(18, 5));
     const { unmount } = render(<App />);
-    expect(await screen.findByText(/^Nothing is waiting/)).toBeInTheDocument();
+    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
+    expect(screen.queryByText(/waiting below/)).toBeNull();
     unmount();
     vi.setSystemTime(at(19, 30));
     render(<App />);
@@ -237,7 +255,70 @@ describe('going through what waits, in worry time', () => {
     await planned('I want to die', at(18));
     vi.setSystemTime(at(18, 5));
     render(<App />);
-    expect(await screen.findByText(/^Nothing is waiting/)).toBeInTheDocument();
+    expect(await screen.findByText(NOTHING)).toBeInTheDocument();
     expect(screen.queryByText('I want to die')).toBeNull();
+  });
+
+  it('has begun when the app is opened again, however long the phone slept', async () => {
+    await setWorryTime(SIX);
+    await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(17, 30));
+    render(<App />);
+    expect(await screen.findByText(USUAL_HINT)).toBeInTheDocument();
+    await comeBackAt(at(18, 20));
+    expect(await screen.findByRole('region', CARD)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^It’s your worry time\. See what’s waiting below/),
+    ).toBeInTheDocument();
+  });
+
+  it('takes the card that was already open as its first', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    await planned('Call the landlord', at(17));
+    await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(17, 55));
+    render(<App />);
+    expect(await screen.findByRole('region', USUAL_CARD)).toHaveTextContent('Call the landlord');
+    await comeBackAt(at(18, 1));
+    const card = await screen.findByRole('region', CARD);
+    expect(card).toHaveTextContent('Call the landlord');
+    await press(user, 'It’s done');
+    await user.click(await screen.findByRole('button', { name: 'Next one' }));
+    expect(await screen.findByText('What if I fail the exam')).toBeInTheDocument();
+  });
+
+  it('can be finished after the hour is over', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    await planned('Call the landlord', at(17));
+    await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(18, 59));
+    render(<App />);
+    await screen.findByRole('region', CARD);
+    await press(user, 'It’s done');
+    await screen.findByRole('button', { name: 'Next one' });
+    // Its hour ends while the answer is on screen: what was offered stays.
+    await comeBackAt(at(19, 2));
+    expect(screen.getByText(USUAL_HINT)).toBeInTheDocument();
+    await press(user, 'Next one');
+    expect(await screen.findByRole('region', CARD)).toHaveTextContent('Call the landlord');
+    await press(user, 'Let it rest');
+    expect(await screen.findByText(/^Letting it rest\..* can end here\.$/)).toBeInTheDocument();
+  });
+
+  it('brings a new card in place of an answer from hours ago', async () => {
+    const user = userEvent.setup();
+    await setWorryTime(SIX);
+    await planned('Call the landlord', at(9));
+    await planned('What if I fail the exam', at(18));
+    vi.setSystemTime(at(12));
+    render(<App />);
+    await screen.findByRole('region', USUAL_CARD);
+    await press(user, 'It’s done');
+    await screen.findByText('Marked as done. That one can close.');
+    await comeBackAt(at(18, 5));
+    expect(await screen.findByRole('region', CARD)).toHaveTextContent('What if I fail the exam');
+    expect(screen.queryByText(/^Marked as done/)).toBeNull();
   });
 });
