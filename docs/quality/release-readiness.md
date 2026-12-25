@@ -1,0 +1,82 @@
+# Release readiness: ready for usability testing
+
+Project manager's assessment, 2026-12-25. Live at
+https://piyushkhadse22india.github.io/mindspace/.
+
+**Verdict:** ready for the M6 moderated usability test with up to five adult testers, using the kit in
+[`docs/research/`](../research/README.md). **Not yet ready for public launch**: the owner actions below
+come first, especially clinical review and the move to an isolated origin.
+
+## What is in this release
+
+PRD requirements R1–R23, all merged, with automated tests:
+
+| Area        | Requirements                                                                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Put it down | R1 typing, R2 voice with consent, R3 drafts never lost, R20 quick capture (shortcut and Android share)                                                                     |
+| Sort        | R6 thought cards, R7 one at a time, R8 two-tap routing, R4 deliberate close, R16 "Lighter than before?", R18 "This came back"                                              |
+| Ways out    | R9 Act, Plan, Soothe, Release; R19 5-4-3-2-1 grounding; R17 plan check-in                                                                                                  |
+| Keep        | R10 History, R11 encrypted backup, R12 night mode                                                                                                                          |
+| Protect     | R5 Help now, R13 safety plan, R14 install and offline, R15 app lock with encryption at rest                                                                                |
+| Feel        | Direction D night companion (never on Help now, the safety check or the close after it), R21 name your companion, R22 a companion you can touch, R23 the interface upgrade |
+
+## Evidence
+
+| Check                               | Result                                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit and component tests            | 640 passing; CI also enforces coverage                                                                                                                                                                                                                                                                                                           |
+| Browser tests (Pixel 7 and desktop) | 192 passing. They include real double taps on small phones, text at 200%, contrast measured on the painted pixels, axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
+| Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                                                                                                              |
+| Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                                                                                                              |
+| Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                                                                                                                   |
+| Release review, R17–R21             | Four separate reviewer agents on 2026-12-24: 0 blockers, 7 high; all high findings fixed with tests ([report](reviews/r17-r21.md))                                                                                                                                                                                                               |
+| Release review, R22–R23             | Two separate reviewer agents on 2026-12-25, before merge: 2 high findings and 23 others; 24 fixed, 1 accepted ([report](reviews/r22-r23.md))                                                                                                                                                                                                     |
+
+All reviews were done by AI agents. No clinician, security professional or person using a screen
+reader has reviewed the app yet.
+
+### What the R22–R23 review changed
+
+1. **Safety:** on small phones, half a double tap could answer "No, I'm safe right now" for someone.
+   New controls now wait a moment before they take a tap; Help now never waits.
+2. **Honesty:** Saved said "1 planned" for a plan the person had skipped, which would never come back.
+   It now lists only what was done.
+
+### What the R17–R21 review changed
+
+Three findings mattered most; the [report](reviews/r17-r21.md) lists all 47.
+
+1. **Safety:** the question about suicide and self-harm could be skipped by reloading, and wasn't asked
+   when such words were first typed on Separate. Both now ask.
+2. **Privacy:** words shared from another app into a closed Mindspace were sent to the host in the page
+   address. An earlier version of this page said that was fixed; it was not. Shared words are now
+   never part of an address, checked against a logging server.
+3. **Trust:** an older tab could write its old draft over newer words, and "Delete everything" in one tab
+   could be undone by another. Both fixed.
+
+## Known and accepted
+
+- **Help now can scroll out of view** on long pages, as before (SEC3-8). It is back at the top of the
+  page; a header that stays in view is worth testing in M6.
+- **P2 polish** left over from the review is listed in the [triage](release-review.md).
+- **Privacy limits** (in the threat model): feeling words and response metadata stay in clear under
+  the app lock; plaintext written before the lock was turned on may persist in browser files; backup
+  export while unlocked doesn't re-ask the passcode; text shared in while locked is lost if the app
+  closes before unlocking; and if site data is cleared while the app stays installed, the next share
+  goes to the host, which refuses it.
+- **The safety check matches phrases** in English, Hinglish and Hindi. It will miss other wording.
+- **Session length:** a four-thought session took about 5 minutes against the 2–4 minute target
+  before the review fixes removed taps and waits; re-measure in M6.
+
+## Owner actions before public launch
+
+1. **Own origin (SEC-1, high):** move hosting to an isolated origin such as free Cloudflare Pages
+   (`*.pages.dev`), which also sends the security headers in G-01.
+2. **Clinical review** of Help now, the safety check and safety plan wording, the hazard log (H-01 to
+   H-25) and the companion's tone.
+3. **Branch protection** on `main` requiring CI (SEC-4), and two-factor login.
+4. **Dependency graph** on, so the dependency-review check can run.
+5. **Real screen-reader passes** with TalkBack (Android) and VoiceOver (iPhone).
+6. **Licence** decision for the code.
+
+The full list with how-to is in the [release checklist](../product/release-checklist.md).

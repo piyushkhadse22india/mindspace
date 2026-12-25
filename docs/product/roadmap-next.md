@@ -49,6 +49,11 @@ Every feature must pass these filters:
 
 ### F1 Plan check-in · Now
 
+**Status:** built (`feat/checkin-cameback`, PRD R17). One card on Unload, daytime only, never while
+locked; oldest due plan first; Done and Let it rest are stored on the thought (`checkIn`,
+`checkInAt`), New time moves `plannedFor` with the Plan quick picks. After one is handled the next
+waits for the next visit to Unload, so a backlog never arrives as a queue. Shown in History.
+
 - **Problem:** Plan currently ends with a calendar file. When the chosen time arrives, the app doesn't
   bring the thought back, so it never truly closes.
 - **Evidence:** Worry postponement, which parks a worry until a set time, has small but consistent
@@ -58,7 +63,7 @@ Every feature must pass these filters:
 - **Design:**
   - When the app opens on or after a plan's time, the Unload screen shows one quiet card: "You planned
     to come back to: …".
-  - The card offers three choices: **Done**, **New time** and **Let it rest**.
+  - The card offers three choices: **Done**, **New time** and **Let it rest** (reworded after review: "It's done", "Not yet", "Let it rest").
   - At most one card shows at a time. It has no count or badge, and it disappears once handled.
 - **Fit:** It finishes the loop the person started themselves. It isn't a push notification.
 - **Effort:** S, about 1 week.
@@ -67,6 +72,13 @@ Every feature must pass these filters:
 - **RICE:** 50 × 2 × 80% ÷ 1 = **80**
 
 ### F2 "This came back" (loop detection) · Now
+
+**Status:** built (`feat/checkin-cameback`, PRD R18), as the PM decision below narrowed it: one line
+on the closing screen after a sort, never a count, never on crisis screens or the post-crisis close,
+and off whenever the entry would trigger the safety check (earlier entries that would trigger it are
+never quoted). Match: at least 3 shared content words and Jaccard ≥ 0.5 after normalising
+(`src/domain/cameBack.ts`), over the last 200 entries. The off switch from the original design is
+not built yet: with no count and one line only, it waits for the M6 usability test.
 
 - **Problem:** Overthinkers loop, but each session starts from scratch.
 - **Evidence:** Every journal competitor surfaces recurring themes: Rosebud's memory, How We Feel's
@@ -99,10 +111,13 @@ Every feature must pass these filters:
 - **Risk:** Low.
 - **RICE:** 40 × 1 × 70% ÷ 0.5 = **56**
 
-### F4 Quick capture: shortcut and share · Now
+### F4 Quick capture: shortcut and share · Now · Built (R20, ADR 0013)
 
 - **Problem:** Capture takes opening the app plus two taps. Finch's widget and DayTape's one-tap
   recording are faster.
+- **Built:** shortcut to `?capture=1`; text-only GET share target; shared text is appended to the
+  Unload draft (never saved until Put it down) and removed from the address; while locked it waits
+  in memory until unlock.
 - **Design:**
   - Add a manifest `shortcuts` entry, "Put something down", which opens Unload with focus in the box.
   - Add a `share_target`, so text shared from any app lands in a new draft.
@@ -113,9 +128,11 @@ Every feature must pass these filters:
 - **Risk:** Low. Shared text is treated as untrusted plain text, which it already is.
 - **RICE:** 30 × 1 × 80% ÷ 0.5 = **48**
 
-### F5 Name your companion · Now
+### F5 Name your companion · Now · Built (R21)
 
 - **Problem:** The companion is the face of Direction D, but it isn't personal yet.
+- **Built:** set in Your data ("Your companion"), not on the welcome screen, so first run stays one
+  button. Greets on Welcome and Unload: "Hey, it's Pebble." by day, "Pebble's here." at night.
 - **Design:**
   - An optional name, set in the welcome screen or in Your data.
   - The companion uses it in its greetings: "Mo's here."
@@ -271,3 +288,6 @@ Approved for the first release after the Direction D redesign and the release re
 Deferred to Next, unchanged: edit or delete one thought (pulled forward if the release review finds it blocks people), gentle look-back, worry time, light theme, Hindi UI (after native-speaker clinical review of crisis wording), therapist summary.
 
 The not-to-build list above is adopted as product policy.
+
+Status (2026-12-17): 3 Quick capture and 5 Name your companion are built on `feat/capture-name`
+(R20, R21).

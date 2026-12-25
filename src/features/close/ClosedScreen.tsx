@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Companion } from '../../components/Companion';
+import { ActionDock } from '../../components/ActionDock';
+import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
+import { getCameBack } from '../../data/cameBack';
 import { getLighter, recordLighter } from '../../data/dumps';
 import type { OutcomeSummary } from '../../data/thoughts';
-import { OUTCOME_ORDER } from '../../domain/routing';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
-import '../../styles/flow.css';
+import { describeCameBack } from '../../domain/cameBack';
+import { OUTCOME_ORDER, type Outcome } from '../../domain/routing';
+import { withViewTransition } from '../../lib/motion';
+import { useScreenStart } from '../../lib/useScreenStart';
+import '../../styles/closed.css';
 
 interface Props {
   summary: OutcomeSummary | null;
@@ -17,105 +21,181 @@ interface Props {
   afterCrisis?: boolean;
 }
 
-const PHRASES: Record<keyof OutcomeSummary, string> = {
-  act: 'to act on',
-  plan: 'planned for later',
-  soothe: 'to soothe',
-  release: 'released',
+/** What happened to the thoughts, in words. Never a total, never a count of what was "sorted". */
+const CHIPS: Record<Outcome, (count: number) => string> = {
+  act: (n) => `${n} small ${n === 1 ? 'step' : 'steps'}`,
+  plan: (n) => `${n} planned`,
+  soothe: (n) => `${n} soothed`,
+  release: (n) => `${n} let go`,
 };
 
-export function describeSummary(summary: OutcomeSummary): string {
-  const total = Object.values(summary).reduce((a, b) => a + b, 0);
-  const parts = (Object.keys(PHRASES) as (keyof OutcomeSummary)[])
-    .filter((k) => summary[k] > 0)
-    .map((k) => `${summary[k]} ${PHRASES[k]}`);
-  return `${total} ${total === 1 ? 'thought' : 'thoughts'}: ${parts.join(', ')}.`;
+/** The deliberate ending: no further suggestions, nothing left to do. */
+export function ClosedScreen({ afterCrisis, ...props }: Props) {
+  return afterCrisis ? <PlainClose onAgain={props.onAgain} /> : <Saved {...props} />;
 }
 
-/** The deliberate ending: no further suggestions, nothing left to do. */
-export function ClosedScreen({ summary, onAgain, onSortNow, sortedDumpId, afterCrisis }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
-
-  if (afterCrisis) {
-    // Right after someone said they might not be safe: no face, no glow, no breezy words.
-    // Help now stays in the header, one tap away.
-    return (
-      <section className="screen closed plain" aria-labelledby="closed-title">
-        <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
-          Your words are saved.
-        </h1>
-        <p className="calm">Look after yourself first.</p>
-        <div className="closed-actions">
-          <button type="button" className="btn link" onClick={onAgain}>
-            Back to the start
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  const total = summary ? Object.values(summary).reduce((a, b) => a + b, 0) : 0;
+/**
+ * Right after someone said they might not be safe: no face, no glow, no breezy words.
+ * Help now stays in the header, one tap away.
+ */
+function PlainClose({ onAgain }: Pick<Props, 'onAgain'>) {
+  const headingRef = useScreenStart();
   return (
-    <section className="screen closed" aria-labelledby="closed-title">
-      <Companion mood={onSortNow ? 'sleepy' : 'happy'} animated className="pop" />
+    <section className="screen closed plain" aria-labelledby="closed-title">
       <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
-        Saved.
+        Your words are saved.
       </h1>
-      <p className="calm">
-        {onSortNow ? 'It’ll be here in the morning.' : 'You don’t need to hold this right now.'}
-      </p>
-      {onSortNow && <p className="hint">Sleep well.</p>}
-      {summary && total > 0 && (
-        <>
-          <p className="closed-count">
-            {total} {total === 1 ? 'thought' : 'thoughts'} sorted
-          </p>
-          <ul className="outcome-chips" aria-label={describeSummary(summary)}>
-            {OUTCOME_ORDER.filter((o) => summary[o] > 0).map((o) => (
-              <li key={o} className={`outcome-chip outcome-${o}`}>
-                {summary[o]} {PHRASES[o]}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {sortedDumpId !== undefined && <LighterCheck dumpId={sortedDumpId} />}
+      <p className="calm">Look after yourself first.</p>
       <div className="closed-actions">
-        <button type="button" className="btn primary" onClick={onAgain}>
-          Put something else down
+        <button type="button" className="btn link" onClick={onAgain}>
+          Back to the start
         </button>
-        {onSortNow && (
-          <button type="button" className="btn link" onClick={onSortNow}>
-            Sort it now instead
-          </button>
-        )}
       </div>
     </section>
   );
 }
 
-type LighterState = 'loading' | 'asking' | 'busy' | 'saved' | 'answered' | 'error';
+function Saved({ summary, onAgain, onSortNow, sortedDumpId }: Omit<Props, 'afterCrisis'>) {
+  const [resting, setResting] = useState(false);
+  // On arrival, and again when "Done for now" replaces the words: the new heading is read out.
+  const headingRef = useScreenStart(resting ? 'resting' : 'saved');
+  const night = onSortNow !== undefined;
+  const outcomes = summary ? OUTCOME_ORDER.filter((o) => summary[o] > 0) : [];
+
+  const again = (
+    <button type="button" className="btn link" onClick={onAgain}>
+      Put something else down
+    </button>
+  );
+
+  return (
+    <section className="screen closed saved" aria-labelledby="closed-title">
+      <div className="closed-body">
+        <div className="closed-pebble">
+          <TouchCompanion
+            mood={resting || night ? 'sleepy' : 'happy'}
+            size={128}
+            hold
+            {...(resting ? {} : { describedBy: 'hold-hint' })}
+          />
+          {!resting && <HoldHint id="hold-hint" />}
+        </div>
+        {resting ? (
+          <div className="closed-words">
+            <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
+              See you later.
+            </h1>
+            {night && <p className="calm">Sleep well.</p>}
+          </div>
+        ) : (
+          <>
+            <div className="closed-words">
+              <h1 id="closed-title" ref={headingRef} tabIndex={-1}>
+                Saved.
+              </h1>
+              <p className="calm">
+                {night ? 'It’ll be here in the morning.' : 'You don’t need to hold this right now.'}
+              </p>
+            </div>
+            {summary && outcomes.length > 0 && (
+              <ul className="outcome-chips" aria-label="What you did">
+                {outcomes.map((o) => (
+                  <li key={o} className={`outcome-chip outcome-${o}`}>
+                    {CHIPS[o](summary[o])}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {sortedDumpId !== undefined && <AfterSort dumpId={sortedDumpId} />}
+          </>
+        )}
+      </div>
+      <ActionDock>
+        {!resting && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              withViewTransition(() => {
+                setResting(true);
+              });
+            }}
+          >
+            Done for now
+          </button>
+        )}
+        <div className="closed-links">
+          {!resting && onSortNow && (
+            <button type="button" className="btn link" onClick={onSortNow}>
+              Sort it now instead
+            </button>
+          )}
+          {again}
+        </div>
+      </ActionDock>
+    </section>
+  );
+}
+
+/** How long the question waits for "This came back". A later answer is dropped, never shown. */
+const CAME_BACK_CAP_MS = 500;
+
+interface AfterSortState {
+  /** "This came back" (PRD R18), or '' when nothing did. */
+  line: string;
+  /** False when "Lighter than before?" was already answered: never ask twice (UX-4). */
+  ask: boolean;
+}
+
+/**
+ * What a finished sort may add: one gentle line when a thought closely matches one from an earlier
+ * entry, then "Lighter than before?". Both arrive together, so the line can never push the question
+ * out from under a finger. Never after the crisis route (that close has no sortedDumpId), and no
+ * line when the entry would trigger the safety check (getCameBack returns null).
+ */
+function AfterSort({ dumpId }: { dumpId: number }) {
+  const [after, setAfter] = useState<AfterSortState | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cap = new Promise<string>((resolve) => {
+      timer = setTimeout(() => {
+        resolve('');
+      }, CAME_BACK_CAP_MS);
+    });
+    const cameBack = getCameBack(dumpId).then(
+      (found) => (found ? describeCameBack(found) : ''),
+      () => '',
+    );
+    const unanswered = getLighter(dumpId).then(
+      (lighter) => lighter === null,
+      () => true,
+    );
+    void Promise.all([Promise.race([cameBack, cap]), unanswered]).then(([line, ask]) => {
+      if (!cancelled) setAfter({ line, ask });
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [dumpId]);
+
+  return (
+    <div className={after?.ask === false ? 'closed-after' : 'closed-after open'}>
+      {/* Mounted before it has anything to say, so the line is announced (WCAG 4.1.3). */}
+      <p className={after?.line ? 'hint came-back rise' : 'hint came-back'} role="status">
+        {after?.line ?? ''}
+      </p>
+      {after?.ask && <LighterCheck dumpId={dumpId} />}
+    </div>
+  );
+}
 
 /** Optional, asked once, never repeated: a quiet signal of whether the session helped. */
 function LighterCheck({ dumpId }: { dumpId: number }) {
-  const [state, setState] = useState<LighterState>('loading');
+  const [state, setState] = useState<'asking' | 'busy' | 'saved' | 'error'>('asking');
   const thanksRef = useRef<HTMLParagraphElement>(null);
-
-  // Already answered (a second visit to this screen): don't ask again (UX-4).
-  useEffect(() => {
-    let cancelled = false;
-    getLighter(dumpId).then(
-      (lighter) => {
-        if (!cancelled) setState(lighter === null ? 'asking' : 'answered');
-      },
-      () => {
-        if (!cancelled) setState('asking');
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [dumpId]);
 
   // The buttons are replaced by the thanks: move focus there, not to the page (A11Y-2).
   useEffect(() => {
@@ -123,7 +203,7 @@ function LighterCheck({ dumpId }: { dumpId: number }) {
   }, [state]);
 
   const answer = (lighter: boolean) => {
-    if (state !== 'asking' && state !== 'error') return;
+    if (state === 'busy' || state === 'saved') return;
     setState('busy');
     recordLighter(dumpId, lighter).then(
       () => {
@@ -135,47 +215,44 @@ function LighterCheck({ dumpId }: { dumpId: number }) {
     );
   };
 
-  let content = null;
-  if (state === 'saved') {
-    content = (
-      <p ref={thanksRef} className="hint lighter-done" role="status" tabIndex={-1}>
-        Thanks. That stays on this device.
-      </p>
-    );
-  } else if (state === 'asking' || state === 'busy' || state === 'error') {
-    content = (
-      <div className="lighter" role="group" aria-labelledby="lighter-q">
-        <p id="lighter-q" className="lighter-q">
-          Lighter than before?
+  return (
+    <div className="lighter-slot">
+      {state === 'saved' ? (
+        <p ref={thanksRef} className="hint lighter-done" role="status" tabIndex={-1}>
+          Thanks. That stays on this device.
         </p>
-        <div className="lighter-options">
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => {
-              answer(true);
-            }}
-          >
-            Yes
-          </button>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => {
-              answer(false);
-            }}
-          >
-            Not really
-          </button>
-        </div>
-        {state === 'error' && (
-          <p className="error" role="alert">
-            Couldn’t save that. It’s fine to skip it.
+      ) : (
+        <div className="lighter" role="group" aria-labelledby="lighter-q">
+          <p id="lighter-q" className="lighter-q">
+            Lighter than before?
           </p>
-        )}
-      </div>
-    );
-  }
-  if (state === 'answered') return null;
-  return <div className="lighter-slot">{content}</div>;
+          <div className="lighter-options">
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                answer(true);
+              }}
+            >
+              Yes
+            </button>
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                answer(false);
+              }}
+            >
+              Not really
+            </button>
+          </div>
+          {state === 'error' && (
+            <p className="error" role="alert">
+              Couldn’t save that. It’s fine to skip it.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

@@ -93,6 +93,18 @@ describe('parsePayload', () => {
     ).toThrow('invalid lighter');
   });
 
+  it('refuses times no calendar can show, which would blank the screens (SEC2-9)', () => {
+    const dump = { id: 1, text: 'x', source: 'typed', status: 'unsorted', createdAt: 5 };
+    const parse = (createdAt: number) =>
+      parsePayload(
+        JSON.stringify({ schemaVersion: 3, dumps: [{ ...dump, createdAt }], thoughts: [] }),
+      );
+    expect(parse(5).dumps).toHaveLength(1);
+    for (const bad of [1e300, -1, 4_102_444_800_000]) {
+      expect(() => parse(bad)).toThrow(/invalid createdAt/);
+    }
+  });
+
   it('drops unknown fields', () => {
     const p = parsePayload(
       JSON.stringify({ schemaVersion: 3, dumps: [{ ...dump, evil: 1 }], thoughts: [] }),

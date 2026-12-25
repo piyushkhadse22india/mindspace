@@ -141,6 +141,20 @@ export function resetLockState(next: LockStatus = 'disabled'): void {
   setStatus(next);
 }
 
+const eraseListeners = new Set<() => void>();
+
+/**
+ * Called in this tab when another one erased everything, before the lock state changes: anything
+ * still on this screen must be dropped, not written back (SEC2-3).
+ */
+export function onErasedElsewhere(listener: () => void): () => void {
+  listenToOtherTabs();
+  eraseListeners.add(listener);
+  return () => {
+    eraseListeners.delete(listener);
+  };
+}
+
 /** Called after Erase everything: no lock here, and other open tabs forget theirs too. */
 export function forgetLockAfterErase(): void {
   resetLockState('disabled');
@@ -211,8 +225,11 @@ function onOtherTab(event: LockEvent): void {
       problem = null;
       setStatus('locked');
       break;
-    case 'disabled':
     case 'erased':
+      for (const listener of eraseListeners) listener();
+      resetLockState('disabled');
+      break;
+    case 'disabled':
       resetLockState('disabled');
       break;
   }

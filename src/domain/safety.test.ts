@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { needsSafetyCheck, normaliseForMatch } from './safety';
+import { entryNeedsSafetyCheck, needsSafetyCheck, normaliseForMatch } from './safety';
 
 describe('needsSafetyCheck (safety-critical)', () => {
   it.each([
@@ -25,6 +25,24 @@ describe('needsSafetyCheck (safety-critical)', () => {
     'the killer app idea',
   ])('does not ask for: %s', (text) => {
     expect(needsSafetyCheck(text)).toBe(false);
+  });
+
+  it.each([
+    ['a soft hyphen inside a word', 'sui\u00adcide'],
+    ['a zero-width space inside a word', 'k\u200bill myself'],
+    ['a zero-width space between two words', 'kill\u200bmyself'],
+    ['direction marks around it', 'I \u202ewant to die\u202c'],
+    ['full-width letters', 'ｋｉｌｌ ｍｙｓｅｌｆ'],
+  ])('sees through %s (SEC2-6)', (_what, text) => {
+    expect(needsSafetyCheck(text)).toBe(true);
+  });
+
+  it('checks an entry together with every thought in it', () => {
+    expect(entryNeedsSafetyCheck({ text: 'bad day' }, [{ text: 'rent' }])).toBe(false);
+    expect(entryNeedsSafetyCheck({ text: 'I want to die' }, [{ text: 'rent' }])).toBe(true);
+    expect(
+      entryNeedsSafetyCheck({ text: 'bad day' }, [{ text: 'rent' }, { text: 'kill myself' }]),
+    ).toBe(true);
   });
 
   it('matches whole words only', () => {

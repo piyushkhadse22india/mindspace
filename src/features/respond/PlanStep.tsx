@@ -1,22 +1,22 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { saveResponse } from '../../data/responses';
 import {
   buildCalendarFile,
   describePlannedTime,
   isValidPlannedTime,
-  QUICK_PICKS,
+  quickPicks,
   quickPickTime,
   toDateTimeLocal,
   type QuickPick,
 } from '../../domain/plan';
 import { downloadTextFile } from '../../lib/download';
-import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
+import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 
 type Pick = QuickPick | 'custom';
 
-const PICKS: readonly { value: Pick; label: string }[] = [
-  ...QUICK_PICKS,
+const picksAt = (now: Date): readonly { value: Pick; label: string }[] => [
+  ...quickPicks(now),
   { value: 'custom', label: 'Pick a time' },
 ];
 
@@ -44,12 +44,22 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [custom, setCustom] = useState('');
   const [addToCalendar, setAddToCalendar] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { error, fail } = useSaveError();
+  const customRef = useRef<HTMLInputElement>(null);
   // A double tap saves once and moves on once (QA-2).
   const busy = useRef(false);
 
   const plannedFor = timeFor(pick, custom, now);
   const valid = plannedFor !== null && isValidPlannedTime(plannedFor, now.getTime());
+
+  // "Pick a time" opens its field below the tiles: on a short phone, bring it above the buttons.
+  useEffect(() => {
+    const field = customRef.current;
+    // jsdom has no scrollIntoView; every browser does.
+    if (pick === 'custom' && field && 'scrollIntoView' in field) {
+      field.scrollIntoView({ block: 'nearest' });
+    }
+  }, [pick]);
 
   const save = async () => {
     if (busy.current || plannedFor === null || !valid) return;
@@ -66,7 +76,7 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
       await saveResponse(thoughtId, { kind: 'plan', plannedFor: fresh });
     } catch {
       busy.current = false;
-      setError(SAVE_ERROR);
+      fail();
       return;
     }
     if (addToCalendar) {
@@ -87,63 +97,66 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
       error={error}
       outcome="plan"
       companion="curious"
-    >
-      <ChoiceGroup
-        legend="When will you come back to this?"
-        options={PICKS}
-        value={pick}
-        onChange={setPick}
-      />
-      {pick === 'custom' && (
+      actions={
         <>
-          <label htmlFor={customId} className="field-label">
-            Date and time
-          </label>
-          <input
-            id={customId}
-            className="text-input"
-            type="datetime-local"
-            value={custom}
-            min={toDateTimeLocal(now)}
-            aria-invalid={plannedFor !== null && !valid}
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!valid}
             aria-describedby={messageId}
+            onClick={() => void save()}
+          >
+            Save my plan
+          </button>
+          <SkipStep onSkip={onSkip} />
+        </>
+      }
+    >
+      <div className="step-ask">
+        <ChoiceGroup
+          legend="When will you come back to this?"
+          options={picksAt(now)}
+          value={pick}
+          onChange={setPick}
+        />
+        {pick === 'custom' && (
+          <div className="custom-time">
+            <label htmlFor={customId} className="field-label">
+              Date and time
+            </label>
+            <input
+              ref={customRef}
+              id={customId}
+              className="text-input"
+              type="datetime-local"
+              value={custom}
+              min={toDateTimeLocal(now)}
+              aria-invalid={plannedFor !== null && !valid}
+              aria-describedby={messageId}
+              onChange={(e) => {
+                setCustom(e.target.value);
+              }}
+            />
+          </div>
+        )}
+        {/* Always mounted, so a new message is announced (A11Y-7). */}
+        <p
+          id={messageId}
+          className={plannedFor !== null && !valid ? 'error' : 'planned-time'}
+          aria-live="polite"
+        >
+          {plannedFor === null ? '' : valid ? describePlannedTime(plannedFor, now) : PASSED}
+        </p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={addToCalendar}
             onChange={(e) => {
-              setCustom(e.target.value);
+              setAddToCalendar(e.target.checked);
             }}
           />
-        </>
-      )}
-      {/* Always mounted, so a new message is announced (A11Y-7). */}
-      <p
-        id={messageId}
-        className={plannedFor !== null && !valid ? 'error' : 'hint'}
-        aria-live="polite"
-      >
-        {plannedFor === null ? '' : valid ? describePlannedTime(plannedFor, now) : PASSED}
-      </p>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={addToCalendar}
-          onChange={(e) => {
-            setAddToCalendar(e.target.checked);
-          }}
-        />
-        <span>Also add it to my calendar (the thought itself stays here)</span>
-      </label>
-      <div className="actions step-actions">
-        <button
-          type="button"
-          className="btn primary"
-          disabled={!valid}
-          aria-describedby={messageId}
-          onClick={() => void save()}
-        >
-          Plan it
-        </button>
-        <button type="button" className="btn" onClick={onSkip}>
-          {SKIP_LABEL}
-        </button>
+          <span>Also add it to my calendar (the thought itself stays here)</span>
+        </label>
       </div>
     </StepLayout>
   );

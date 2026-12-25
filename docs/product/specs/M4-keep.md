@@ -64,6 +64,8 @@ Between 10 pm and 6 am local time (when Automatic):
 - After **Put it down**: the safety check still runs when needed. Then, instead of Separate, the
   closing screen says "Saved. It'll be here in the morning." with **Sort it now instead**.
 - Next time, the quiet "Sort what you put down earlier" link picks it up.
+- Every other screen uses the same dim colours, except Help now, the safety question and the close
+  after it, which look the same at any hour (H-17).
 
 ## Acceptance criteria
 

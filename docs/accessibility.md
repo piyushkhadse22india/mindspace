@@ -10,9 +10,12 @@ Target: **WCAG 2.2 level AA**, plus extra care for cognitive load because our us
 ## Built in
 
 - Focus moves to each new screen's heading; visible focus ring on everything.
-- Touch targets at least 44 px (WCAG 2.5.8 asks for 24 px).
+- Touch targets at least 44 px (WCAG 2.5.8 asks for 24 px); finishing buttons are at the bottom, in
+  thumb reach.
+- The companion is a real button with a name; nothing it does is needed to use the app, and it can be
+  switched off (ADR 0014).
 - No drag-only interactions (2.5.7); help is in the same place on every screen (3.2.6).
-- Respects reduced-motion and dark mode; text scales with browser settings.
+- Respects reduced-motion and dark mode; text follows the size set in the browser (type is in rem, tested at 200%).
 - Plain language, one main action per screen.
 
 ## Manual checks each milestone

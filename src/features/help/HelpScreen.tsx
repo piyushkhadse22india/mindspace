@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useRef, useState } from 'react';
 import { getSafetyPlan } from '../../data/safetyPlan';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import { useLockStatus } from '../lock/useLockStatus';
 import { INDIA, telHref, type CrisisLine } from './crisisResources';
 import { SafetyPlanCard, SafetyPlanEditor } from './SafetyPlan';
@@ -49,7 +49,7 @@ function Line({ line, primary }: { line: CrisisLine; primary?: boolean }) {
  * the helplines, and only then any plan editing.
  */
 export function HelpScreen({ onBack }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const region = INDIA;
   const plan = useLiveQuery(getSafetyPlan, []);
   const lock = useLockStatus();

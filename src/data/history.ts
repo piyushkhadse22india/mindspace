@@ -1,5 +1,5 @@
 import type { Dump } from '../domain/dump';
-import { clearSeparateDraft } from './drafts';
+import { clearDraftFallback, clearSeparateDraft } from './drafts';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
 import { forgetLockAfterErase, getLockStatus, openDump, openThought } from './appLock';
@@ -35,12 +35,16 @@ export async function getHistory(database: MindspaceDB = db): Promise<HistoryEnt
     }));
 }
 
-/** The Later list: planned thoughts from the start of today onwards, soonest first. */
+/**
+ * The Later list: planned thoughts from the start of today onwards, soonest first. A plan the
+ * person already came back to (Done or Let it rest, PRD R17) isn't coming up any more.
+ */
 export async function getComingUp(now: Date, database: MindspaceDB = db): Promise<Thought[]> {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const planned = await database.thoughts
     .where('plannedFor')
     .aboveOrEqual(startOfToday)
+    .filter((t) => t.outcome === 'plan' && t.checkIn == null)
     .sortBy('plannedFor');
   return Promise.all(planned.map(openThought));
 }
@@ -54,7 +58,15 @@ export async function changeOutcome(
   await database.transaction('rw', database.dumps, database.thoughts, async () => {
     const thought = await database.thoughts.get(thoughtId);
     if (!thought) throw new Error(`No thought ${thoughtId}`);
-    await database.thoughts.update(thoughtId, { outcome, tookSuggestion: false, updatedAt: now() });
+    // Moved back to Plan: the plan is open again, even if it was answered before (UX2-7).
+    const reopened =
+      outcome === 'plan' && thought.outcome !== 'plan' ? { checkIn: null, checkInAt: null } : {};
+    await database.thoughts.update(thoughtId, {
+      outcome,
+      ...reopened,
+      tookSuggestion: false,
+      updatedAt: now(),
+    });
     const all = await database.thoughts.where('dumpId').equals(thought.dumpId).toArray();
     if (all.every((t) => (t.id === thoughtId ? true : t.outcome !== null))) {
       await database.dumps.update(thought.dumpId, { status: 'sorted' });
@@ -102,6 +114,8 @@ export async function deleteEverything(
       if (plan && isSafetyPlan(plan.value)) await database.settings.put(plan);
     },
   );
+  // The copy written as a page closes lives outside the database (SEC2-9).
+  clearDraftFallback();
   // The app lock record is gone with the settings, so forget the key here and in other tabs.
   forgetLockAfterErase();
 }

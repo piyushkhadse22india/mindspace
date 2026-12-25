@@ -81,7 +81,7 @@ test('Help now mid-step and a reload both return to the open step (QA-1)', async
   await page.getByRole('button', { name: 'Sort what you put down earlier' }).click();
   await expect(page.getByRole('heading', { name: 'Park it with a time' })).toBeVisible();
   await page.getByRole('radio', { name: 'Tomorrow morning' }).click();
-  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('button', { name: 'Save my plan' }).click();
   await expect(page.getByText('Lighter than before?')).toBeVisible();
   await shot(page, 'closed-payoff');
   await expectAccessible(page);
@@ -107,17 +107,14 @@ test('saved words never come back into the box (UX-1)', async ({ page }) => {
 
 test('Separate keeps edits through Help now and a reload (QA-4)', async ({ page }) => {
   await putDown(page, 'Rent is due soon. Sleep is bad.');
+  await page.getByRole('button', { name: 'Edit thought 1' }).click();
   await page.getByRole('textbox', { name: 'Thought 1' }).fill('Rent is due on Friday.');
   await page.getByRole('button', { name: 'Help now' }).click();
   await page.getByRole('button', { name: 'Back to Mindspace' }).click();
-  await expect(page.getByRole('textbox', { name: 'Thought 1' })).toHaveValue(
-    'Rent is due on Friday.',
-  );
+  await expect(page.getByText('Rent is due on Friday.')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Sort what you put down earlier' }).click();
-  await expect(page.getByRole('textbox', { name: 'Thought 1' })).toHaveValue(
-    'Rent is due on Friday.',
-  );
+  await expect(page.getByText('Rent is due on Friday.')).toBeVisible();
   await shot(page, 'separate-sticky');
   await expect(page.getByRole('button', { name: 'Looks right' })).toBeInViewport();
 });

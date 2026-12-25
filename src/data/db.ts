@@ -36,9 +36,25 @@ export interface Thought {
    */
   grounded?: boolean | null;
   respondedAt: number | null;
+  /**
+   * Plan check-in (PRD R17): what the person did when they came back to a planned thought.
+   * Absent or null until then. Optional, not indexed and not a schema change: thoughts saved
+   * before this field existed, and backups made before it, simply don't have it.
+   */
+  checkIn?: CheckIn | null;
+  checkInAt?: number | null;
+  /**
+   * On how many days the plan check-in was shown without an answer, and when last. After a few
+   * days it stops being offered (H-23); the plan stays in History. Optional, like the two above.
+   */
+  offeredDays?: number | null;
+  offeredAt?: number | null;
   createdAt: number;
   updatedAt: number;
 }
+
+/** Done: dealt with. Rested: let it rest. A new time keeps it open (only plannedFor changes). */
+export type CheckIn = 'done' | 'rested';
 
 export interface Setting {
   key: string;

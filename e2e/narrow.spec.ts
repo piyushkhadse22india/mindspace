@@ -32,6 +32,13 @@ test('Help now stays fully on screen at 320 px across the app', async ({ page })
   await page.getByRole('button', { name: 'Put it down' }).click();
   await expect(page.getByRole('heading', { name: 'Here’s what you put down' })).toBeVisible();
   await expectHelpOnScreen(page, 'separate');
+  // An opened row scrolls clear of the dock, tools and all.
+  await page.getByRole('button', { name: 'Edit thought 2' }).click();
+  const done = await page.getByRole('button', { name: 'Done with thought 2' }).boundingBox();
+  const dock = await page.getByRole('button', { name: 'Looks right' }).boundingBox();
+  if (!done || !dock) throw new Error('no box');
+  expect(done.y + done.height).toBeLessThanOrEqual(dock.y);
+  await expectHelpOnScreen(page, 'separate, editing');
 
   await page.getByRole('button', { name: 'Looks right' }).click();
   await expect(page.getByRole('radio', { name: 'Yes', exact: true })).toBeVisible();
