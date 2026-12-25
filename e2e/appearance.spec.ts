@@ -74,6 +74,8 @@ test.describe('from the first frame', () => {
   test('a light page never opens dark first', async ({ page }) => {
     await page.goto('./');
     await button(page, 'Start').click();
+    // Once Unload shows, the start is stored: a reload before that shows the welcome again.
+    await page.getByRole('textbox').waitFor();
     await setLight(page);
     await page.addInitScript(() => {
       const seen: string[] = [];
