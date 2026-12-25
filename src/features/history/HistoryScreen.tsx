@@ -1,28 +1,33 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useId, useMemo, useState } from 'react';
-import { Chevron } from '../../components/Chevron';
 import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
-import type { CheckIn, Thought } from '../../data/db';
+import type { Thought } from '../../data/db';
 import {
-  changeOutcome,
   deleteDump,
+  deleteThought,
+  editEntry,
+  editThought,
   getComingUp,
   getHistory,
   type HistoryEntry,
 } from '../../data/history';
 import type { UnsortedDump } from '../../data/thoughts';
 import { describePlannedTime } from '../../domain/plan';
-import { OUTCOME_ORDER, OUTCOMES, type Outcome } from '../../domain/routing';
-import { entryNeedsSafetyCheck } from '../../domain/safety';
+import { OUTCOMES } from '../../domain/routing';
+import { entryNeedsSafetyCheck, needsSafetyCheck } from '../../domain/safety';
 import { matchesQuery, queryWords } from '../../domain/search';
 import { useScreenStart } from '../../lib/useScreenStart';
 import { groupByDay } from './days';
+import { ThoughtItem, thoughtRowId } from './ThoughtItem';
+import { snippet } from './snippet';
 import '../../styles/utility.css';
 import '../../styles/history.css';
 
 interface Props {
   onSort: (entry: UnsortedDump) => void;
   onOpenData: () => void;
+  /** Words changed here now call for the question about suicide and self-harm (H-10). */
+  onSafetyQuestion?: ((dumpId: number) => void) | undefined;
   /** Back to writing. History is otherwise a dead end for a first-timer (UX-10). */
   onPutDown?: () => void;
 }
@@ -40,21 +45,8 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
 });
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-/** What the person did when they came back to a plan (PRD R17), in the details line. */
-const CHECK_IN_DETAILS: Record<CheckIn, string> = {
-  done: 'Came back to it: done',
-  rested: 'Came back to it: let it rest',
-};
-
 function thoughtTexts(t: Thought): string[] {
   return [t.text, t.step ?? '', t.feeling ?? '', t.outcome ? OUTCOMES[t.outcome].label : ''];
-}
-
-/** The first few words, so two entries made in the same minute still have different names. */
-export function snippet(text: string, words = 5): string {
-  const all = text.trim().split(/\s+/).filter(Boolean);
-  const start = all.slice(0, words).join(' ');
-  return all.length > words ? `${start}…` : start;
 }
 
 /** Moves focus to an element by id once it is on screen (after a confirm panel opens or closes). */
@@ -65,7 +57,7 @@ function focusById(id: string) {
 }
 
 /** A plain record of what was put down, by day (spec M4, U9). No feed, no counts of unfinished things. */
-export function HistoryScreen({ onSort, onOpenData, onPutDown }: Props) {
+export function HistoryScreen({ onSort, onOpenData, onSafetyQuestion, onPutDown }: Props) {
   const headingRef = useScreenStart();
   const searchId = useId();
   const [query, setQuery] = useState('');
@@ -198,6 +190,7 @@ export function HistoryScreen({ onSort, onOpenData, onPutDown }: Props) {
                   onSort={onSort}
                   onDeleted={afterDelete}
                   onAnnounce={setAnnouncement}
+                  onSafetyQuestion={onSafetyQuestion}
                 />
               ))}
             </ul>
@@ -216,6 +209,7 @@ function Entry({
   onSort,
   onDeleted,
   onAnnounce,
+  onSafetyQuestion,
 }: {
   entry: HistoryEntry;
   now: Date;
@@ -223,8 +217,10 @@ function Entry({
   onSort: (entry: UnsortedDump) => void;
   onDeleted: (dumpId: number) => void;
   onAnnounce: (text: string) => void;
+  onSafetyQuestion: ((dumpId: number) => void) | undefined;
 }) {
   const { dump, thoughts } = entry;
+  // By thought, not by place: deleting one never opens or closes another.
   const [toggled, setToggled] = useState<ReadonlyMap<number, boolean>>(new Map());
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -232,14 +228,33 @@ function Entry({
   const titleId = `entry-${String(dump.id)}`;
   const deleteId = `entry-${String(dump.id)}-delete`;
   const keepId = `entry-${String(dump.id)}-keep`;
+  // Where a thought can be deleted on its own, this one says that it takes them all.
+  const deleteLabel = thoughts.length > 1 ? 'Delete the whole entry' : 'Delete this entry';
 
   // Not separated yet: the entry itself is the one row.
   const rows: { text: string; thought: Thought | null }[] = thoughts.length
     ? thoughts.map((thought) => ({ text: thought.text, thought }))
     : [{ text: dump.text, thought: null }];
   // A search that only matches the details opens them, so it is clear what was found.
-  const isOpen = (i: number) => toggled.get(i) ?? foundInDetails(rows[i]?.thought ?? null, words);
-  const anyOpen = rows.some((_, i) => isOpen(i));
+  const isOpen = (thought: Thought | null) =>
+    toggled.get(thought?.id ?? 0) ?? foundInDetails(thought, words);
+  const anyOpen = rows.some(({ thought }) => isOpen(thought));
+
+  const saveWords = async (thought: Thought | null, text: string) => {
+    if (thought?.id === undefined) await editEntry(dump.id, text);
+    else await editThought(thought.id, text);
+    onAnnounce('Saved.');
+    // Words typed here get the same question as words put down (H-10). They are saved first.
+    if (needsSafetyCheck(text)) onSafetyQuestion?.(dump.id);
+  };
+  const remove = async (thought: Thought) => {
+    if (thought.id === undefined) return;
+    await deleteThought(thought.id);
+    const at = thoughts.findIndex((t) => t.id === thought.id);
+    const next = thoughts[at + 1] ?? thoughts[at - 1];
+    onAnnounce('Thought deleted.');
+    focusById(next ? thoughtRowId(next) : titleId);
+  };
 
   return (
     <li className="entry-card" aria-labelledby={titleId}>
@@ -251,16 +266,18 @@ function Entry({
         {dump.lighter === false && <p>Not lighter that time.</p>}
       </div>
       <ol className="thought-list">
-        {rows.map(({ text, thought }, i) => (
+        {rows.map(({ text, thought }) => (
           <ThoughtItem
             key={thought?.id ?? 'entry'}
             text={text}
             thought={thought}
             now={now}
-            open={isOpen(i)}
+            open={isOpen(thought)}
             onToggle={() => {
-              setToggled(new Map(toggled).set(i, !isOpen(i)));
+              setToggled(new Map(toggled).set(thought?.id ?? 0, !isOpen(thought)));
             }}
+            onSaveWords={(words) => saveWords(thought, words)}
+            {...(thought && thoughts.length > 1 ? { onDelete: () => remove(thought) } : {})}
             onAnnounce={onAnnounce}
           />
         ))}
@@ -274,7 +291,7 @@ function Entry({
         <div className="confirm confirm-panel" role="group" aria-label="Confirm delete">
           <p>
             {thoughts.length > 1
-              ? 'Delete this entry and all its thoughts? It can’t be undone.'
+              ? 'Delete the whole entry, with all its thoughts? It can’t be undone.'
               : 'Delete this? It can’t be undone.'}
           </p>
           <div className="actions">
@@ -329,14 +346,14 @@ function Entry({
                 id={deleteId}
                 type="button"
                 className="btn small link"
-                aria-label={`Delete this entry from ${when}: “${snippet(dump.text)}”`}
+                aria-label={`${deleteLabel} from ${when}: “${snippet(dump.text)}”`}
                 onClick={() => {
                   setConfirming(true);
                   // The safe choice gets focus first.
                   focusById(keepId);
                 }}
               >
-                Delete this entry
+                {deleteLabel}
               </button>
             )}
           </div>
@@ -352,130 +369,4 @@ function foundInDetails(thought: Thought | null, words: readonly string[]): bool
   const details = [thought.step ?? '', thought.feeling ?? ''];
   const shown = [thought.text, thought.outcome ? OUTCOMES[thought.outcome].label : ''];
   return matchesQuery([...shown, ...details], words) && !matchesQuery(shown, words);
-}
-
-function describeDetails(thought: Thought, now: Date): string[] {
-  const details: string[] = [];
-  if (thought.step) details.push(`Step: ${thought.step}${thought.stepDone ? ' (done)' : ''}`);
-  if (thought.outcome === 'plan' && thought.plannedFor !== null)
-    details.push(`Planned: ${describePlannedTime(thought.plannedFor, now)}`);
-  if (thought.checkIn) details.push(CHECK_IN_DETAILS[thought.checkIn]);
-  if (thought.feeling) details.push(`Felt ${thought.feeling}`);
-  if (thought.breathed) details.push('Breathed for a minute');
-  if (thought.grounded) details.push('Grounded with 5-4-3-2-1');
-  return details;
-}
-
-/** A thought as a compact row: a bar in its outcome's colour, its words, and the outcome's name. */
-function ThoughtItem({
-  text,
-  thought,
-  now,
-  open,
-  onToggle,
-  onAnnounce,
-}: {
-  text: string;
-  /** Null for an entry that was saved without being separated. */
-  thought: Thought | null;
-  now: Date;
-  open: boolean;
-  onToggle: () => void;
-  onAnnounce: (text: string) => void;
-}) {
-  const id = useId();
-  const outcome = thought?.outcome ?? null;
-
-  return (
-    <li className={outcome ? `thought-item outcome-${outcome}` : 'thought-item'}>
-      <button
-        type="button"
-        className="thought-toggle"
-        aria-expanded={open}
-        aria-controls={open && thought ? `${id}-details` : undefined}
-        onClick={onToggle}
-      >
-        <span className="thought-toggle-words">
-          <span id={`${id}-text`} className="thought-text">
-            {text}
-          </span>{' '}
-          <span className="thought-outcome">
-            {outcome ? OUTCOMES[outcome].label : 'Not sorted yet'}
-          </span>
-        </span>
-        <Chevron />
-      </button>
-      {open && thought && (
-        <div id={`${id}-details`} className="thought-details">
-          <ThoughtDetails
-            thought={thought}
-            now={now}
-            textId={`${id}-text`}
-            onAnnounce={onAnnounce}
-          />
-        </div>
-      )}
-    </li>
-  );
-}
-
-function ThoughtDetails({
-  thought,
-  now,
-  textId,
-  onAnnounce,
-}: {
-  thought: Thought;
-  now: Date;
-  textId: string;
-  onAnnounce: (text: string) => void;
-}) {
-  const selectId = useId();
-  const labelId = `${selectId}-label`;
-  const details = describeDetails(thought, now);
-  return (
-    <>
-      {details.length > 0 && (
-        <ul className="thought-facts">
-          {details.map((d) => (
-            <li key={d}>{d}</li>
-          ))}
-        </ul>
-      )}
-      <div className="way-out">
-        <label id={labelId} htmlFor={selectId}>
-          Way out
-        </label>
-        {/* Named for its thought, so eight selects never all read "Way out" (A11Y-10). */}
-        <select
-          id={selectId}
-          aria-labelledby={`${labelId} ${textId}`}
-          className={thought.outcome ? `outcome-${thought.outcome}` : undefined}
-          value={thought.outcome ?? ''}
-          onChange={(e) => {
-            if (thought.id === undefined || !e.target.value) return;
-            const outcome = e.target.value as Outcome;
-            changeOutcome(thought.id, outcome)
-              .then(() => {
-                onAnnounce(`Way out changed to ${OUTCOMES[outcome].label}.`);
-              })
-              .catch(() => {
-                onAnnounce('Couldn’t change that. Please try again.');
-              });
-          }}
-        >
-          {thought.outcome === null && (
-            <option value="" disabled>
-              Not chosen yet
-            </option>
-          )}
-          {OUTCOME_ORDER.map((o) => (
-            <option key={o} value={o}>
-              {OUTCOMES[o].label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </>
-  );
 }

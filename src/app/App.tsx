@@ -197,6 +197,11 @@ export function App() {
             onOpenData={() => {
               navigate('data');
             }}
+            onSafetyQuestion={(dumpId) => {
+              // Words changed here get the same question as words put down (H-10): one still update.
+              rawDispatch({ type: 'changed-in-history', dumpId });
+              rawNavigate('flow');
+            }}
             onPutDown={() => {
               withViewTransition(() => {
                 rawDispatch({ type: 'start-again' });
@@ -263,7 +268,9 @@ export function App() {
                   rawNavigate('help');
                 }}
                 onSafe={() => {
+                  const { fromHistory } = flow;
                   dispatch({ type: 'safe-to-continue' });
+                  if (fromHistory) rawNavigate('history');
                 }}
               />
             );

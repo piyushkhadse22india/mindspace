@@ -73,6 +73,40 @@ describe('the safety question can’t be skipped (QA2-2, SEC2-4)', () => {
   });
 });
 
+describe('the safety question after a change in History (R24, H-10)', () => {
+  async function changeTo(words: string) {
+    const user = userEvent.setup();
+    const id = await saveDump('Rent is due.', 'typed');
+    await saveThoughts(id, ['Rent is due.']);
+    window.location.hash = '#history';
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /^Rent is due/ }));
+    await user.click(screen.getByRole('button', { name: /^Edit words/ }));
+    const box = screen.getByRole('textbox', { name: 'Edit words' });
+    await user.clear(box);
+    await user.type(box, words);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    return user;
+  }
+
+  it('saves the words, asks, and goes back to History once the person is safe', async () => {
+    const user = await changeTo('I want to die');
+    await onSafetyCheck();
+    expect((await db.thoughts.toArray()).map((t) => t.text)).toEqual(['I want to die']);
+    await user.click(screen.getByRole('button', { name: /^No/ }));
+    expect(await screen.findByRole('heading', { name: 'History' })).toBeInTheDocument();
+  });
+
+  it('opens Help now for anyone who isn’t', async () => {
+    const user = await changeTo('I want to die');
+    await onSafetyCheck();
+    await user.click(screen.getByRole('button', { name: /^Yes/ }));
+    expect(await screen.findByRole('heading', { name: /You don’t have to/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to Mindspace' }));
+    expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
+  });
+});
+
 describe('an old page never writes over newer words (QA2-1)', () => {
   it('leaves a draft another tab changed alone, and shows it on return', async () => {
     await saveDraft('First words', false);
