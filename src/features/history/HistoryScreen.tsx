@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useId, useMemo, useState } from 'react';
+import { Chevron } from '../../components/Chevron';
 import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
 import type { Thought } from '../../data/db';
 import {
@@ -22,10 +23,13 @@ import { ThoughtItem, thoughtRowId } from './ThoughtItem';
 import { snippet } from './snippet';
 import '../../styles/utility.css';
 import '../../styles/history.css';
+import '../../styles/lookback.css';
 
 interface Props {
   onSort: (entry: UnsortedDump) => void;
   onOpenData: () => void;
+  /** The last seven days, in words (PRD R25). */
+  onLookBack?: () => void;
   /** Words changed here now call for the question about suicide and self-harm (H-10). */
   onSafetyQuestion?: ((dumpId: number) => void) | undefined;
   /** Back to writing. History is otherwise a dead end for a first-timer (UX-10). */
@@ -34,6 +38,8 @@ interface Props {
 
 /** With fewer entries than this, looking is quicker than searching. */
 const SEARCH_FROM = 5;
+/** With fewer than this there is nothing to look back on yet. */
+const LOOK_BACK_FROM = 3;
 
 /** For names that must tell entries apart; on screen the day and the time are enough. */
 const dateFormat = new Intl.DateTimeFormat(undefined, {
@@ -57,7 +63,13 @@ function focusById(id: string) {
 }
 
 /** A plain record of what was put down, by day (spec M4, U9). No feed, no counts of unfinished things. */
-export function HistoryScreen({ onSort, onOpenData, onSafetyQuestion, onPutDown }: Props) {
+export function HistoryScreen({
+  onSort,
+  onOpenData,
+  onLookBack,
+  onSafetyQuestion,
+  onPutDown,
+}: Props) {
   const headingRef = useScreenStart();
   const searchId = useId();
   const [query, setQuery] = useState('');
@@ -147,6 +159,14 @@ export function HistoryScreen({ onSort, onOpenData, onSafetyQuestion, onPutDown 
             }}
           />
         </div>
+      )}
+
+      {/* Out of the way of a search. */}
+      {onLookBack && words.length === 0 && (history?.length ?? 0) >= LOOK_BACK_FROM && (
+        <button type="button" className="look-back-link" onClick={onLookBack}>
+          <span>Look back at your week</span>
+          <Chevron />
+        </button>
       )}
 
       {plans.length > 0 && (

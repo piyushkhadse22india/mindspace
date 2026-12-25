@@ -174,6 +174,44 @@ export function findCameBack(
   return best ? { outcome: best.match.outcome } : null;
 }
 
+/** A thought from an earlier entry, for spotting what has gone quiet (PRD R25). */
+export interface SeenThought {
+  text: string;
+  /** The entry (dump) it came from: saying it twice in one entry isn't coming back. */
+  dumpId: number;
+  createdAt: number;
+  /** It ended in Release: it still counts, but its words are never quoted back. */
+  letGo: boolean;
+}
+
+/**
+ * What came up in more than one earlier entry and in none of the `recent` texts: the words last
+ * used for each, newest first, at most `most` of them. The same strict matching as above, so a
+ * thought is only called quiet when nothing close to it came up.
+ */
+export function findQuiet(
+  recent: readonly string[],
+  earlier: readonly SeenThought[],
+  most: number,
+): string[] {
+  const now = recent.map(prepare);
+  const seen = earlier
+    .map((e) => ({ ...e, prepared: prepare(e.text) }))
+    .sort((a, b) => b.createdAt - a.createdAt);
+  const grouped = new Set<(typeof seen)[number]>();
+  const quiet: string[] = [];
+  for (const latest of seen) {
+    if (quiet.length >= most) break;
+    if (grouped.has(latest)) continue;
+    const others = seen.filter((o) => o !== latest && closeness(latest.prepared, o.prepared) > 0);
+    for (const o of others) grouped.add(o);
+    const cameBefore = others.some((o) => o.dumpId !== latest.dumpId);
+    const cameNow = [latest, ...others].some((t) => now.some((r) => closeness(t.prepared, r) > 0));
+    if (cameBefore && !cameNow && !latest.letGo) quiet.push(latest.text);
+  }
+  return quiet;
+}
+
 /** Something that helped before. Never quotes the earlier thought, and never a count (H-24). */
 export function describeCameBack(cameBack: CameBack): string {
   return `One of these has visited before. Last time you chose ${OUTCOMES[cameBack.outcome].label}, and felt lighter after.`;

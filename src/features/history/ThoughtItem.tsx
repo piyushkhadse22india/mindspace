@@ -111,6 +111,7 @@ export function ThoughtItem({
           )}
           {mode === 'deleting' && onDelete ? (
             <DeleteThought
+              text={text}
               onDelete={onDelete}
               onKeep={() => {
                 setMode('reading');
@@ -231,16 +232,19 @@ function openAtEnd(field: HTMLTextAreaElement | null) {
 }
 
 function DeleteThought({
+  text,
   onDelete,
   onKeep,
 }: {
+  text: string;
   onDelete: () => Promise<void>;
   onKeep: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="confirm confirm-panel" role="group" aria-label="Confirm delete">
-      <p>Delete this thought? The rest of the entry stays. It can’t be undone.</p>
+      {/* Names it: its row may have scrolled out of view above. */}
+      <p>Delete “{snippet(text)}”? The rest of the entry stays. It can’t be undone.</p>
       <div className="actions">
         {/* The safe choice gets focus first. */}
         <button ref={focusNow} type="button" className="btn" onClick={onKeep}>

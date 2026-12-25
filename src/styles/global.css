@@ -1680,6 +1680,12 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
   );
 }
 
+/* Once the page has moved, the header stands on a ground of its own (above), which would cut this
+   light in two: it steps back instead. */
+.app:has(> .app-header[data-scrolled]) .glow-light.lit[data-light='amber'] {
+  opacity: 0.3;
+}
+
 /*
  * A way out's own light: low and centred. It is only as strong as the quietest text allows, by day
  * and by night (4.5:1; e2e/light.spec.ts measures the pixels). Act's is a deeper amber than its

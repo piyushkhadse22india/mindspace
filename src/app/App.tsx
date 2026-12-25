@@ -11,6 +11,7 @@ import { ClosedScreen } from '../features/close/ClosedScreen';
 import { DataScreen } from '../features/data/DataScreen';
 import { HelpScreen } from '../features/help/HelpScreen';
 import { HistoryScreen } from '../features/history/HistoryScreen';
+import { LookBackScreen } from '../features/lookback/LookBackScreen';
 import { SafetyCheckScreen } from '../features/safety/SafetyCheckScreen';
 import { SeparateScreen } from '../features/separate/SeparateScreen';
 import { SortScreen } from '../features/sort/SortScreen';
@@ -197,6 +198,9 @@ export function App() {
             onOpenData={() => {
               navigate('data');
             }}
+            onLookBack={() => {
+              navigate('look-back');
+            }}
             onSafetyQuestion={(dumpId) => {
               // Words changed here get the same question as words put down (H-10): one still update.
               rawDispatch({ type: 'changed-in-history', dumpId });
@@ -207,6 +211,15 @@ export function App() {
                 rawDispatch({ type: 'start-again' });
                 rawNavigate('flow');
               });
+            }}
+          />
+        );
+        break;
+      case 'look-back':
+        screen = (
+          <LookBackScreen
+            onBack={() => {
+              navigate('history');
             }}
           />
         );

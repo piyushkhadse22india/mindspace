@@ -37,8 +37,9 @@ export function AppHeader({ route, onNavigate, plain = false }: Props) {
   // While locked, History would only show the lock screen again: a dead tap (UX-9).
   const locked = useLockStatus() === 'locked';
   const scrolled = useScrolled();
-  // Your data lives under History, so History marks where you are there too (QA-17).
-  const historyCurrent = route === 'history' ? 'page' : route === 'data' ? 'true' : undefined;
+  // Your data and the look-back live under History, so it marks where you are there too (QA-17).
+  const underHistory = route === 'data' || route === 'look-back';
+  const historyCurrent = route === 'history' ? 'page' : underHistory ? 'true' : undefined;
   return (
     <>
       {/* One soft light source behind everything; none where the screen must stay plain. Outside
