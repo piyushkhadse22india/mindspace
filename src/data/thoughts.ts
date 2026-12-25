@@ -202,9 +202,29 @@ export async function settleDump(dumpId: number, database: MindspaceDB = db): Pr
 
 export type OutcomeSummary = Record<Outcome, number>;
 
+/** Whether something was done about a thought: its step was finished, not skipped. */
+function wasActedOn(t: Thought): boolean {
+  switch (t.outcome) {
+    case 'act':
+      return t.step !== null;
+    case 'plan':
+      return t.plannedFor !== null;
+    case 'soothe':
+      return t.feeling !== null || t.breathed !== null || t.grounded != null;
+    case 'release':
+      return t.stepDone === true;
+    case null:
+      return false;
+  }
+}
+
+/**
+ * What the close says was done. A skipped step is left out: a plan with no time never comes back,
+ * so "1 planned" would be untrue (A11Y3-1).
+ */
 export function summarise(thoughts: readonly Thought[]): OutcomeSummary {
   const summary: OutcomeSummary = { act: 0, plan: 0, soothe: 0, release: 0 };
-  for (const t of thoughts) if (t.outcome) summary[t.outcome] += 1;
+  for (const t of thoughts) if (t.outcome && wasActedOn(t)) summary[t.outcome] += 1;
   return summary;
 }
 

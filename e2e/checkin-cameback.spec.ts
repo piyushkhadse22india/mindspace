@@ -47,7 +47,7 @@ async function planOne(page: Page, text: string, pick: string) {
   await page.getByRole('button', { name: 'Plan it' }).click();
   await expect(page.getByRole('heading', { name: 'Park it with a time' })).toBeVisible();
   await page.getByRole('radio', { name: pick }).click();
-  await page.getByRole('button', { name: 'Plan it' }).click();
+  await page.getByRole('button', { name: 'Save my plan' }).click();
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
 }
 
@@ -96,6 +96,7 @@ test('a plan comes back once its time has passed: Not yet, then It’s done', as
   await expect(page.getByText(CARD)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'History' }).click();
+  await page.getByRole('button', { name: /^Call the landlord about the boiler/ }).click();
   await expect(page.getByText(/Came back to it: done/)).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -112,15 +113,16 @@ test('"This came back": one gentle line, only when last time felt lighter', asyn
   const errors = watchForErrors(page);
   await planOne(page, 'Worried the rent is due on Friday.', 'This evening');
   await expect(page.getByText(/visited before/)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Yes', exact: true }).click(); // Lighter than before?
+  // Only what helped last time is worth a reminder.
+  await page.getByRole('button', { name: 'Yes', exact: true }).click();
   await expect(page.getByText('Thanks. That stays on this device.')).toBeVisible();
   await page.getByRole('button', { name: 'Put something else down' }).click();
 
   await planOne(page, 'The rent is due Friday and I am worried.', 'Tomorrow morning');
   await expect(
-    page.getByText(
-      'One of these has visited before. Last time you chose Plan, and felt lighter after.',
-    ),
+    page.getByRole('status').filter({
+      hasText: 'One of these has visited before. Last time you chose Plan, and felt lighter after.',
+    }),
   ).toBeVisible();
   await expect(page.getByText(/\b\d+ times\b/)).toHaveCount(0);
   await shot(page, 'came-back-line');

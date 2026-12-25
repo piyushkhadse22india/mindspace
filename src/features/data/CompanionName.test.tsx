@@ -42,7 +42,7 @@ describe('Your data: Your companion', () => {
   it('validates, saves and announces the result, then clears with focus kept', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
-    expect(await screen.findByRole('heading', { name: 'Your companion' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Your companion No name' }));
     const field = screen.getByRole('textbox', { name: 'Companion’s name' });
     await waitFor(() => {
       expect(field).toBeEnabled();
@@ -77,9 +77,40 @@ describe('Your data: Your companion', () => {
     expect(await getCompanionName()).toBeNull();
   });
 
+  it('keeps focus on Save while saving, and announces the same mistake each time', async () => {
+    const user = userEvent.setup();
+    render(<DataScreen />);
+    await user.click(screen.getByRole('button', { name: /^Your companion/ }));
+    const field = screen.getByRole('textbox', { name: 'Companion’s name' });
+    await waitFor(() => {
+      expect(field).toBeEnabled();
+    });
+    expect(field).toHaveAccessibleDescription(
+      'This is the face that greets you. Name it if you like (up to 20 letters).',
+    );
+    const save = screen.getByRole('button', { name: 'Save' });
+    save.focus();
+    await user.keyboard('{Enter}');
+    const first = screen.getByText('Type a name first, or leave it without one.');
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Type a name first, or leave it without one.')).not.toBe(first);
+
+    await user.type(field, 'Pebble');
+    save.focus();
+    await user.keyboard('{Enter}');
+    expect(save).toHaveFocus();
+    await screen.findByText(/^Saved\. Pebble/);
+    expect(save).toHaveFocus();
+    expect(save).not.toHaveAttribute('aria-disabled');
+    // The face in the card answers to its new name.
+    expect(await screen.findByRole('button', { name: 'Say hello to Pebble' })).toBeInTheDocument();
+  });
+
   it('shows the saved name when it opens', async () => {
+    const user = userEvent.setup();
     await setCompanionName('Mo');
     render(<DataScreen />);
+    await user.click(await screen.findByRole('button', { name: 'Your companion Mo' }));
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: 'Companion’s name' })).toHaveValue('Mo');
     });
@@ -115,12 +146,14 @@ describe('greetings', () => {
 
   it('Welcome says hello by name, and is unchanged without one', async () => {
     const { unmount } = render(<WelcomeScreen onStart={vi.fn()} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome to Mindspace$/);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      /^Put down what’s on your mind\.$/,
+    );
     unmount();
     await setCompanionName('Pebble');
     render(<WelcomeScreen onStart={vi.fn()} />);
     expect(
-      await screen.findByRole('heading', { name: 'Hi, I’m Pebble. Welcome to Mindspace' }),
+      await screen.findByRole('heading', { name: 'Hi, I’m Pebble. Put down what’s on your mind.' }),
     ).toBeInTheDocument();
   });
 

@@ -48,7 +48,10 @@ describe('History: way out selects (A11Y-10)', () => {
     const user = userEvent.setup();
     await seed();
     renderHistory();
-    const slides = await screen.findByRole('combobox', { name: 'Way out Slides for Monday.' });
+    // Several can be open at once.
+    await user.click(await screen.findByRole('button', { name: 'Slides for Monday. Plan' }));
+    await user.click(screen.getByRole('button', { name: 'Rent is due. Not sorted yet' }));
+    const slides = screen.getByRole('combobox', { name: 'Way out Slides for Monday.' });
     expect(screen.getByRole('combobox', { name: 'Way out Rent is due.' })).toBeInTheDocument();
     const status = screen.getByRole('status');
     expect(status).toBeEmptyDOMElement();
@@ -61,6 +64,7 @@ describe('History: way out selects (A11Y-10)', () => {
 
 describe('History: Soothe details', () => {
   it('says when a thought was grounded with 5-4-3-2-1, and not when grounding stopped', async () => {
+    const user = userEvent.setup();
     const id = await saveDump('Racing mind. Can’t sleep.', 'typed');
     await saveThoughts(id, ['Racing mind.', 'Can’t sleep.']);
     const [a, b] = await getThoughts(id);
@@ -75,7 +79,9 @@ describe('History: Soothe details', () => {
     await chooseOutcome(b.id, 'soothe', true);
     await saveResponse(b.id, { kind: 'soothe', feeling: null, breathed: null, grounded: false });
     renderHistory();
-    expect(await screen.findByText('Felt anxious · Grounded with 5-4-3-2-1')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Racing mind. Soothe' }));
+    await user.click(screen.getByRole('button', { name: 'Can’t sleep. Soothe' }));
+    expect(screen.getByText('Felt anxious')).toBeInTheDocument();
     expect(screen.getAllByText(/Grounded with 5-4-3-2-1/)).toHaveLength(1);
   });
 });
@@ -83,19 +89,19 @@ describe('History: Soothe details', () => {
 describe('History: top actions (UX-10)', () => {
   it('offers a clear way to put something down and to Your data', async () => {
     const user = userEvent.setup();
+    await seed();
     const { onPutDown, onOpenData } = renderHistory();
+    await screen.findByRole('heading', { name: 'Today' });
     await user.click(await screen.findByRole('button', { name: 'Put something down' }));
     expect(onPutDown).toHaveBeenCalledOnce();
     await user.click(screen.getByRole('button', { name: /^Your data/ }));
     expect(onOpenData).toHaveBeenCalledOnce();
     // Both sit above the list, right under the title.
     const title = screen.getByRole('heading', { name: 'History', level: 1 });
-    const everything = screen.getByRole('heading', { name: 'Everything' });
+    const today = screen.getByRole('heading', { name: 'Today' });
     const data = screen.getByRole('button', { name: /^Your data/ });
     expect(title.compareDocumentPosition(data) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      data.compareDocumentPosition(everything) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(data.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -106,8 +112,11 @@ describe('History: delete (A11Y-2, A11Y-10)', () => {
     vi.setSystemTime(new Date(2026, 11, 16, 12, 0, 30)); // same minute: names must still differ
     await saveDump('Newer worry about the rent', 'typed');
     renderHistory();
-    const newer = await screen.findByRole('button', {
-      name: /^Delete the entry from .*: “Newer worry about the rent”$/,
+    // Delete waits behind the entry it belongs to, away from a stray tap.
+    await user.click(await screen.findByRole('button', { name: /^Newer worry about the rent/ }));
+    await user.click(screen.getByRole('button', { name: /^Older worry about the exam results/ }));
+    const newer = screen.getByRole('button', {
+      name: /^Delete this entry from .*: “Newer worry about the rent”$/,
     });
     expect(
       screen.getByRole('button', { name: /“Older worry about the exam…”$/ }),
@@ -126,7 +135,7 @@ describe('History: delete (A11Y-2, A11Y-10)', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     // Focus moves to the next entry's heading, never to <body>.
     const older = await screen.findByText('Older worry about the exam results');
-    const entry = older.closest('li');
+    const entry = older.closest<HTMLElement>('.entry-card');
     if (!entry) throw new Error('no entry');
     await waitFor(() => {
       expect(within(entry).getByRole('heading', { level: 3 })).toHaveFocus();
@@ -136,8 +145,90 @@ describe('History: delete (A11Y-2, A11Y-10)', () => {
     await user.click(screen.getByRole('button', { name: /“Older worry about the exam…”$/ }));
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Everything' })).toHaveFocus();
+      expect(screen.getByRole('heading', { name: 'History' })).toHaveFocus();
     });
     expect(await db.dumps.count()).toBe(0);
+  });
+});
+
+describe('History: a calm list by day (U9)', () => {
+  async function entries(count: number) {
+    for (let i = 0; i < count; i++) {
+      vi.setSystemTime(new Date(2026, 11, 16 - i, 11, 0));
+      await saveDump(`Worry number ${String(i + 1)}`, 'typed');
+    }
+    vi.setSystemTime(new Date(2026, 11, 16, 12, 0));
+  }
+
+  it('groups entries under Today, Yesterday and dates, newest first', async () => {
+    await entries(3);
+    renderHistory();
+    await screen.findByRole('heading', { name: 'Today' });
+    const days = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(days.slice(0, 2)).toEqual(['Today', 'Yesterday']);
+    expect(days[2]).toMatch(/December/);
+    expect(document.body).not.toHaveTextContent(/\b3 (entries|thoughts)\b/);
+  });
+
+  it('offers search only from five entries, and keeps it while a search is on', async () => {
+    const user = userEvent.setup();
+    await entries(4);
+    renderHistory();
+    await screen.findByRole('heading', { name: 'Today' });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    await saveDump('Worry number five', 'typed');
+    await user.type(await screen.findByRole('searchbox', { name: 'Search your thoughts' }), 'five');
+    await user.click(screen.getByRole('button', { name: /^Worry number five/ }));
+    await user.click(screen.getByRole('button', { name: /^Delete this entry/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Nothing matches “five”.')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveValue('five');
+  });
+
+  it('names the outcome in words, and what an entry with several thoughts would lose', async () => {
+    const user = userEvent.setup();
+    await seed();
+    renderHistory();
+    await user.click(await screen.findByRole('button', { name: 'Slides for Monday. Plan' }));
+    await user.click(screen.getByRole('button', { name: /^Delete this entry/ }));
+    expect(screen.getByRole('group', { name: 'Confirm delete' })).toHaveTextContent(
+      'Delete this entry and all its thoughts? It can’t be undone.',
+    );
+  });
+
+  it('shows planned time and the check-in result in the details', async () => {
+    const user = userEvent.setup();
+    const id = await seed();
+    const [a] = await getThoughts(id);
+    if (a?.id === undefined) throw new Error('no thoughts');
+    const plannedFor = new Date(2026, 11, 17, 9).getTime();
+    await saveResponse(a.id, { kind: 'plan', plannedFor });
+    await db.thoughts.update(a.id, { checkIn: 'done' });
+    renderHistory();
+    await user.click(await screen.findByRole('button', { name: 'Slides for Monday. Plan' }));
+    expect(screen.getByText(/^Planned: Tomorrow at 9:00/)).toBeInTheDocument();
+    expect(screen.getByText('Came back to it: done')).toBeInTheDocument();
+  });
+
+  it('asks the safety question first when an unsorted entry needs it', async () => {
+    const user = userEvent.setup();
+    await saveDump('Sometimes I want to die.', 'typed');
+    const { onSort } = renderHistory();
+    await user.click(await screen.findByRole('button', { name: 'Sort this' }));
+    expect(onSort).toHaveBeenCalledWith(
+      expect.objectContaining({ separated: false, needsSafetyCheck: true }),
+    );
+  });
+
+  it('has a kind empty state with one button', async () => {
+    const { onPutDown } = renderHistory();
+    const user = userEvent.setup();
+    expect(
+      await screen.findByText('Nothing here yet. What you put down will show up here.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Put something down' }));
+    expect(onPutDown).toHaveBeenCalledOnce();
   });
 });

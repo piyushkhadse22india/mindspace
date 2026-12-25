@@ -71,11 +71,13 @@
   --font-sans:
     'Nunito Variable', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans',
     'Noto Sans Devanagari', sans-serif;
-  --text-sm: 15px;
-  --text-base: 17px;
-  --text-lg: 20px;
-  --text-xl: 24px;
-  --text-2xl: clamp(28px, 7vw, 34px);
+  /* In rem, so the text size chosen in the browser is respected (WCAG 1.4.4). At the usual
+     setting: 15, 17, 20, 24 and 28 to 34 px. */
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: clamp(1.75rem, 7vw, 2.125rem);
   --leading-tight: 1.15;
   --leading-body: 1.5;
   --weight-regular: 500;
@@ -107,7 +109,7 @@
   --target-min: 44px;
   --target-comfy: 52px;
 
-  font: var(--weight-regular) var(--text-base) / var(--leading-body) var(--font-sans);
+  font: var(--weight-regular) 100% / var(--leading-body) var(--font-sans);
 }
 
 /* ---------- Tokens: night (10 pm to 6 am). Dimmer and warmer, still AA (hazard H-17). ---------- */
@@ -157,6 +159,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--ink);
+  font-size: var(--text-base);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -264,7 +267,7 @@ p {
   min-height: var(--target-min);
   padding: var(--space-2) var(--space-1);
   font: inherit;
-  font-size: 19px;
+  font-size: min(1.1875rem, 4.8vw);
   font-weight: var(--weight-heading);
   text-transform: lowercase;
   letter-spacing: 0.005em;
@@ -282,6 +285,11 @@ p {
   flex: none;
 }
 
+/* With very large text the header stops growing where Help now would leave a phone's screen. */
+.nav .btn {
+  font-size: min(var(--text-base), 5.6vw);
+}
+
 /* Help now must always be fully on screen (hazard H-02): only the wordmark may give way. */
 .app-header > .brand {
   min-width: 0;
@@ -295,7 +303,7 @@ p {
   }
 
   .app-header > .brand {
-    font-size: 17px;
+    font-size: 1.0625rem;
     padding-inline: 0;
   }
 
@@ -312,7 +320,7 @@ p {
 /* At the very narrowest phones, leave the wordmark room even before the web font arrives (A11Y-12). */
 @media (max-width: 340px) {
   .app-header > .brand {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   .nav .nav-btn,
@@ -331,26 +339,105 @@ p {
   min-width: 0;
 }
 
-/* Finishing buttons, docked in thumb reach (ActionDock). A direct child of .screen. */
+/*
+ * Finishing buttons, docked in thumb reach (ActionDock): the same place on every screen. A direct
+ * child of .screen. The dock has its own padding, so the page adds none under it.
+ */
+.screen:has(> .action-dock) {
+  padding-bottom: 0;
+}
+
 .action-dock {
+  /* The page's own space under it, so it rests where it sticks, above a phone's home bar. */
+  --under-dock: max(var(--space-4), env(safe-area-inset-bottom));
   position: sticky;
-  bottom: 0;
+  bottom: var(--under-dock);
   z-index: 1;
   display: grid;
   gap: var(--space-2);
   margin-top: auto;
   margin-inline: calc(-1 * var(--space));
-  padding: var(--space-5) var(--space) var(--space-3);
+  padding: var(--space-5) var(--space) 0;
+}
+
+/* Its ground is drawn on its own layer, so it can step aside when nothing is behind it. */
+.action-dock::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 calc(-1 * var(--under-dock));
   background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
+  pointer-events: none;
+}
+
+/* Wider than a phone, the ground ends inside the page: soft sides, not a box. */
+@media (min-width: 640px) {
+  .action-dock::before {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--space-5),
+      #000 calc(100% - var(--space-5)),
+      transparent
+    );
+  }
+}
+
+/* Where the browser can tell: the ground only shows while the page is scrolling behind the dock.
+   Otherwise the light carries on under the buttons. */
+@supports (container-type: scroll-state) {
+  .action-dock {
+    container-type: scroll-state;
+  }
+
+  .action-dock::before {
+    opacity: 0;
+    transition: opacity var(--duration-base) linear;
+  }
+
+  @container scroll-state(stuck: bottom) {
+    .action-dock::before {
+      opacity: 1;
+    }
+  }
 }
 
 .action-dock > .btn {
   width: 100%;
 }
 
+.action-dock > .btn:not(.link) {
+  min-height: 56px;
+  font-size: 1.125rem;
+}
+
+/* A link under the main button needs no second gap: its 44 px target already gives it room. */
 .action-dock > .btn.link {
   width: auto;
   justify-self: center;
+  padding-inline: var(--space-3);
+}
+
+/* Short windows (a small or old phone, the keyboard open, a phone on its side, 200% zoom): the dock
+   scrolls with the page. What it would cover matters more than having the buttons in reach, and a
+   page cut off by the screen's edge shows that there is more (WCAG 1.4.10, 2.4.11). */
+@media (max-height: 600px) {
+  .action-dock {
+    position: relative;
+  }
+}
+
+/*
+ * A new screen, or new controls on it, wait a moment before taking a tap, so half a double tap
+ * can't press what has just appeared under the finger (src/lib/useScreenStart.ts). The header's
+ * Help now and everything on that screen never wait; History does, as it takes Help now's place.
+ * The companion doesn't either: touching it decides nothing.
+ */
+html[data-tap-wait]
+  .screen:not(.help)
+  :is(button:not(.companion-touch), a, label, summary, select, input:not([type='text'])),
+html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
+  pointer-events: none;
 }
 
 /* The focused control is never hidden behind the dock (WCAG 2.4.11). */
@@ -558,7 +645,6 @@ p {
 }
 
 .dump:hover,
-.text-input:hover,
 .card textarea:hover {
   border-color: var(--line);
 }
@@ -587,8 +673,14 @@ p {
   width: 100%;
   min-height: var(--target-comfy);
   padding: var(--space-2) var(--space-4);
+  /* The field's edge is what shows it can be typed in: 3.6:1 on a card (WCAG 1.4.11). */
+  border-color: #6a88a1;
   border-radius: var(--radius-sm);
   box-shadow: inset 0 2px 0 var(--ledge);
+}
+
+.text-input:hover {
+  border-color: var(--ink-soft);
 }
 
 .file-input {
@@ -814,17 +906,6 @@ p {
 }
 
 /* ---------- Unload ---------- */
-.companion-row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.companion-row .bubble {
-  flex: 1;
-}
-
 .unload-bubble h1 {
   margin: 0;
   font-size: var(--text-lg);
@@ -902,7 +983,7 @@ p {
 .unload-actions .primary {
   flex: 1;
   min-height: 64px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .mic-btn {
@@ -1089,7 +1170,7 @@ p {
 }
 
 .breath-cue {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: var(--weight-heading);
   text-align: center;
 }
@@ -1120,13 +1201,37 @@ p {
 }
 
 /* ---------- Welcome ---------- */
-.welcome {
+.welcome-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: var(--space-5);
+  text-align: center;
 }
 
-.welcome .companion-row {
-  margin-top: 0;
+.welcome h1 {
+  max-width: 11em;
+  margin: 0;
+  font-size: 1.875rem;
+}
+
+/* A phone on its side: the way in stays on screen. */
+@media (max-height: 480px) {
+  .welcome-body {
+    gap: var(--space-3);
+  }
+
+  .screen.welcome .companion {
+    width: 72px;
+    height: 69px;
+  }
+}
+
+.welcome .bubble-greeting {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-lg);
 }
 
 .welcome-points {
@@ -1135,62 +1240,35 @@ p {
   padding: 0;
   display: grid;
   gap: var(--space-3);
+  text-align: left;
 }
 
 .welcome-points li {
-  display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
-  align-items: baseline;
-  padding: var(--space-4);
-  background: var(--surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-1);
-}
-
-.welcome-points li::before {
-  content: '';
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--muted);
-  transform: translateY(-1px);
-}
-
-.welcome-points li:nth-child(1)::before {
-  background: var(--amber);
-}
-
-.welcome-points li:nth-child(2)::before {
-  background: var(--soothe);
-}
-
-.welcome-points li:nth-child(3)::before {
-  background: var(--help);
-}
-
-.welcome-points strong {
-  display: block;
-  font-weight: var(--weight-heading);
-}
-
-.welcome-points span {
+  font-weight: var(--weight-medium);
   color: var(--ink-soft);
 }
 
-.welcome-points strong {
-  color: var(--ink);
+.welcome-points svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--soothe);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.welcome .actions .primary {
-  flex: 1;
-  min-height: 60px;
-  font-size: 18px;
+.welcome-points svg.help {
+  stroke: var(--help);
 }
 
 /* ---------- Help now (safety-critical layout: do not reduce prominence) ---------- */
 .urgent {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: var(--weight-medium);
 }
 
@@ -1342,7 +1420,7 @@ p {
 }
 
 .plan-subtitle {
-  font-size: 17px;
+  font-size: 1.0625rem;
   margin: 4px 0 0;
 }
 
@@ -1490,62 +1568,6 @@ p {
    Direction D components (src/components). See docs/design/direction-d.md.
    ========================================================================== */
 
-/* Companion: the pebble. Decorative; bob and blink only when motion is allowed. */
-.companion {
-  flex: none;
-  display: block;
-  overflow: visible;
-}
-
-/*
- * The companion greets you when a screen opens, then rests: every animation ends within 5 s
- * (WCAG 2.2.2), and an even number of alternating runs lands back where it started.
- */
-.companion.animated .companion-body {
-  animation: companion-bob 2.4s ease-in-out 2 alternate both;
-  transform-origin: 50% 100%;
-  transform-box: fill-box;
-}
-
-.companion.animated .companion-eye {
-  animation: companion-blink 4.5s 1 both;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.companion.animated .companion-halo {
-  animation: companion-glow 2.4s ease-in-out 2 alternate both;
-}
-
-@keyframes companion-bob {
-  from {
-    transform: translateY(0) rotate(-2deg);
-  }
-  to {
-    transform: translateY(-5px) rotate(2deg);
-  }
-}
-
-@keyframes companion-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.1);
-  }
-}
-
-@keyframes companion-glow {
-  from {
-    opacity: 0.55;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 /* Speech bubble: points down-left towards the companion. */
 .bubble {
   margin: 0;
@@ -1584,23 +1606,86 @@ p {
   transition: width var(--duration-slow) var(--ease-out);
 }
 
-/* Glow backdrop: one soft light source, top right. Behind everything, never interactive. */
+/* Glow backdrop: one soft light source. Behind everything, never interactive. */
 .glow-backdrop {
   position: fixed;
-  top: -200px;
-  right: -250px;
-  width: 560px;
-  height: 560px;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: -1;
 }
 
-.glow-backdrop.lilac {
-  left: -110px;
-  right: auto;
-  top: -330px;
-  width: 600px;
-  height: 600px;
+/* Every light is always here, so one fades into the next (at once with reduced motion). */
+.glow-light {
+  position: absolute;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-slow) linear,
+    visibility var(--duration-slow) linear;
+}
+
+.glow-light.lit {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* The usual light, behind the top right corner. As strong as the quietest text beside it allows
+   (4.5:1, measured in e2e/light.spec.ts), so it is brightest behind the header's own buttons. */
+.glow-light[data-light='amber'] {
+  top: -256px;
+  right: -250px;
+  width: 560px;
+  height: 560px;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 212 138 / 29%),
+    rgb(76 127 168 / 14%) 60%,
+    rgb(15 34 51 / 0%)
+  );
+}
+
+/*
+ * A way out's own light: low and centred. It is only as strong as the quietest text allows, by day
+ * and by night (4.5:1; e2e/light.spec.ts measures the pixels). Act's is a deeper amber than its
+ * card: the card's own colour turns grey when it is thinned over night blue.
+ */
+.glow-light:not([data-light='amber']) {
+  inset: 0;
+  background: radial-gradient(
+    max(420px, 60vw) min(420px, 48vh) at 50% var(--centre, 76%),
+    rgb(var(--light) / var(--strength)),
+    rgb(var(--light) / calc(var(--strength) * 0.55)) 45%,
+    rgb(var(--light) / 0%)
+  );
+}
+
+.glow-light[data-light='act'] {
+  --light: 255 150 50;
+  --strength: 26%;
+}
+
+.glow-light[data-light='plan'] {
+  --light: 140 176 255;
+  --strength: 22%;
+}
+
+.glow-light[data-light='soothe'] {
+  --light: 130 224 198;
+  --strength: 19%;
+}
+
+.glow-light[data-light='release'] {
+  --light: 190 170 255;
+  --strength: 26%;
+  /* Behind the horizon of its night stream. */
+  --centre: 58%;
+}
+
+@media (forced-colors: active) {
+  .glow-backdrop {
+    display: none;
+  }
 }
 
 /* ---------- Motion utilities ---------- */
@@ -1755,7 +1840,7 @@ p {
 @media (max-width: 360px) {
   .app-header > .brand {
     display: block;
-    font-size: 14px;
+    font-size: min(0.875rem, 4.4vw);
     line-height: 28px;
     text-overflow: ellipsis;
   }

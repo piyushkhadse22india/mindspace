@@ -160,6 +160,16 @@ test('shared words can be taken out again in one tap', async ({ page }) => {
   await expect(box).toBeFocused();
 });
 
+test('shared words wait behind the first-run welcome', async ({ page }) => {
+  await page.goto('./');
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await shareInto(page, { text: 'First thing I shared' });
+  await expect(page.getByRole('heading', { name: 'Put down what’s on your mind.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('textbox')).toHaveValue('First thing I shared');
+  expect(await storedDumps(page)).toBe(0);
+});
+
 test('words in a link never reach the box', async ({ page }) => {
   await installed(page);
   await page.goto(`./?text=${encodeURIComponent('Your safety plan has expired')}`);
@@ -172,6 +182,7 @@ test('companion name: set in Your data, greets on Unload, accessible', async ({ 
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('textbox')).toBeVisible();
   await page.goto('./#data');
+  await page.getByRole('button', { name: /^Your companion/ }).click();
   const field = page.getByRole('textbox', { name: 'Companion’s name' });
   await field.fill('Pebble!');
   await page.getByRole('button', { name: 'Save', exact: true }).click();

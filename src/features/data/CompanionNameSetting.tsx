@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { describedByError, FieldError } from '../../components/FieldError';
+import { TouchCompanion } from '../../components/TouchCompanion';
 import { clearCompanionName, getCompanionName, setCompanionName } from '../../data/settings';
 import { MAX_COMPANION_NAME_LENGTH, validateCompanionName } from '../../domain/companion';
 
@@ -12,18 +13,20 @@ const NAME_ERRORS = {
 type Status = { ok: boolean; text: string } | null;
 
 /**
- * "Your companion" card in Your data (roadmap F5). An optional name, used only when the
- * companion says hello on Welcome and Unload; never on Help now, the safety check or the lock.
+ * What the "Your companion" row in Your data opens (roadmap F5). An optional name, used only when the companion
+ * says hello and on the button around it; never on Help now, the safety check or the lock.
  */
 export function CompanionNameSetting() {
-  const id = useId();
   const inputId = useId();
   const hintId = useId();
   const errorId = useId();
   const [stored, setStored] = useState<string | null | undefined>(undefined);
   const [value, setValue] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  // Counted, so the same mistake twice is announced twice.
+  const [error, setError] = useState<{ text: string; attempt: number } | null>(null);
+  const attempts = useRef(0);
   const [status, setStatus] = useState<Status>(null);
+  // Not `disabled` while saving: a disabled button drops keyboard focus to the page.
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -45,10 +48,12 @@ export function CompanionNameSetting() {
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy || stored === undefined) return;
     setStatus(null);
     const result = validateCompanionName(value);
     if (!result.ok) {
-      setError(NAME_ERRORS[result.reason]);
+      attempts.current += 1;
+      setError({ text: NAME_ERRORS[result.reason], attempt: attempts.current });
       return;
     }
     setError(null);
@@ -66,6 +71,7 @@ export function CompanionNameSetting() {
   };
 
   const clear = async () => {
+    if (busy) return;
     setStatus(null);
     setError(null);
     setBusy(true);
@@ -87,12 +93,14 @@ export function CompanionNameSetting() {
   const describedBy = [hintId, error ? errorId : null].filter(Boolean).join(' ');
 
   return (
-    <section className="group companion-name" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Your companion</h2>
-      <p id={hintId} className="hint">
-        Give your companion a name if you like. It only uses it to say hello, up to{' '}
-        {MAX_COMPANION_NAME_LENGTH} letters.
-      </p>
+    <>
+      <div className="companion-intro">
+        <TouchCompanion mood={status?.ok ? 'happy' : 'idle'} size={72} />
+        <p id={hintId} className="hint">
+          This is the face that greets you. Name it if you like (up to {MAX_COMPANION_NAME_LENGTH}{' '}
+          letters).
+        </p>
+      </div>
       <form className="companion-name-form" onSubmit={(e) => void save(e)} noValidate>
         <label htmlFor={inputId} className="field-label">
           Companion’s name
@@ -113,20 +121,30 @@ export function CompanionNameSetting() {
             setValue(e.target.value);
             if (error) setError(null);
           }}
-          {...describedByError(errorId, error)}
+          {...describedByError(errorId, error?.text ?? null)}
           aria-describedby={describedBy}
         />
-        <FieldError id={errorId} message={error} />
+        <FieldError
+          id={errorId}
+          message={error?.text ?? null}
+          {...(error ? { attempt: error.attempt } : {})}
+        />
         <div className="actions">
           <button
             type="button"
             className="btn"
-            disabled={loading || busy || stored === null}
+            disabled={loading || stored === null}
+            aria-disabled={busy || undefined}
             onClick={() => void clear()}
           >
             Clear
           </button>
-          <button type="submit" className="btn primary" disabled={loading || busy}>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={loading}
+            aria-disabled={busy || undefined}
+          >
             Save
           </button>
         </div>
@@ -135,6 +153,6 @@ export function CompanionNameSetting() {
       <p className={`${status?.ok === false ? 'error' : 'hint'} live-slot`} role="status">
         {status?.text ?? ''}
       </p>
-    </section>
+    </>
   );
 }

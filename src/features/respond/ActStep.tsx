@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { saveResponse } from '../../data/responses';
 import { MAX_STEP_LENGTH } from '../../domain/feelings';
-import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
+import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 
 interface Props {
   thoughtId: number;
@@ -14,7 +14,7 @@ export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
   const inputId = useId();
   const [step, setStep] = useState('');
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { error, fail } = useSaveError();
   // A double tap saves once and moves on once (QA-2).
   const busy = useRef(false);
 
@@ -26,7 +26,7 @@ export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
       onDone();
     } catch {
       busy.current = false;
-      setError(SAVE_ERROR);
+      fail();
     }
   };
 
@@ -37,44 +37,46 @@ export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
       error={error}
       outcome="act"
       companion="happy"
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={step.trim().length === 0}
+            onClick={() => void save()}
+          >
+            Save my step
+          </button>
+          <SkipStep onSkip={onSkip} />
+        </>
+      }
     >
-      <label htmlFor={inputId} className="field-label">
-        What&rsquo;s one small step you could take in the next two minutes?
-      </label>
-      <input
-        id={inputId}
-        className="text-input"
-        type="text"
-        value={step}
-        maxLength={MAX_STEP_LENGTH}
-        placeholder="e.g. Open the file and write the title"
-        autoComplete="off"
-        onChange={(e) => {
-          setStep(e.target.value);
-        }}
-      />
-      <label className="check">
+      <div className="step-ask">
+        <label htmlFor={inputId} className="step-question">
+          What&rsquo;s one small step you could take in the next two minutes?
+        </label>
         <input
-          type="checkbox"
-          checked={done}
+          id={inputId}
+          className="text-input"
+          type="text"
+          value={step}
+          maxLength={MAX_STEP_LENGTH}
+          placeholder="e.g. Open the file and write the title"
+          autoComplete="off"
           onChange={(e) => {
-            setDone(e.target.checked);
+            setStep(e.target.value);
           }}
         />
-        <span>I&rsquo;ve already done it</span>
-      </label>
-      <div className="actions step-actions">
-        <button
-          type="button"
-          className="btn primary"
-          disabled={step.trim().length === 0}
-          onClick={() => void save()}
-        >
-          Act on it
-        </button>
-        <button type="button" className="btn" onClick={onSkip}>
-          {SKIP_LABEL}
-        </button>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={done}
+            onChange={(e) => {
+              setDone(e.target.checked);
+            }}
+          />
+          <span>I&rsquo;ve already done it</span>
+        </label>
       </div>
     </StepLayout>
   );

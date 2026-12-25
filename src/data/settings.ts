@@ -68,3 +68,16 @@ export async function setCompanionName(raw: string, database: MindspaceDB = db):
 export async function clearCompanionName(database: MindspaceDB = db): Promise<void> {
   await database.settings.delete(COMPANION_NAME_KEY);
 }
+
+/* ---------- Touch the companion (R22, ADR 0014) ---------- */
+
+const COMPANION_TOUCH_KEY = 'companionTouch';
+
+/** Whether the companion answers to touch. On unless the person switched it off. */
+export async function getCompanionTouch(database: MindspaceDB = db): Promise<boolean> {
+  return (await database.settings.get(COMPANION_TOUCH_KEY))?.value !== false;
+}
+
+export async function setCompanionTouch(on: boolean, database: MindspaceDB = db): Promise<void> {
+  await database.settings.put({ key: COMPANION_TOUCH_KEY, value: on });
+}

@@ -152,16 +152,16 @@ describe('Lock screen: words and focus (QA-6, UX-23, A11Y-2)', () => {
 });
 
 describe('App lock settings', () => {
-  async function openData() {
+  async function openData(user: ReturnType<typeof userEvent.setup>) {
     window.location.hash = '#data';
     render(<App />);
-    return screen.findByRole('heading', { name: 'App lock' });
+    await user.click(await screen.findByRole('button', { name: /^App lock (On|Off)$/ }));
   }
 
   it('turns on with a confirmed passcode of 6+ characters and encrypts what is saved', async () => {
     const user = userEvent.setup();
     await saveDump('Something private', 'typed');
-    await openData();
+    await openData(user);
     const turnOn = screen.getByRole('button', { name: 'Turn on app lock' });
     await user.type(screen.getByLabelText('New passcode'), '12345');
     await user.type(screen.getByLabelText('Type the new passcode again'), '12345');
@@ -180,7 +180,7 @@ describe('App lock settings', () => {
     const user = userEvent.setup();
     await saveDump('Something private', 'typed');
     await enableAppLock(PASS, db, MIN_LOCK_ITERATIONS);
-    await openData();
+    await openData(user);
 
     await user.click(screen.getByRole('button', { name: 'Change passcode' }));
     await user.type(screen.getByLabelText('Current passcode'), 'not it');
@@ -208,7 +208,7 @@ describe('App lock settings', () => {
 
   it('links the mismatch error, and moves focus into and out of the forms (A11Y-2, A11Y-7)', async () => {
     const user = userEvent.setup();
-    await openData();
+    await openData(user);
     const again = screen.getByLabelText('Type the new passcode again');
     await user.type(screen.getByLabelText('New passcode'), 'correct horse');
     await user.type(again, 'correct');
@@ -237,7 +237,7 @@ describe('App lock settings', () => {
   it('Lock now shows the lock screen', async () => {
     const user = userEvent.setup();
     await enableAppLock(PASS, db, MIN_LOCK_ITERATIONS);
-    await openData();
+    await openData(user);
     await user.click(screen.getByRole('button', { name: 'Lock now' }));
     expect(await screen.findByRole('heading', { name: 'Mindspace is locked' })).toBeInTheDocument();
   });

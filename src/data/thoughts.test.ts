@@ -92,8 +92,40 @@ describe('answers and outcomes', () => {
     expect((await db.dumps.get(dumpId))?.status).toBe('sorted');
     expect(summarise(await getThoughts(dumpId))).toEqual({
       act: 0,
-      plan: 1,
+      plan: 0,
       soothe: 0,
+      release: 1,
+    });
+  });
+
+  it('the summary only says what was done, never a skipped step (A11Y3-1)', async () => {
+    const ways = ['act', 'plan', 'soothe', 'release'] as const;
+    const { dumpId, thoughts } = await dumpWithThoughts(ways.map((w) => `a worry to ${w}`));
+    const idOf = (i: number) => {
+      const id = thoughts[i]?.id;
+      if (!id) throw new Error('missing id');
+      return id;
+    };
+    for (const [i, way] of ways.entries()) {
+      await chooseOutcome(idOf(i), way, true);
+      await skipStep(idOf(i));
+    }
+    const none = { act: 0, plan: 0, soothe: 0, release: 0 };
+    expect(summarise(await getThoughts(dumpId))).toEqual(none);
+
+    await saveResponse(idOf(0), { kind: 'act', step: 'Write one line', stepDone: false });
+    await saveResponse(idOf(1), { kind: 'plan', plannedFor: Date.now() + 3_600_000 });
+    await saveResponse(idOf(2), {
+      kind: 'soothe',
+      feeling: 'sad',
+      breathed: null,
+      grounded: null,
+    });
+    await saveResponse(idOf(3), { kind: 'release' });
+    expect(summarise(await getThoughts(dumpId))).toEqual({
+      act: 1,
+      plan: 1,
+      soothe: 1,
       release: 1,
     });
   });

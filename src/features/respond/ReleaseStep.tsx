@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Companion } from '../../components/Companion';
-import { GlowBackdrop } from '../../components/GlowBackdrop';
+import { TouchCompanion } from '../../components/TouchCompanion';
 import { saveResponse } from '../../data/responses';
-import { SAVE_ERROR, SKIP_LABEL, StepLayout } from './StepLayout';
+import { prefersReducedMotion } from '../../lib/motion';
+import { SkipStep, StepLayout, useSaveError } from './StepLayout';
+
+/** How long the leaf takes to leave. Mirrors `.leaf` and the companion's eyes in flow.css. */
+const DRIFT_MS = 2_200;
 
 interface Props {
   thoughtId: number;
@@ -13,13 +16,14 @@ interface Props {
 
 /**
  * Release (Direction D): the thought rides a leaf on a night stream, and "Release it" lets the
- * stream carry it off: a picture of decentering ("leaves on a stream"). The companion watches
- * calmly from the bank. Saving happens first; the drift is only the goodbye. Nothing moves on by
- * itself: the person continues when they're ready (WCAG 2.2.1, A11Y-8).
+ * stream carry it off: a picture of decentering ("leaves on a stream"). The companion watches it
+ * go from the bank, then closes its eyes. Saving happens first; the drift is only the goodbye.
+ * Nothing moves on by itself: the person continues when they're ready (WCAG 2.2.1, A11Y-8).
  */
 export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
-  const [error, setError] = useState<string | null>(null);
-  const [released, setReleased] = useState(false);
+  const { error, fail } = useSaveError();
+  const [stage, setStage] = useState<'here' | 'drifting' | 'gone'>('here');
+  const released = stage !== 'here';
   const continueRef = useRef<HTMLButtonElement>(null);
   // "Release it" saves once; Continue moves on once.
   const busy = useRef(false);
@@ -30,10 +34,10 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
     busy.current = true;
     try {
       await saveResponse(thoughtId, { kind: 'release' });
-      setReleased(true);
+      setStage('drifting');
     } catch {
       busy.current = false;
-      setError(SAVE_ERROR);
+      fail();
     }
   };
   const finish = () => {
@@ -44,44 +48,99 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
 
   // The button that was pressed is replaced: keep focus on the next thing to do (A11Y-2).
   useEffect(() => {
-    if (released) continueRef.current?.focus();
+    if (released) continueRef.current?.focus({ preventScroll: true });
   }, [released]);
 
-  return (
-    <StepLayout title="Let it drift away" error={error} outcome="release" className="release">
-      <GlowBackdrop tone="lilac" />
-      <p className="calm">I&rsquo;m noticing the thought that&hellip;</p>
+  useEffect(() => {
+    if (stage !== 'drifting') return;
+    const id = setTimeout(
+      () => {
+        setStage('gone');
+      },
+      prefersReducedMotion() ? 0 : DRIFT_MS,
+    );
+    return () => {
+      clearTimeout(id);
+    };
+  }, [stage]);
 
-      <div className="stream" data-released={released ? 'true' : 'false'}>
+  return (
+    <StepLayout
+      title="Let it drift away"
+      error={error}
+      outcome="release"
+      className="release"
+      actionsKey={released ? 'released' : 'here'}
+      actions={
+        released ? (
+          <button ref={continueRef} type="button" className="btn primary" onClick={finish}>
+            Continue
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn release-btn" onClick={() => void release()}>
+              Release it
+            </button>
+            <SkipStep onSkip={onSkip} />
+          </>
+        )
+      }
+    >
+      {/* It leads into the words on the leaf, so it goes when they do (its space stays). */}
+      <p className={stage === 'gone' ? 'calm lead gone' : 'calm lead'}>
+        I&rsquo;m noticing the thought that&hellip;
+      </p>
+
+      <div className="stream" data-stage={stage}>
         <svg
           className="stream-water"
-          viewBox="0 0 520 330"
+          viewBox="0 0 520 420"
           preserveAspectRatio="none"
           aria-hidden="true"
+          focusable="false"
         >
+          <defs>
+            <linearGradient id="stream-depth" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#1d4862" />
+              <stop offset="0.45" stopColor="#193c55" />
+              <stop offset="1" stopColor="#122a3e" />
+            </linearGradient>
+          </defs>
           <path
-            d="M0 130c40-14 80-14 120 0s80 14 120 0 80-14 120 0 80 14 120 0 40-14 40-14v200H0z"
+            d="M0 22c40-14 80-14 120 0s80 14 120 0 80-14 120 0 80 14 120 0 40-14 40-14v412H0z"
             fill="#17384f"
           />
           <path
-            d="M0 185c40-12 80-12 120 0s80 12 120 0 80-12 120 0 80 12 120 0 40-12 40-12v145H0z"
-            fill="#1b4560"
-          />
-          <path
-            d="M40 230c30-6 60-6 90 0M270 262c30-6 60-6 90 0M150 292c24-5 48-5 72 0"
-            fill="none"
-            stroke="#ffd48a"
-            strokeWidth="3"
-            strokeLinecap="round"
-            opacity="0.45"
+            d="M0 66c40-12 80-12 120 0s80 12 120 0 80-12 120 0 80 12 120 0 40-12 40-12v366H0z"
+            fill="url(#stream-depth)"
           />
         </svg>
         <div className="stream-bank">
-          <Companion mood="calm" size={72} />
+          <TouchCompanion mood={stage === 'gone' ? 'calm' : 'idle'} size={72} halo={false} />
+          <svg className="stream-rock" viewBox="0 0 150 56" aria-hidden="true" focusable="false">
+            <path
+              d="M8 38C12 16 36 4 74 4s64 12 68 34c-20 7-46 9-68 9S26 45 8 38z"
+              fill="#2b4762"
+            />
+            <path
+              d="M30 19c12-7 26-9 42-9"
+              fill="none"
+              stroke="#5a7790"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <path
+              d="M2 40c20 9 46 11 72 11s54-2 72-11"
+              fill="none"
+              stroke="#3d6c8c"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </svg>
         </div>
         <div className={released ? 'leaf away' : 'leaf'}>
           <div className="leaf-bob">
-            <svg className="leaf-shape" viewBox="0 0 280 150" aria-hidden="true">
+            <svg className="leaf-shape" viewBox="0 0 280 150" aria-hidden="true" focusable="false">
               <path d="M10 80C40 18 150 0 270 40C230 120 120 150 10 80z" fill="#7fc98a" />
               <path
                 d="M24 88C100 116 190 112 236 96"
@@ -96,30 +155,14 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
         </div>
       </div>
 
-      <p className="hint">Watch it drift downstream. You don&rsquo;t have to follow it.</p>
-      <div aria-live="polite">
-        {released && (
-          <div className="released rise">
-            <p className="released-title">Off it goes.</p>
-            <p className="hint">It was a thought, not a fact. It can drift by.</p>
-          </div>
-        )}
-      </div>
-
-      <div className="actions step-actions">
-        {released ? (
-          <button ref={continueRef} type="button" className="btn primary" onClick={finish}>
-            Continue
-          </button>
-        ) : (
+      <div className="stream-words" aria-live="polite">
+        {stage === 'gone' ? (
           <>
-            <button type="button" className="btn release-btn" onClick={() => void release()}>
-              Release it
-            </button>
-            <button type="button" className="btn" onClick={onSkip}>
-              {SKIP_LABEL}
-            </button>
+            <p className="released-title">Off it goes.</p>
+            <p>It was a thought, not a fact. It can drift by.</p>
           </>
+        ) : (
+          <p>Watch it drift downstream. You don&rsquo;t have to follow it.</p>
         )}
       </div>
     </StepLayout>

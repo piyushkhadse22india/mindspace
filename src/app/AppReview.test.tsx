@@ -63,6 +63,7 @@ describe('the safety question can’t be skipped (QA2-2, SEC2-4)', () => {
     await user.type(await screen.findByRole('textbox', { name: BOX }), 'bad day');
     await user.click(screen.getByRole('button', { name: 'Put it down' }));
     await screen.findByRole('heading', { name: 'Here’s what you put down' });
+    await user.click(await screen.findByRole('button', { name: 'Edit thought 1' }));
     const card = await screen.findByRole('textbox', { name: /^Thought 1/ });
     await user.clear(card);
     await user.type(card, 'I want to kill myself');

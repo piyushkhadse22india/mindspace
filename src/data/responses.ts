@@ -58,7 +58,8 @@ function toPatch(response: Response, now: number): Partial<Thought> {
         grounded: response.grounded,
       };
     case 'release':
-      return {};
+      // Told apart from a skipped step, so the close never says "let go" for one (A11Y3-1).
+      return { stepDone: true };
   }
 }
 

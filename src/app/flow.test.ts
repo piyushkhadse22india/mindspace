@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SoothePlace } from '../domain/soothe';
 import { flowReducer, initialFlow, isInSession, isPlainScreen, type Flow } from './flow';
 
 const summary = { act: 1, plan: 0, soothe: 0, release: 0 };
@@ -104,10 +105,19 @@ describe('flowReducer', () => {
     expect(flowReducer(initialFlow, { type: 'safe-to-continue' })).toBe(initialFlow);
     expect(flowReducer(initialFlow, { type: 'went-to-help' })).toBe(initialFlow);
     expect(flowReducer(initialFlow, { type: 'separated' })).toBe(initialFlow);
-    expect(flowReducer(initialFlow, { type: 'saved-without-sorting' })).toEqual({
-      screen: 'closed',
-      summary: null,
-    });
+  });
+
+  it('"Just save it" closes; words typed on Separate still get the safety question first', () => {
+    const separate: Flow = { screen: 'separate', dumpId: 7 };
+    const leave = { type: 'saved-without-sorting', dumpId: 7 } as const;
+    const closed = { screen: 'closed', summary: null };
+    expect(flowReducer(separate, { ...leave, needsSafetyCheck: false })).toEqual(closed);
+
+    const asked = flowReducer(separate, { ...leave, needsSafetyCheck: true });
+    expect(asked).toEqual({ screen: 'safety-check', dumpId: 7, night: false, closing: true });
+    expect(flowReducer(asked, { type: 'back' })).toBe(asked);
+    expect(flowReducer(asked, { type: 'safe-to-continue' })).toEqual(closed);
+    expect(flowReducer(asked, { type: 'went-to-help' })).toEqual({ ...closed, afterCrisis: true });
   });
 
   it('ignores a late "sorted" once the close is showing, keeping "Lighter than before?" (QA-2)', () => {
@@ -147,6 +157,28 @@ describe('flowReducer', () => {
     expect(flowReducer(initialFlow, { type: 'back' })).toBe(initialFlow);
     const loading: Flow = { screen: 'sort', dumpId: 5, at: null };
     expect(flowReducer(loading, { type: 'back' })).toBe(loading);
+  });
+
+  it('steps back inside Soothe first: exercise, the two choices, the feeling, then the card', () => {
+    const soothe: SoothePlace = {
+      stage: 'breathing',
+      feeling: 'sad',
+      breathed: false,
+      grounded: null,
+    };
+    const breathing: Flow = { screen: 'sort', dumpId: 5, at: { index: 0, view: 'step', soothe } };
+    const settle = flowReducer(breathing, { type: 'back' });
+    expect(settle).toMatchObject({
+      at: { index: 0, view: 'step', soothe: { ...soothe, stage: 'settle' } },
+    });
+    const feeling = flowReducer(settle, { type: 'back' });
+    expect(feeling).toMatchObject({ at: { soothe: { stage: 'feeling', feeling: 'sad' } } });
+    // The card, still knowing what was done, so opening the step again forgets nothing.
+    expect(flowReducer(feeling, { type: 'back' })).toEqual({
+      screen: 'sort',
+      dumpId: 5,
+      at: { index: 0, view: 'card', soothe: { ...soothe, stage: 'feeling' } },
+    });
   });
 
   it('knows which screens are a session and which stay plain', () => {
