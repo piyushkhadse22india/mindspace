@@ -430,15 +430,15 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
             className={`suggestion filled outcome-${chosen}`}
             aria-labelledby="chosen-title"
           >
+            <div className="suggestion-companion">
+              <TouchCompanion mood={SUGGESTION_MOOD[chosen]} size={56} halo={false} />
+            </div>
             <div className="suggestion-words">
               <h2 id="chosen-title" tabIndex={-1}>
                 You chose: {OUTCOMES[chosen].label}
               </h2>
               <p className="suggestion-why">{OUTCOMES[chosen].description}</p>
               {thought.respondedAt !== null && <p className="suggestion-why">Done for now.</p>}
-            </div>
-            <div className="suggestion-companion">
-              <TouchCompanion mood={SUGGESTION_MOOD[chosen]} size={56} halo={false} />
             </div>
           </section>
           <ActionDock>
@@ -466,6 +466,9 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
             className={`suggestion filled suggestion-pop outcome-${suggestion.outcome}`}
             aria-labelledby="suggestion-way suggestion-title"
           >
+            <div className="suggestion-companion">
+              <TouchCompanion mood={SUGGESTION_MOOD[suggestion.outcome]} size={56} halo={false} />
+            </div>
             <div className="suggestion-words">
               <p id="suggestion-way" className="suggestion-way">
                 {OUTCOMES[suggestion.outcome].label}
@@ -474,9 +477,6 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
                 {OUTCOMES[suggestion.outcome].benefit}
               </h2>
               <p className="suggestion-why">{suggestion.reason}</p>
-            </div>
-            <div className="suggestion-companion">
-              <TouchCompanion mood={SUGGESTION_MOOD[suggestion.outcome]} size={56} halo={false} />
             </div>
           </section>
           <ActionDock>

@@ -235,6 +235,13 @@ test('Saved: press and hold breathes with you, and letting go ends it', async ({
   await page.getByRole('button', { name: 'Put it down' }).click();
   await page.getByRole('button', { name: 'Just save it' }).click();
   await expect(page.getByText('Press and hold to breathe together.')).toBeVisible();
+  // While one screen turns into the next, the browser shows pictures of them that take no touches.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => {
+      const effect = a.effect as KeyframeEffect | null;
+      return !effect?.pseudoElement?.startsWith('::view-transition');
+    }),
+  );
   const { x, y } = await centre(pebble(page));
   await page.mouse.move(x, y);
   await page.mouse.down();

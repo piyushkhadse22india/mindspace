@@ -53,17 +53,17 @@ export function StepLayout({
       aria-labelledby="respond-title"
     >
       <div className="step-head">
+        {companion && (
+          <div className="step-companion">
+            <TouchCompanion mood={companion} size={64} />
+          </div>
+        )}
         <div className="step-titles">
           <p className={`step-kicker kicker-${outcome}`}>{OUTCOMES[outcome].label}</p>
           <h1 id="respond-title" ref={headingRef} tabIndex={-1}>
             {title}
           </h1>
         </div>
-        {companion && (
-          <div className="step-companion">
-            <TouchCompanion mood={companion} size={64} />
-          </div>
-        )}
       </div>
       <div className="step-body">
         {thought && (

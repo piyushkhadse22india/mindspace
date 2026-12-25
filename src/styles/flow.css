@@ -115,6 +115,12 @@
   margin: 0;
 }
 
+/* First in the page, drawn last: the first Tab goes to the step, not to the pebble (ADR 0014). */
+.step-companion,
+.suggestion-companion {
+  order: 1;
+}
+
 .step-body {
   flex: 1;
   display: flex;

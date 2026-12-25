@@ -40,5 +40,7 @@ box people write in.
   to a screen about a crisis is a safety change, not a styling one.
 - One more setting, stored on the device (`companionTouch`), cleared by "Delete everything".
 - Vibration stays opt-in and goes through `tap()` in `src/lib/haptics.ts`.
-- One more tab stop on the screens that have it. It comes before the heading that takes focus when
-  a screen opens, so the first Tab still goes to the content.
+- One more tab stop on the screens that have it. Beside a heading or a suggestion it comes first in
+  the page, though drawn on the right, so the first Tab from the heading still goes to the content.
+  Where it is part of the content (Saved, Soothe's two choices, the stream in Release) it comes in
+  reading order.

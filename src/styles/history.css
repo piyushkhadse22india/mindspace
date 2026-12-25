@@ -189,7 +189,7 @@
   min-width: 0;
 }
 
-.thought-text {
+.thought-item .thought-text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

@@ -63,7 +63,7 @@ waits for the next visit to Unload, so a backlog never arrives as a queue. Shown
 - **Design:**
   - When the app opens on or after a plan's time, the Unload screen shows one quiet card: "You planned
     to come back to: …".
-  - The card offers three choices: **Done**, **New time** and **Let it rest**.
+  - The card offers three choices: **Done**, **New time** and **Let it rest** (reworded after review: "It's done", "Not yet", "Let it rest").
   - At most one card shows at a time. It has no count or badge, and it disappears once handled.
 - **Fit:** It finishes the loop the person started themselves. It isn't a push notification.
 - **Effort:** S, about 1 week.
