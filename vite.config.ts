@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
 import { offlinePlugin } from './src/pwa/buildPlugin';
+import { hostHeadersPlugin } from './src/pwa/hostHeaders';
 
 /**
  * Content Security Policy for the built app.
@@ -45,9 +46,15 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  // GitHub Pages serves the project at /mindspace/; dev and preview use the same path.
-  base: '/mindspace/',
-  plugins: [react(), contentSecurityPolicy(), offlinePlugin()],
+  // GitHub Pages serves the project at /mindspace/; dev and preview use the same path. On an origin
+  // of its own, build with MINDSPACE_BASE=/ (ADR 0015).
+  base: process.env.MINDSPACE_BASE ?? '/mindspace/',
+  plugins: [
+    react(),
+    contentSecurityPolicy(),
+    offlinePlugin(),
+    hostHeadersPlugin(CONTENT_SECURITY_POLICY),
+  ],
   build: {
     sourcemap: false,
     target: 'es2022',

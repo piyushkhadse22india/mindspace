@@ -105,6 +105,9 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
 
+  /* The page's top edge: under a phone's status bar when installed. */
+  --header-top: max(var(--space-3), env(safe-area-inset-top));
+
   /* Touch */
   --target-min: 44px;
   --target-comfy: 52px;
@@ -177,9 +180,8 @@ body {
   min-height: 100dvh;
   max-width: 720px;
   margin: 0 auto;
-  padding: max(var(--space-3), env(safe-area-inset-top))
-    max(var(--space), env(safe-area-inset-right)) max(var(--space-4), env(safe-area-inset-bottom))
-    max(var(--space), env(safe-area-inset-left));
+  padding: var(--header-top) max(var(--space), env(safe-area-inset-right))
+    max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space), env(safe-area-inset-left));
 }
 
 main {
@@ -250,7 +252,6 @@ p {
 }
 
 /* ---------- Header ---------- */
-/* No z-index: it would lift the glow, which lives in here, above the page's text (A11Y2-1). */
 .app-header {
   position: relative;
   display: flex;
@@ -258,6 +259,40 @@ p {
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 56px;
+}
+
+/*
+ * Help now stays in view while a long page scrolls (hazard H-02, SEC3-8). It sticks exactly where it
+ * already is, so nothing moves. Where the window is very short (a phone on its side, 400% zoom) it
+ * scrolls away instead: there it would cover too much of the page (WCAG 1.4.10).
+ */
+@media (min-height: 421px) {
+  html {
+    /* Room for it above whatever is scrolled to, such as the focused control (WCAG 2.4.11). */
+    scroll-padding-top: calc(var(--header-top) + 56px + var(--space-3));
+  }
+
+  .app-header.stays {
+    position: sticky;
+    top: var(--header-top);
+    z-index: 2;
+  }
+
+  /* Its ground, edge to edge, only once something is behind it. */
+  .app-header.stays::before {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    inset: 0 0 auto;
+    height: calc(var(--header-top) + 56px + var(--space-4));
+    background: linear-gradient(to bottom, var(--bg) calc(100% - var(--space-4)), transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .app-header.stays[data-scrolled]::before {
+    opacity: 1;
+  }
 }
 
 /* The wordmark: lower case, rounded, no logo tile (the app icon carries the mark). */

@@ -9,6 +9,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { CAPTURE_FLAG, CAPTURE_SHARED, SHARE_PATH } from '../domain/capture';
 import { MAX_DUMP_LENGTH } from '../domain/dump';
+import { HEADERS_FILE } from './hostHeaders';
 
 export const SW_FILE = 'sw.js';
 export const MANIFEST_FILE = 'manifest.webmanifest';
@@ -68,9 +69,9 @@ export async function listFiles(dir: string): Promise<string[]> {
     .sort();
 }
 
-/** Files the worker precaches: everything except itself and source maps. */
+/** Files the worker precaches: everything except itself, source maps and the host's own settings. */
 export function precacheList(files: readonly string[]): string[] {
-  return files.filter((f) => f !== SW_FILE && !f.endsWith('.map'));
+  return files.filter((f) => f !== SW_FILE && f !== HEADERS_FILE && !f.endsWith('.map'));
 }
 
 /** A version that changes whenever any precached file's content changes. */
