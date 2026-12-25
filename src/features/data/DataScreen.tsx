@@ -15,7 +15,7 @@ import { toDateTimeLocal } from '../../domain/plan';
 import { BackupError, MIN_PASSPHRASE_LENGTH, type BackupErrorCode } from '../../lib/backupCrypto';
 import { downloadTextFile } from '../../lib/download';
 import { loadHapticsPreference } from '../../lib/haptics';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import { ComfortSettings } from '../../components/ComfortSettings';
 import { AppLockSettings } from '../lock/AppLockSettings';
 import { useLockStatus } from '../lock/useLockStatus';
@@ -47,7 +47,7 @@ async function readComfort(): Promise<string> {
 
 /** App lock, backup, comfort and deleting everything, as rows that open (spec M4, ADR 0008, U10). */
 export function DataScreen() {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const lock = useLockStatus();
   const night = useLiveQuery(getNightSetting, []);
   const companionName = useLiveQuery(getCompanionName, []);

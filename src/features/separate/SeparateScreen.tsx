@@ -6,7 +6,7 @@ import { clearSeparateDraft, loadSeparateDraft, saveSeparateDraft } from '../../
 import { getDump, getThoughts, saveThoughts } from '../../data/thoughts';
 import { joinThoughts, MAX_THOUGHTS, splitAt, splitIntoThoughts } from '../../domain/split';
 import { needsSafetyCheck } from '../../domain/safety';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import '../../styles/separate.css';
 
 interface Card {
@@ -29,7 +29,7 @@ const toCards = (texts: string[]): Card[] => texts.map((text) => ({ key: nextKey
  * its tools appear only when the row is opened with Edit, one row at a time (UI upgrade, U7).
  */
 export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -80,6 +80,64 @@ for (const [name, answers, action, main] of [
   });
 }
 
+test('the main button is in the same place on Separate, Sort, a step and Saved', async ({
+  page,
+}) => {
+  const place = async (name: string) => {
+    const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+    if (!box) throw new Error(`${name}: not on screen`);
+    return Math.round(box.y + box.height);
+  };
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('textbox').fill(WORRY);
+  await page.getByRole('button', { name: 'Put it down' }).click();
+  const separate = await place('Looks right');
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Now', exact: true }).click();
+  await expect.poll(() => place('Act on it')).toBe(separate);
+  await page.getByRole('button', { name: 'Act on it' }).click();
+  await expect(page.locator('#respond-title')).toBeFocused();
+  await expect.poll(() => place('Act on it')).toBe(separate);
+  await page.getByRole('button', { name: 'Skip this step' }).click();
+  await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
+  await expect.poll(() => place('Done for now')).toBe(separate);
+});
+
+test('Saved fits a short phone: the question and both answers are on screen', async ({ page }) => {
+  await toStep(page, ['No', 'Manageable'], 'Release it');
+  await page.getByRole('button', { name: 'Skip this step' }).click();
+  await expect(page.getByText('Lighter than before?')).toBeInViewport();
+  for (const name of ['Yes', 'Not really', 'Done for now']) {
+    const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+    if (!box) throw new Error(`${name}: not on screen`);
+    const top = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent,
+      [box.x + box.width / 2, box.y + box.height / 2] as const,
+    );
+    expect(top, 'nothing covers it').toBe(name);
+  }
+});
+
+test('Help now opens at its top from any scrolled page', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.goto('./#data');
+  await page.getByRole('button', { name: /^Comfort/ }).click();
+  await scrollDown(page);
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollTop))
+    .toBeGreaterThan(40);
+  await page.evaluate(() => {
+    window.location.hash = '#help';
+  });
+  await expect(page.getByRole('heading', { name: /You don’t have to/ })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0);
+  await expect(page.getByRole('link', { name: 'Call 14416' })).toBeInViewport({ ratio: 1 });
+});
+
 test('with the keyboard open, the docked buttons never cover the field being typed in', async ({
   page,
 }) => {

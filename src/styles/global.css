@@ -331,26 +331,91 @@ p {
   min-width: 0;
 }
 
-/* Finishing buttons, docked in thumb reach (ActionDock). A direct child of .screen. */
+/*
+ * Finishing buttons, docked in thumb reach (ActionDock): the same place on every screen. A direct
+ * child of .screen. The dock has its own padding, so the page adds none under it.
+ */
+.screen:has(> .action-dock) {
+  padding-bottom: 0;
+}
+
 .action-dock {
+  /* The page's own space under it, so it rests where it sticks, above a phone's home bar. */
+  --under-dock: max(var(--space-4), env(safe-area-inset-bottom));
   position: sticky;
-  bottom: 0;
+  bottom: var(--under-dock);
   z-index: 1;
   display: grid;
   gap: var(--space-2);
   margin-top: auto;
   margin-inline: calc(-1 * var(--space));
-  padding: var(--space-5) var(--space) var(--space-3);
+  padding: var(--space-5) var(--space) 0;
+}
+
+/* Its ground is drawn on its own layer, so it can step aside when nothing is behind it. */
+.action-dock::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 calc(-1 * var(--under-dock));
   background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
+  pointer-events: none;
+}
+
+/* Wider than a phone, the ground ends inside the page: soft sides, not a box. */
+@media (min-width: 640px) {
+  .action-dock::before {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--space-5),
+      #000 calc(100% - var(--space-5)),
+      transparent
+    );
+  }
+}
+
+/* Where the browser can tell: the ground only shows while the page is scrolling behind the dock.
+   Otherwise the light carries on under the buttons. */
+@supports (container-type: scroll-state) {
+  .action-dock {
+    container-type: scroll-state;
+  }
+
+  .action-dock::before {
+    opacity: 0;
+    transition: opacity var(--duration-base) linear;
+  }
+
+  @container scroll-state(stuck: bottom) {
+    .action-dock::before {
+      opacity: 1;
+    }
+  }
 }
 
 .action-dock > .btn {
   width: 100%;
 }
 
+.action-dock > .btn:not(.link) {
+  min-height: 56px;
+  font-size: 18px;
+}
+
+/* A link under the main button needs no second gap: its 44 px target already gives it room. */
 .action-dock > .btn.link {
   width: auto;
   justify-self: center;
+  padding-inline: var(--space-3);
+}
+
+/* Very short windows (the keyboard is open, a phone on its side, 200% zoom): the dock scrolls
+   with the page, so it never covers the field being filled in (WCAG 1.4.10, 2.4.11). */
+@media (max-height: 520px) {
+  .action-dock {
+    position: relative;
+  }
 }
 
 /* The focused control is never hidden behind the dock (WCAG 2.4.11). */
@@ -1165,11 +1230,6 @@ p {
 
 .welcome-points svg.help {
   stroke: var(--help);
-}
-
-.welcome .action-dock .primary {
-  min-height: 56px;
-  font-size: 18px;
 }
 
 /* ---------- Help now (safety-critical layout: do not reduce prominence) ---------- */

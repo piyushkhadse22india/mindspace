@@ -8,7 +8,7 @@ import type { OutcomeSummary } from '../../data/thoughts';
 import { describeCameBack } from '../../domain/cameBack';
 import { OUTCOME_ORDER, type Outcome } from '../../domain/routing';
 import { withViewTransition } from '../../lib/motion';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import '../../styles/closed.css';
 
 interface Props {
@@ -40,7 +40,7 @@ export function ClosedScreen({ afterCrisis, ...props }: Props) {
  * Help now stays in the header, one tap away.
  */
 function PlainClose({ onAgain }: Pick<Props, 'onAgain'>) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   return (
     <section className="screen closed plain" aria-labelledby="closed-title">
       <h1 id="closed-title" ref={headingRef} tabIndex={-1}>

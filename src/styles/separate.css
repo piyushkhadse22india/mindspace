@@ -133,7 +133,3 @@
     margin-left: auto;
   }
 }
-
-.screen.separate .action-dock > .btn.primary {
-  min-height: 56px;
-}

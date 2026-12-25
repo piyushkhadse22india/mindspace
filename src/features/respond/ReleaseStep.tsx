@@ -86,7 +86,10 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
         )
       }
     >
-      <p className="calm">I&rsquo;m noticing the thought that&hellip;</p>
+      {/* It leads into the words on the leaf, so it goes when they do (its space stays). */}
+      <p className={stage === 'gone' ? 'calm lead gone' : 'calm lead'}>
+        I&rsquo;m noticing the thought that&hellip;
+      </p>
 
       <div className="stream" data-stage={stage}>
         <svg

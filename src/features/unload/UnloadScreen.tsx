@@ -12,7 +12,7 @@ import { appendDictated, type DictationError } from '../../lib/speech';
 import { Companion, type CompanionMood } from '../../components/Companion';
 import { SpeechBubble } from '../../components/SpeechBubble';
 import { TouchCompanion } from '../../components/TouchCompanion';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import { useDictation } from './useDictation';
 import { PlanCheckIn } from './PlanCheckIn';
 import { VoiceNotice } from './VoiceNotice';
@@ -49,7 +49,7 @@ export function UnloadScreen({
   quiet = false,
   checkInFrom = 0,
 }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const hintId = useId();
   const questionId = useId();
   const companionName = useLiveQuery(getCompanionName, []);

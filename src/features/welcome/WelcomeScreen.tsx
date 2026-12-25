@@ -3,7 +3,7 @@ import { ActionDock } from '../../components/ActionDock';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import { getCompanionName } from '../../data/settings';
 import { welcomeGreeting } from '../../domain/companion';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 
 interface Props {
   onStart: () => void;
@@ -14,7 +14,7 @@ interface Props {
  * never stand between a person and Help now, which stays in the header above it.
  */
 export function WelcomeScreen({ onStart }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const greeting = welcomeGreeting(useLiveQuery(getCompanionName, []) ?? null);
   return (
     <section className="screen welcome" aria-labelledby="welcome-title">

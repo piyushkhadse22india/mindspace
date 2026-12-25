@@ -11,92 +11,16 @@
 }
 
 /* ---------- One layout for Sort and every step ---------- */
-/* Title at the top, content in the space, finishing buttons docked in thumb reach. The dock has
-   its own padding, so the page adds none under it. */
+/* Title at the top, content in the space, finishing buttons docked (.action-dock, global.css). */
 .screen.sort,
 .screen.respond {
   gap: var(--space-4);
-  padding-bottom: 0;
-}
-
-/* The dock's ground is drawn on its own layer, so it can step aside when nothing is behind it. */
-.sort .action-dock,
-.respond .action-dock {
-  padding-bottom: 0;
-  background: none;
-}
-
-.sort .action-dock::before,
-.respond .action-dock::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 calc(-1 * max(var(--space-4), env(safe-area-inset-bottom)));
-  background: linear-gradient(to bottom, transparent, var(--bg) var(--space-5));
-  pointer-events: none;
-}
-
-/* Wider than a phone, the ground ends inside the page: soft sides, not a box. */
-@media (min-width: 640px) {
-  .sort .action-dock::before,
-  .respond .action-dock::before {
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 var(--space-5),
-      #000 calc(100% - var(--space-5)),
-      transparent
-    );
-  }
-}
-
-/* Where the browser can tell: the ground only shows while the page is scrolling behind the dock.
-   Otherwise the way out's light carries on under the buttons. */
-@supports (container-type: scroll-state) {
-  .sort .action-dock,
-  .respond .action-dock {
-    container-type: scroll-state;
-  }
-
-  .sort .action-dock::before,
-  .respond .action-dock::before {
-    opacity: 0;
-    transition: opacity var(--duration-base) linear;
-  }
-
-  @container scroll-state(stuck: bottom) {
-    .sort .action-dock::before,
-    .respond .action-dock::before {
-      opacity: 1;
-    }
-  }
-}
-
-.sort .action-dock > .btn:not(.link),
-.respond .action-dock > .btn:not(.link) {
-  min-height: 56px;
-  font-size: 18px;
-}
-
-/* A link under the main button needs no second gap: its 44 px target already gives it room. */
-.sort .action-dock > .btn.link,
-.respond .action-dock > .btn.link {
-  padding-inline: var(--space-3);
 }
 
 /* The buttons were just replaced: they wait a moment, so half a double tap can't press them
    (src/lib/useScreenStart.ts). The dock itself still takes the tap, not the page behind it. */
 .screen[data-dock-wait] .action-dock > * {
   pointer-events: none;
-}
-
-/* Very short windows (the keyboard is open, a phone on its side, 200% zoom): the dock scrolls
-   with the page, so it never covers the field being filled in (WCAG 1.4.10, 2.4.11). */
-@media (max-height: 520px) {
-  .sort .action-dock,
-  .respond .action-dock {
-    position: relative;
-  }
 }
 
 .step-head {
@@ -436,6 +360,15 @@
 
 .release .calm {
   margin: 0;
+}
+
+.release .lead {
+  transition: opacity var(--duration-slow) linear;
+}
+
+.release .lead.gone {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .stream {

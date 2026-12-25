@@ -15,7 +15,7 @@ import { describePlannedTime } from '../../domain/plan';
 import { OUTCOME_ORDER, OUTCOMES, type Outcome } from '../../domain/routing';
 import { entryNeedsSafetyCheck } from '../../domain/safety';
 import { matchesQuery, queryWords } from '../../domain/search';
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import { groupByDay } from './days';
 import '../../styles/utility.css';
 import '../../styles/history.css';
@@ -66,7 +66,7 @@ function focusById(id: string) {
 
 /** A plain record of what was put down, by day (spec M4, U9). No feed, no counts of unfinished things. */
 export function HistoryScreen({ onSort, onOpenData, onPutDown }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   const searchId = useId();
   const [query, setQuery] = useState('');
   // One status line for the whole screen, mounted before it has anything to say (WCAG 4.1.3).

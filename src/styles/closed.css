@@ -159,10 +159,6 @@
   outline: none;
 }
 
-.screen.closed .action-dock > .btn.primary {
-  min-height: 56px;
-}
-
 .closed-links {
   display: flex;
   flex-wrap: wrap;
@@ -172,6 +168,40 @@
 
 .closed-links .btn.link {
   text-align: center;
+}
+
+/* A short phone: smaller and closer together, so the question and both answers are on screen. */
+@media (max-height: 719px) {
+  .closed-body {
+    gap: var(--space-3);
+  }
+
+  .closed-pebble {
+    gap: var(--space-1);
+  }
+
+  .screen.closed .closed-pebble .companion {
+    width: 84px;
+    height: 81px;
+  }
+
+  .screen.closed .closed-words {
+    gap: 0;
+  }
+
+  .screen.closed .closed-words .calm {
+    font-size: var(--text-base);
+  }
+
+  .outcome-chip {
+    min-height: 32px;
+    padding: 0 var(--space-3);
+  }
+
+  .lighter-slot {
+    min-height: 92px;
+    padding-top: 0;
+  }
 }
 
 /* ---------- After the crisis route: plain words, no companion, no glow (UX-3) ---------- */

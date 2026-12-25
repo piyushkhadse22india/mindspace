@@ -1,4 +1,4 @@
-import { useFocusOnMount } from '../../lib/useFocusOnMount';
+import { useScreenStart } from '../../lib/useScreenStart';
 import '../../styles/utility.css';
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
  * Asking about suicide does not increase suicidal thoughts (see the research report).
  */
 export function SafetyCheckScreen({ onNeedsHelp, onSafe }: Props) {
-  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const headingRef = useScreenStart();
   return (
     <section className="screen safety" aria-labelledby="safety-title">
       <h1 id="safety-title" ref={headingRef} tabIndex={-1}>

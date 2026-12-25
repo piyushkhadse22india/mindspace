@@ -24,7 +24,7 @@ export function useDockWait(inScreen: RefObject<HTMLElement | null>, key: unknow
 }
 
 /**
- * Every new step, and every new part of one (`key`), starts at the top of the page with focus on
+ * Every screen, and every new part of one (`key`), starts at the top of the page with focus on
  * its heading (WCAG 2.4.3). Focus alone isn't enough: it scrolls only as far as it must, which
  * left Help now above the top edge.
  */
