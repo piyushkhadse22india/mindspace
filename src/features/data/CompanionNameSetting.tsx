@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { describedByError, FieldError } from '../../components/FieldError';
 import { TouchCompanion } from '../../components/TouchCompanion';
+import { useCompanionTouch } from '../../components/useCompanionTouch';
 import { clearCompanionName, getCompanionName, setCompanionName } from '../../data/settings';
 import { MAX_COMPANION_NAME_LENGTH, validateCompanionName } from '../../domain/companion';
 
@@ -13,10 +14,12 @@ const NAME_ERRORS = {
 type Status = { ok: boolean; text: string } | null;
 
 /**
- * What the "Your companion" row in Your data opens (roadmap F5). An optional name, used only when the companion
+ * What the "Your companion" row in Settings opens (roadmap F5). An optional name, used only when the companion
  * says hello and on the button around it; never on Help now, the safety check or the lock.
  */
-export function CompanionNameSetting() {
+export function CompanionNameSetting({ onPlay }: { onPlay?: () => void }) {
+  // "Off keeps it still" holds here too: then there is nothing to play with.
+  const touchable = useCompanionTouch();
   const inputId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -101,6 +104,11 @@ export function CompanionNameSetting() {
           letters).
         </p>
       </div>
+      {onPlay && touchable && (
+        <button type="button" className="btn" onClick={onPlay}>
+          Play and dress up
+        </button>
+      )}
       <form className="companion-name-form" onSubmit={(e) => void save(e)} noValidate>
         <label htmlFor={inputId} className="field-label">
           Companion’s name

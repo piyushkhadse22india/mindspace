@@ -22,9 +22,14 @@ import {
   type TouchPose,
   type TouchState,
 } from '../domain/companionTouch';
+import type { Wears } from '../domain/companionPlay';
 import { tap } from '../lib/haptics';
 import { Companion, type CompanionMood } from './Companion';
-import { resetCompanionTouchForTests, useCompanionTouch } from './useCompanionTouch';
+import {
+  resetCompanionTouchForTests,
+  useCompanionTouch,
+  useCompanionWears,
+} from './useCompanionTouch';
 
 export interface TouchCompanionProps {
   mood?: CompanionMood;
@@ -38,6 +43,8 @@ export interface TouchCompanionProps {
   listening?: boolean;
   /** The id of words about it that are on screen (HoldHint). */
   describedBy?: string;
+  /** Someone is playing with it: the screen may offer to play for a while (R28). */
+  onTouched?: () => void;
 }
 
 /** Shown under the companion where it can be held. */
@@ -59,16 +66,19 @@ const CLICK_FOLLOWS_MS = 700;
 
 // Announced once while Mindspace is open: pleasant the first time, noise after that.
 let announced = false;
+// The offer to play is news of its own, even when it has smiled before.
+let announcedPlay = false;
 
 /** Test helper: forgets what this visit has already said and read. */
 export function resetTouchCompanionForTests(): void {
   announced = false;
+  announcedPlay = false;
   resetCompanionTouchForTests();
 }
 
 /**
  * The companion where it can be touched (ADR 0014): a real button around the hidden drawing.
- * Switched off in Your data, it is a still drawing outside the tab order.
+ * Switched off in Settings, it is a still drawing outside the tab order.
  * Never use it on Help now, the safety check, the close after a crisis or the lock screen.
  */
 export function TouchCompanion({
@@ -76,13 +86,18 @@ export function TouchCompanion({
   listening = false,
   className,
   describedBy,
+  onTouched,
   ...drawing
 }: TouchCompanionProps) {
   const touchable = useCompanionTouch();
-  if (!touchable) return <Companion {...drawing} {...(className ? { className } : {})} />;
+  const wears = useCompanionWears();
+  if (!touchable)
+    return <Companion {...drawing} wears={wears} {...(className ? { className } : {})} />;
   return (
     <Pebble
       {...drawing}
+      wears={wears}
+      onTouched={onTouched}
       hold={hold}
       listening={listening}
       className={className ?? ''}
@@ -96,9 +111,11 @@ type PebbleProps = Pick<TouchCompanionProps, 'mood' | 'size' | 'halo'> & {
   listening: boolean;
   className: string;
   describedBy: string | undefined;
+  wears: Wears;
+  onTouched: (() => void) | undefined;
 };
 
-function Pebble({ hold, listening, className, describedBy, ...drawing }: PebbleProps) {
+function Pebble({ hold, listening, className, describedBy, onTouched, ...drawing }: PebbleProps) {
   const name = useLiveQuery(() => getCompanionName().catch(() => null), []) ?? null;
   const [view, setView] = useState(() => viewAt(UNTOUCHED, 0));
   const [said, setSaid] = useState('');
@@ -135,10 +152,13 @@ function Pebble({ hold, listening, className, describedBy, ...drawing }: PebbleP
     if (tapLanded(touch.current, next)) {
       // Settled, it stays quiet: tapping on is never rewarded.
       if (next.reaction?.kind !== 'settle') tap();
-      if (!announced) {
+      if (!announced || (onTouched && !announcedPlay)) {
         announced = true;
-        setSaid(`${name ?? 'Your companion'} smiles.`);
+        announcedPlay ||= onTouched !== undefined;
+        const smiles = `${name ?? 'Your companion'} smiles.`;
+        setSaid(onTouched ? `${smiles} You can play together.` : smiles);
       }
+      onTouched?.();
     }
     touch.current = next;
     const seen = viewAt(next, now, hold);

@@ -40,7 +40,7 @@ participant seems more distressed than at the start.
 
 - 45 minutes each, in person or on a video call with screen sharing from the participant's phone.
 - The participant uses **their own phone** and opens the live app link. Mindspace stores everything on
-  their device, so the team receives none of their data. At the end they can delete it from **Your data →
+  their device, so the team receives none of their data. At the end they can delete it from **Settings →
   Delete everything**.
 - One moderator, one note-taker. The note-taker never interrupts.
 - **Content:** participants may use real worries if they want, but the script invites everyday ones

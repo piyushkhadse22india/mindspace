@@ -258,7 +258,7 @@ describe('AppHeader', () => {
     expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
   });
 
-  it('shows where you are on Your data (QA-17)', () => {
+  it('shows where you are on Settings (QA-17)', () => {
     resetLockState('disabled');
     const { rerender } = render(<AppHeader route="data" onNavigate={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'History' })).toHaveAttribute('aria-current', 'true');

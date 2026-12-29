@@ -43,7 +43,7 @@ async function expectHelpReachable(page: Page, where: string) {
 }
 
 test.describe('Help now stays in view on a long page (H-02, SEC3-8)', () => {
-  test('at the bottom of History, Your data and the look-back', async ({ page }) => {
+  test('at the bottom of History, Settings and the look-back', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 640 });
     await begin(page);
     await seed(page, FORTNIGHT);

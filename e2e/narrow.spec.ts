@@ -49,6 +49,6 @@ test('Help now stays fully on screen at 320 px across the app', async ({ page })
   await expectHelpOnScreen(page, 'history');
 
   await page.goto('./#data');
-  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expectHelpOnScreen(page, 'your data');
 });

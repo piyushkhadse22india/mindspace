@@ -3,13 +3,13 @@ import { useId, useState } from 'react';
 import { getCompanionTouch, setCompanionTouch } from '../data/settings';
 import { loadHapticsPreference, setHapticsPreference, tap } from '../lib/haptics';
 
-/** What the "Touch and vibration" row in Your data opens: touching the companion (on by default) and vibration (off by default). */
+/** What the "Touch and vibration" row in Settings opens: touching the companion (on by default) and vibration (off by default). */
 export function ComfortSettings() {
   return (
     <>
       <Switch
         title="Touch the companion"
-        hint="It squishes and smiles when you tap or stroke it. Off keeps it still."
+        hint="It squishes and smiles when you tap or stroke it, and offers to play. Off keeps it still."
         read={getCompanionTouch}
         write={setCompanionTouch}
         fallback={true}

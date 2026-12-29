@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { at, begin, seed, type SeedEntry } from './seed';
 
-/** Worry time (PRD R26): set in Your data, offered in Plan, gone through on Unload. */
+/** Worry time (PRD R26): set in Settings, offered in Plan, gone through on Unload. */
 const SIX = { worryTime: 18 * 60 };
 const DUE: SeedEntry = {
   createdAt: at(16, 9),

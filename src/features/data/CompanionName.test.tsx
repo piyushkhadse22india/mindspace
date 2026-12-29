@@ -38,7 +38,7 @@ describe('companion name storage', () => {
   });
 });
 
-describe('Your data: Your companion', () => {
+describe('Settings: Your companion', () => {
   it('validates, saves and announces the result, then clears with focus kept', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);

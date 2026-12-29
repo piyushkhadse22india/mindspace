@@ -15,14 +15,14 @@
   flex: 1;
 }
 
-/* Its card in Your data: the face beside what it is for. */
+/* Its card in Settings: the face beside what it is for. */
 .companion-intro {
   display: flex;
   align-items: center;
   gap: var(--space-4);
 }
 
-/* Comfort in Your data: each switch with what it does, under its title. */
+/* Comfort in Settings: each switch with what it does, under its title. */
 .comfort-option .check {
   font-weight: var(--weight-heading);
 }

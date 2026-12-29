@@ -70,7 +70,7 @@ Other tokens:
 | `Companion`                        | `mood`, `size`, `animated`, `halo`                                                           | Always `aria-hidden`                                                                                                                                                                    |
 | `TouchCompanion`                   | `mood`, `size`, `halo`, `hold?`, `listening?`                                                | The companion as a real button that answers taps and strokes (ADR 0014); a still `Companion` when switched off                                                                          |
 | `ActionDock`                       | children                                                                                     | The buttons that finish a screen, at the bottom in thumb reach                                                                                                                          |
-| `ComfortSettings`                  | none                                                                                         | "Touch the companion" (on) and "Gentle vibration" (off), in Your data                                                                                                                   |
+| `ComfortSettings`                  | none                                                                                         | "Touch the companion" (on) and "Gentle vibration" (off), in Settings                                                                                                                    |
 | `SettingRow` (`src/features/data`) | `title`, `state?`, `danger?`                                                                 | One 56 px setting row that shows its state and opens in place                                                                                                                           |
 
 Utility classes: `.rise`, `.pop`, `.fade-in`, `.chip`, `.companion-row`, `.bubble-title`.
@@ -80,18 +80,24 @@ Utility classes: `.rise`, `.pop`, `.fade-in`, `.chip`, `.companion-row`, `.bubbl
 Moods: `idle` (open eyes, small smile), `happy` (bigger smile), `curious` (a soft open smile, one raised brow),
 `calm` (closed curved eyes), `sleepy` (closed eyes, a small "z").
 
-| Where                                                                                                         | Allowed                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Welcome, Unload, Separate, Sort, Act, Plan, Soothe, Release, Saved, History empty state, its row in Your data | Yes. Moods fit the moment: Sort suggestions use `happy` for Act, `curious` for Plan and `calm` for Soothe and Release |
-| Lock screen                                                                                                   | Only `sleepy`, never animated                                                                                         |
-| Help now, the safety check, anything about crisis, errors                                                     | **Never**                                                                                                             |
+| Where                                                                                                        | Allowed                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Welcome, Unload, Separate, Sort, Act, Plan, Soothe, Release, Saved, History empty state, its row in Settings | Yes. Moods fit the moment: Sort suggestions use `happy` for Act, `curious` for Plan and `calm` for Soothe and Release |
+| Lock screen                                                                                                  | Only `sleepy`, never animated                                                                                         |
+| Help now, the safety check, anything about crisis, errors                                                    | **Never**                                                                                                             |
 
 **Touching it (R22).** Everywhere in the first row it is a `TouchCompanion`, except the pebble that
 guides the breathing. After the safety question came up, Unload shows a still drawing. Holding it
 to breathe is offered on Saved and on History's empty state. The full behaviour is in
 [the UI spec](../product/specs/ui-upgrade.md) and [ADR 0014](../adr/0014-touchable-companion.md).
 
-**Its name (R21).** Optional, set in Your data. It appears only as a quiet `.bubble-greeting` line
+**Playing with it (R28).** It has a screen of its own, `#play`: pat, tickle, stretch, bubbles, and a leaf,
+flower, scarf or hat to wear. What it wears shows wherever it is drawn, except on the lock
+screen and on the quiet start after the safety question has come up. Offered in
+one line, "Play with me for a bit", after it is touched on Unload or Saved. See
+[ADR 0016](../adr/0016-play-with-the-companion.md).
+
+**Its name (R21).** Optional, set in Settings. It appears only as a quiet `.bubble-greeting` line
 above the heading on Welcome ("Hi, I'm Pebble.") and Unload ("Hey, it's Pebble." by day, "Pebble's
 here." at night), and never where the companion itself is not allowed, nor on the lock screen.
 
@@ -110,7 +116,7 @@ here." at night), and never where the companion itself is not allowed, nor on th
 ## Haptics
 
 `src/lib/haptics.ts`: `tap()` vibrates for 8 ms, only when "Gentle vibration" is on. It's off by
-default and turned on under Touch and vibration in Your data. Tiles call it when an answer is chosen, the
+default and turned on under Touch and vibration in Settings. Tiles call it when an answer is chosen, the
 companion when it is tapped, and each in-breath while it is held (14 ms).
 
 ## Screen map for the next engineers
@@ -126,6 +132,6 @@ companion when it is tapped, and each in-breath while it is held (14 ms).
 | Soothe                                   | Two screens: feeling chips, then two equal cards with a small picture (Breathe for a minute, Notice what's around you). Breathing: a 200 px companion inside a ring that fills over the minute. Grounding: a large mint number, tap-to-count dots, companion `calm`                                                                    |
 | Release                                  | The leaf on a night stream that runs on behind the docked button; the companion on a rock watches the leaf, then closes its eyes (`calm`) as "Off it goes." appears                                                                                                                                                                    |
 | History                                  | Entries as raised cards; outcome shown as a small coloured chip; empty state with companion `idle`                                                                                                                                                                                                                                     |
-| Your data                                | Sections as raised cards; inputs inset; danger button muted rose (`--danger`) with ledge, never Help-now coral                                                                                                                                                                                                                         |
+| Settings                                 | Sections as raised cards; inputs inset; danger button muted rose (`--danger`) with ledge, never Help-now coral                                                                                                                                                                                                                         |
 | Help now, safety plan form, safety check | Plain, no companion and no glow; keep current layout and wording (safety-critical)                                                                                                                                                                                                                                                     |
 | Lock screen                              | Companion `sleepy` (static); passcode field inset; Help now reachable                                                                                                                                                                                                                                                                  |

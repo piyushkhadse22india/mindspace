@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { Wears } from '../domain/companionPlay';
 import type { TouchFace } from '../domain/companionTouch';
 import '../styles/companion.css';
 
@@ -8,7 +9,7 @@ import '../styles/companion.css';
  * is wrapped in a button: use TouchCompanion there (ADR 0014).
  *
  * Where it may appear: Welcome, Unload, Separate, Sort, the four ways out, Saved, History, and its
- * own card in Your data. Never on Help now, the safety check or anything about a crisis
+ * own card in Settings. Never on Help now, the safety check or anything about a crisis
  * (docs/design/direction-d.md). On the lock screen, only the 'sleepy' mood.
  */
 export type CompanionMood = 'idle' | 'happy' | 'curious' | 'calm' | 'sleepy';
@@ -26,6 +27,8 @@ interface Props {
   face?: TouchFace;
   /** Looks down at the words being written. */
   lookingDown?: boolean;
+  /** What the person dressed it in (R28). */
+  wears?: Wears;
 }
 
 const INK = '#1a1420';
@@ -91,6 +94,60 @@ function Eyes({ mood, touchable }: { mood: CompanionMood; touchable: boolean }) 
   );
 }
 
+/** Drawn on the body, so it squashes and stretches along. */
+function Worn({ wears }: { wears: Wears }) {
+  switch (wears) {
+    case 'none':
+      return null;
+    case 'leaf':
+      return (
+        <g className="companion-worn">
+          <path
+            d="M50 11q0-6 1-9"
+            fill="none"
+            stroke="#3f8f63"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <path d="M51 3c2-11 11-16 23-14-1 11-11 17-23 14z" fill="#7fcf9a" />
+          <path d="M51 4c-3-8-10-11-18-9 1 8 9 12 18 9z" fill="#5fb583" />
+        </g>
+      );
+    case 'flower':
+      return (
+        <g className="companion-worn">
+          {[0, 72, 144, 216, 288].map((turn) => (
+            <ellipse
+              key={turn}
+              cx="25"
+              cy="10.5"
+              rx="4.6"
+              ry="6"
+              fill="#ffe3ee"
+              transform={`rotate(${String(turn)} 25 18)`}
+            />
+          ))}
+          <circle cx="25" cy="18" r="4" fill="#e8912d" />
+        </g>
+      );
+    case 'scarf':
+      return (
+        <g className="companion-worn">
+          <path d="M64 74l11-3 4 17q-5 3-11 2z" fill="#3f7f98" />
+          <path d="M14.5 66c17 10 51 10 70-1l-4 9c-17 10-45 10-61 1z" fill="#5b9db5" />
+        </g>
+      );
+    case 'hat':
+      return (
+        <g className="companion-worn">
+          <path d="M23 22C25 5 37-3 50-3s25 8 27 24c-16-7-38-7-54 1z" fill="#7c8fcb" />
+          <path d="M19.5 22c18-9 43-9 61-1l1 8c-19-8-44-8-63 1z" fill="#aab8e6" />
+          <circle cx="50" cy="-4" r="6.5" fill="#dfe6fb" />
+        </g>
+      );
+  }
+}
+
 export function Companion({
   mood = 'idle',
   size = 96,
@@ -99,6 +156,7 @@ export function Companion({
   className,
   face,
   lookingDown = false,
+  wears = 'none',
 }: Props) {
   const glowId = useId();
   const touchable = face !== undefined;
@@ -170,8 +228,10 @@ export function Companion({
                 />
               )}
             </g>
+            <Worn wears={wears} />
             {mood === 'sleepy' && (
               <path
+                transform={wears === 'hat' ? 'translate(8 -8)' : undefined}
                 d="M76 14h8l-8 9h8"
                 fill="none"
                 stroke="#ffe6bf"

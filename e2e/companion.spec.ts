@@ -109,7 +109,7 @@ test('by keyboard: a visible ring, Enter and Space both say hello', async ({ pag
 
 test('many quick taps settle it instead of exciting it', async ({ page, hasTouch }) => {
   await start(page);
-  for (let i = 0; i < 5; i++) await touch(pebble(page), hasTouch);
+  for (let i = 0; i < 8; i++) await touch(pebble(page), hasTouch);
   await expect(pebble(page)).toHaveAttribute('data-settled', 'true');
   await expect(face(page)).toHaveAttribute('data-face', 'closed');
   await expect(pebble(page)).toHaveAttribute('data-pose', 'rest');
@@ -190,7 +190,7 @@ test('reduced motion: the face and the glow answer, and nothing moves', async ({
   expect(await glow()).toBeCloseTo(0.9);
 });
 
-test('Your data: name it, or switch touching off for a still drawing', async ({
+test('Settings: name it, or switch touching off for a still drawing', async ({
   page,
   hasTouch,
 }) => {
@@ -233,7 +233,7 @@ test('Saved: press and hold breathes with you, and letting go ends it', async ({
   await start(page);
   await page.getByRole('textbox').fill('A long day.');
   await page.getByRole('button', { name: 'Put it down' }).click();
-  await page.getByRole('button', { name: 'Just save it' }).click();
+  await page.getByRole('button', { name: 'Save without sorting' }).click();
   await expect(page.getByText('Rest a finger on me to breathe together.')).toBeVisible();
   // While one screen turns into the next, the browser shows pictures of them that take no touches.
   await page.waitForFunction(() =>

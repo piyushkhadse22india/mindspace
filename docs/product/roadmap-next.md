@@ -297,3 +297,7 @@ Status (2026-12-25): the "Next" list is built in score order: F10 (R24), F8 (R25
 so being late doesn't mean missing it; and the look-back leaves out "Not really" answers and entries
 with crisis words, so a hard week never reads as a failure. F6 Hindi still waits for a native speaker
 and a clinician to review the crisis wording. F11 to F14 are not planned.
+
+Status (2026-12-29): outside this list, at the owner's request: a place to play with the companion (R28,
+[ADR 0016](../adr/0016-play-with-the-companion.md)) and a clearer first run (R29,
+[review](../design/first-user-review.md)).

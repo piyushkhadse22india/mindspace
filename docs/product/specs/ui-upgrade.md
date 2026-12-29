@@ -24,22 +24,22 @@ The scores are one product manager's judgement, not measurements. Testing with r
 
 ### The companion
 
-| Rank | Idea                                                                | Idea from               | Relief | Safety | Ease | Delight | Access | Evidence | Effort | **Score** | Decision |
-| ---: | ------------------------------------------------------------------- | ----------------------- | -----: | -----: | ---: | ------: | -----: | -------: | -----: | --------: | -------- |
-|    1 | Squish hello: a tap squashes it, it springs back and smiles (C1)    | Finch, Not Boring       |      3 |      5 |    5 |       5 |      5 |        2 |      5 |    **87** | Build    |
-|    2 | Settles with you: many quick taps make it calmer, not livelier (C3) | Reverse of fidget apps  |      4 |      5 |    4 |       3 |      5 |        2 |      5 |    **83** | Build    |
-|    3 | Press and hold: it breathes with you, in 4 s, out 6 s (C5)          | Apple Watch, Headspace  |      5 |      4 |    4 |       4 |      4 |        4 |      3 |    **83** | Build    |
-|    4 | A small fixed set of reactions: smile, slow blink, lean, hop (C2)   | Duolingo                |      3 |      4 |    5 |       5 |      5 |        1 |      5 |    **82** | Build    |
-|    5 | Watches the leaf float away on Release (C10)                        | Headspace scenes        |      3 |      5 |    4 |       4 |      5 |        1 |      5 |    **80** | Build    |
-|    6 | Listens: looks down at your words while you write (C7)              | Duolingo's Lily         |      3 |      4 |    5 |       4 |      5 |        1 |      5 |    **79** | Build    |
-|    7 | Stroke it: it closes its eyes and leans into your finger (C4)       | Finch, breathing robots |      3 |      5 |    4 |       5 |      4 |        2 |      3 |    **78** | Build    |
-|    8 | Tuck in at night: a sleepy smile, the glow dims as you hold (C11)   | Tamagotchi lights-out   |      3 |      4 |    4 |       4 |      5 |        1 |      5 |    **76** | Build    |
-|    9 | A switch that makes it still (C13)                                  | How We Feel             |      3 |      5 |    4 |       2 |      5 |        3 |      5 |    **76** | Build    |
-|   10 | Nods as you put a thought down (C8)                                 | Not Boring              |      2 |      5 |    3 |       3 |      5 |        1 |      4 |    **67** | Not now  |
-|   11 | Glances at the box after a tap on Unload (C6)                       | Game characters         |      2 |      4 |    3 |       3 |      4 |        1 |      5 |    **63** | Not now  |
-|   12 | A different reaction for each way out (C9)                          | Duolingo                |      2 |      3 |    3 |       4 |      5 |        1 |      3 |    **60** | Not now  |
-|   13 | Dozes when nobody touches it (C12)                                  | Desktop pets            |      1 |      3 |    3 |       3 |      5 |        1 |      5 |    **56** | Not now  |
-|   14 | Drag to stretch it (C14)                                            | Fidget apps             |      2 |      2 |    3 |       4 |      2 |        2 |      3 |    **51** | No       |
+| Rank | Idea                                                                | Idea from               | Relief | Safety | Ease | Delight | Access | Evidence | Effort | **Score** | Decision                                       |
+| ---: | ------------------------------------------------------------------- | ----------------------- | -----: | -----: | ---: | ------: | -----: | -------: | -----: | --------: | ---------------------------------------------- |
+|    1 | Squish hello: a tap squashes it, it springs back and smiles (C1)    | Finch, Not Boring       |      3 |      5 |    5 |       5 |      5 |        2 |      5 |    **87** | Build                                          |
+|    2 | Settles with you: many quick taps make it calmer, not livelier (C3) | Reverse of fidget apps  |      4 |      5 |    4 |       3 |      5 |        2 |      5 |    **83** | Build                                          |
+|    3 | Press and hold: it breathes with you, in 4 s, out 6 s (C5)          | Apple Watch, Headspace  |      5 |      4 |    4 |       4 |      4 |        4 |      3 |    **83** | Build                                          |
+|    4 | A small fixed set of reactions: smile, slow blink, lean, hop (C2)   | Duolingo                |      3 |      4 |    5 |       5 |      5 |        1 |      5 |    **82** | Build                                          |
+|    5 | Watches the leaf float away on Release (C10)                        | Headspace scenes        |      3 |      5 |    4 |       4 |      5 |        1 |      5 |    **80** | Build                                          |
+|    6 | Listens: looks down at your words while you write (C7)              | Duolingo's Lily         |      3 |      4 |    5 |       4 |      5 |        1 |      5 |    **79** | Build                                          |
+|    7 | Stroke it: it closes its eyes and leans into your finger (C4)       | Finch, breathing robots |      3 |      5 |    4 |       5 |      4 |        2 |      3 |    **78** | Build                                          |
+|    8 | Tuck in at night: a sleepy smile, the glow dims as you hold (C11)   | Tamagotchi lights-out   |      3 |      4 |    4 |       4 |      5 |        1 |      5 |    **76** | Build                                          |
+|    9 | A switch that makes it still (C13)                                  | How We Feel             |      3 |      5 |    4 |       2 |      5 |        3 |      5 |    **76** | Build                                          |
+|   10 | Nods as you put a thought down (C8)                                 | Not Boring              |      2 |      5 |    3 |       3 |      5 |        1 |      4 |    **67** | Not now                                        |
+|   11 | Glances at the box after a tap on Unload (C6)                       | Game characters         |      2 |      4 |    3 |       3 |      4 |        1 |      5 |    **63** | Not now                                        |
+|   12 | A different reaction for each way out (C9)                          | Duolingo                |      2 |      3 |    3 |       4 |      5 |        1 |      3 |    **60** | Not now                                        |
+|   13 | Dozes when nobody touches it (C12)                                  | Desktop pets            |      1 |      3 |    3 |       3 |      5 |        1 |      5 |    **56** | Not now                                        |
+|   14 | Drag to stretch it (C14)                                            | Fidget apps             |      2 |      2 |    3 |       4 |      2 |        2 |      3 |    **51** | No, then built with a button in R28 (ADR 0016) |
 
 ### The whole app
 
@@ -84,7 +84,7 @@ Sources are listed in docs/product/competitive-benchmark.md.
 | --------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------ |
 | Tap                                           | Squashes and springs back, eyes smile, glow lifts                                      | 90 ms down, 320 ms back, settled by 900 ms |
 | Tap again                                     | The next of four: smile, slow blink, a lean, a small hop. Always the same order        | up to 700 ms                               |
-| Five taps in 4 s                              | Settles: eyes close contentedly, movement drops to a third, for 10 s                   | 400 ms                                     |
+| Eight taps in 4 s (five until ADR 0016)       | Settles: eyes close contentedly, movement drops to a third, for 4 s (was 10 s)         | 400 ms                                     |
 | Stroke sideways                               | After 24 px it closes its eyes and leans at most 4° towards the finger; the glow warms | opens 800 ms after the finger lifts        |
 | Press and hold (Saved, History's empty state) | Breathes with you while held: grows 4 s, shrinks 6 s, at most 60 s                     | returns in 400 ms                          |
 | Someone is writing                            | Looks down at the words                                                                | 200 ms                                     |

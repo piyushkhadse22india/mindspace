@@ -1,6 +1,6 @@
 # 0014: A companion you can touch, built as a real button
 
-Date: 2026-12-25 · Status: Accepted
+Date: 2026-12-25 · Status: Accepted; settling changed and play added by [0016](0016-play-with-the-companion.md)
 
 ## Context
 

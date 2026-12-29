@@ -1,5 +1,5 @@
 /*
- * Direction D: utility and safety screens (Your data, Help now, safety plan,
+ * Direction D: utility and safety screens (Settings, Help now, safety plan,
  * safety check, lock screen, update prompt). Foundation tokens only; see docs/design/direction-d.md.
  *
  * main.tsx imports global.css after the app's modules, so these rules are scoped to their
@@ -41,7 +41,7 @@
   box-shadow: 0 var(--ledge-size) 0 var(--danger-ledge);
 }
 
-/* ---------- Your data: calm groups of rows that open in place ---------- */
+/* ---------- Settings: calm groups of rows that open in place ---------- */
 .screen.data {
   gap: var(--space-5);
 }

@@ -124,7 +124,7 @@ test('buttons stand out from the card they sit on', async ({ page }) => {
   expect(await hiddenControls(page)).toEqual([]);
 
   await page.goto('./#data');
-  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   for (const row of await page.locator('.setting-toggle').all()) await row.click();
   await expect(page.getByRole('button', { name: 'Yes, delete everything' })).toBeVisible();
   expect(await hiddenControls(page)).toEqual([]);

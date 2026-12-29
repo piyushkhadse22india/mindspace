@@ -158,7 +158,7 @@ describe('History', () => {
   });
 });
 
-describe('Your data', () => {
+describe('Settings', () => {
   function stubDownloads() {
     const files: Blob[] = [];
     vi.stubGlobal('URL', {
@@ -176,8 +176,8 @@ describe('Your data', () => {
   async function openData(user: ReturnType<typeof userEvent.setup>, ...rows: RegExp[]) {
     render(<App />);
     await user.click(screen.getByRole('button', { name: 'History' }));
-    await user.click(screen.getByRole('button', { name: /Your data/ }));
-    expect(screen.getByRole('heading', { name: 'Your data' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: /Settings/ }));
+    expect(screen.getByRole('heading', { name: 'Settings' })).toHaveFocus();
     for (const name of rows) await user.click(screen.getByRole('button', { name }));
   }
 

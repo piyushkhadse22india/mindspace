@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Companion } from '../../components/Companion';
+import { useCompanionWears } from '../../components/useCompanionTouch';
 import {
   breathingProgress,
   breathingProgressByBreath,
@@ -25,6 +26,7 @@ interface Props {
  */
 export function Breathing({ error, onMinute, onContinue, onStop }: Props) {
   const elapsed = useElapsed();
+  const wears = useCompanionWears();
   const { phase } = breathingState(elapsed);
   const done = phase === 'done';
   const byBreath = breathingProgressByBreath(elapsed);
@@ -80,7 +82,7 @@ export function Breathing({ error, onMinute, onContinue, onStop }: Props) {
           </svg>
         </div>
         <div className={`breath-companion ${phase}`} aria-hidden="true">
-          <Companion mood="calm" size={200} halo={false} />
+          <Companion mood="calm" size={200} halo={false} wears={wears} />
         </div>
       </div>
       <p className="breath-cue" aria-live="polite">

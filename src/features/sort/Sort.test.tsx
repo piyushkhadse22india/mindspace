@@ -28,6 +28,7 @@ function Harness({ dumpId, onSorted }: { dumpId: number; onSorted: () => void })
         );
       }}
       onSorted={onSorted}
+      onLeave={vi.fn()}
       onGone={vi.fn()}
     />
   );
@@ -174,7 +175,11 @@ describe('Sort: suggestion and choices', () => {
     await user.click(screen.getByRole('radio', { name: 'No' }));
     await user.click(screen.getByRole('radio', { name: 'Strong' }));
     const buttons = [...document.querySelectorAll('.action-dock button')];
-    expect(buttons.map((b) => b.textContent)).toEqual(['Soothe first', 'Choose another way']);
+    expect(buttons.map((b) => b.textContent)).toEqual([
+      'Soothe first',
+      'Choose another way',
+      'Finish later',
+    ]);
     expect(buttons[0]).toHaveClass('primary');
     expect(buttons[1]).toHaveClass('link');
   });
@@ -323,6 +328,7 @@ describe('Sort and an entry changed in History', () => {
       dumpId,
       onBack: vi.fn(),
       onSorted: vi.fn(),
+      onLeave: vi.fn(),
       onGone: vi.fn(),
     };
     function Remembering() {

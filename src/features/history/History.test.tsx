@@ -88,19 +88,19 @@ describe('History: Soothe details', () => {
 });
 
 describe('History: top actions (UX-10)', () => {
-  it('offers a clear way to put something down and to Your data', async () => {
+  it('offers a clear way to put something down and to Settings', async () => {
     const user = userEvent.setup();
     await seed();
     const { onPutDown, onOpenData } = renderHistory();
     await screen.findByRole('heading', { name: 'Today' });
     await user.click(await screen.findByRole('button', { name: 'Put something down' }));
     expect(onPutDown).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole('button', { name: /^Your data/ }));
+    await user.click(screen.getByRole('button', { name: /^Settings/ }));
     expect(onOpenData).toHaveBeenCalledOnce();
     // Both sit above the list, right under the title.
     const title = screen.getByRole('heading', { name: 'History', level: 1 });
     const today = screen.getByRole('heading', { name: 'Today' });
-    const data = screen.getByRole('button', { name: /^Your data/ });
+    const data = screen.getByRole('button', { name: /^Settings/ });
     expect(title.compareDocumentPosition(data) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(data.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

@@ -15,6 +15,7 @@ Target: **WCAG 2.2 level AA**, plus extra care for cognitive load because our us
   thumb reach.
 - The companion is a real button with a name; nothing it does is needed to use the app, and it can be
   switched off (ADR 0014).
+- The companion can be stretched by dragging; a Stretch button does the same (ADR 0016).
 - No drag-only interactions (2.5.7); help is in the same place on every screen (3.2.6).
 - Dark by default, with an optional light theme (R27) for people who read dark text on light more easily.
 - Help now stays in view while a page scrolls, and never covers what has focus (2.4.11).

@@ -96,7 +96,7 @@ test('the last words survive an immediate reload (QA-3)', async ({ page }) => {
 test('saved words never come back into the box (UX-1)', async ({ page }) => {
   for (const text of ['First entry here.', 'Words I already saved.']) {
     await putDown(page, text);
-    await page.getByRole('button', { name: 'Just save it' }).click();
+    await page.getByRole('button', { name: 'Save without sorting' }).click();
     await page.getByRole('button', { name: 'Put something else down' }).click();
   }
   await page.waitForTimeout(700);

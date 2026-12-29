@@ -49,7 +49,7 @@ for (const [width, height] of [
         await doubleTap(page, button(page, 'Put it down'), gap);
         await expect(heading(page, 'Can I check something?')).toBeVisible();
         await button(page, 'No, I’m safe right now').click();
-        await button(page, 'Just save it').click();
+        await button(page, 'Save without sorting').click();
         await button(page, 'Put something else down').click();
       }
 
@@ -82,12 +82,14 @@ for (const [width, height] of [
   });
 }
 
-test('words typed on Separate get the question before "Just save it" closes', async ({ page }) => {
+test('words typed on Separate get the question before "Save without sorting" closes', async ({
+  page,
+}) => {
   await write(page, 'A long day.');
   await button(page, 'Put it down').click();
   await button(page, 'Edit thought 1').click();
   await page.getByRole('textbox').fill(CRISIS);
-  await button(page, 'Just save it').click();
+  await button(page, 'Save without sorting').click();
   await expect(heading(page, 'Can I check something?')).toBeVisible();
   await button(page, 'No, I’m safe right now').click();
   await expect(heading(page, 'Saved.')).toBeVisible();

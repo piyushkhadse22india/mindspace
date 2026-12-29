@@ -153,7 +153,7 @@
 /*
  * ---------- Tokens: light, "Morning" (PRD R27) ----------
  * The same room with the curtains open: a pale morning ground, white cards on a soft ledge, night
- * blue for words. Chosen in Your data; never in night hours (src/lib/appearance.ts, App.tsx).
+ * blue for words. Chosen in Settings; never in night hours (src/lib/appearance.ts, App.tsx).
  */
 html.light:not(.night) {
   color-scheme: light;
@@ -1362,6 +1362,39 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
   justify-content: center;
   gap: var(--space-5);
   text-align: center;
+}
+
+.welcome-companion {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.welcome-companion .fine,
+.dock-note {
+  margin: 0;
+}
+
+.dock-note {
+  text-align: center;
+}
+
+/* Two small ways out under the main button, side by side when there is room. */
+.dock-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-4);
+}
+
+.btn.link.play-invite {
+  align-self: center;
+  padding-inline: 0;
+  color: var(--amber-ink);
+}
+
+.btn.link.play-invite:hover {
+  color: var(--ink);
 }
 
 .welcome h1 {

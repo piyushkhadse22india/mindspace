@@ -99,8 +99,8 @@ test('the usual corner light never costs a word either', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
     await expectReadable(page, `History at ${String(width)}`);
     await page.goto('./#data');
-    await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
-    await expectReadable(page, `Your data at ${String(width)}`);
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+    await expectReadable(page, `Settings at ${String(width)}`);
   }
   await page.goto('./#');
   await page.getByRole('textbox').fill('A worry about next week. Another about today.');

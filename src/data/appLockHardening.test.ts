@@ -306,7 +306,7 @@ describe('erasing and the safety plan (QA-6)', () => {
     expect(await db.dumps.count()).toBe(0);
   });
 
-  it('Delete everything on Your data (unlocked) removes the safety plan too', async () => {
+  it('Delete everything on Settings (unlocked) removes the safety plan too', async () => {
     await saveSafetyPlan(PLAN);
     await enableAppLock(PASS, db, ITER);
     await deleteEverything();

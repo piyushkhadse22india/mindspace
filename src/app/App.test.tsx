@@ -95,7 +95,7 @@ describe('App: unload flow', () => {
     render(<App />);
     await user.type(await screen.findByRole('textbox'), 'Exam results come out on Friday.');
     await user.click(screen.getByRole('button', { name: 'Put it down' }));
-    await user.click(await screen.findByRole('button', { name: 'Just save it' }));
+    await user.click(await screen.findByRole('button', { name: 'Save without sorting' }));
     expect(await screen.findByRole('heading', { name: 'Saved.' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'What you did' })).toBeNull();
     // Only a completed sort asks the question.

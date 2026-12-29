@@ -14,9 +14,9 @@ export const PRESS_MS = 90;
 export const REACT_MS = 810;
 /** How long the eyes stay shut in the slow blink. */
 export const BLINK_SHUT_MS = 420;
-export const SETTLE_TAPS = 5;
+export const SETTLE_TAPS = 8;
 export const SETTLE_WINDOW_MS = 4_000;
-export const SETTLED_MS = 10_000;
+export const SETTLED_MS = 4_000;
 export const STROKE_PX = 24;
 export const MAX_LEAN_DEG = 4;
 /** After a stroke ends, how long the eyes stay closed. */

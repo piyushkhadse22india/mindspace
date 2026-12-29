@@ -13,6 +13,7 @@ import { DataScreen } from '../features/data/DataScreen';
 import { HelpScreen } from '../features/help/HelpScreen';
 import { HistoryScreen } from '../features/history/HistoryScreen';
 import { LookBackScreen } from '../features/lookback/LookBackScreen';
+import { PlayScreen } from '../features/play/PlayScreen';
 import { SafetyCheckScreen } from '../features/safety/SafetyCheckScreen';
 import { SeparateScreen } from '../features/separate/SeparateScreen';
 import { SortScreen } from '../features/sort/SortScreen';
@@ -37,10 +38,25 @@ import { useFlowHistory } from './useFlowHistory';
 import { useRoute, type Route } from './useRoute';
 
 const CLOCK_TICK_MS = 60_000;
+/** Marks the play screen's place in the browser's history when a screen of ours opened it. */
+const OPENED_HERE = { openedHere: true };
 
 export function App() {
   const [flow, rawDispatch] = useReducer(flowReducer, initialFlow);
-  const { route, navigate: rawNavigate } = useRoute();
+  // Once the safety question has come up, the start of the app stays quiet (UX2-1). In memory only:
+  // that it came up is never stored.
+  const [quiet, setQuiet] = useState(false);
+  if (flow.screen === 'safety-check' && !quiet) setQuiet(true);
+  const { route: asked, navigate: rawNavigate } = useRoute();
+  // `undefined` until looked up.
+  const [unsorted, setUnsorted] = useState<UnsortedDump | null | undefined>(undefined);
+  // No playing after that either, nor while an entry still has the question to come (H-29).
+  const noPlay = quiet || unsorted?.needsSafetyCheck === true;
+  const route = asked === 'play' && noPlay ? 'flow' : asked;
+  useEffect(() => {
+    // Not left in the address either: a reload would open it again, over the question.
+    if (asked === 'play' && noPlay) rawNavigate('flow');
+  }, [asked, noPlay, rawNavigate]);
   const current = useRef({ flow, route });
   useLayoutEffect(() => {
     current.current = { flow, route };
@@ -72,16 +88,21 @@ export function App() {
     },
     [rawNavigate],
   );
-  const [unsorted, setUnsorted] = useState<UnsortedDump | null>(null);
+  const play = noPlay
+    ? {}
+    : {
+        onPlay: () => {
+          withViewTransition(() => {
+            rawNavigate('play');
+            window.history.replaceState(OPENED_HERE, '');
+          });
+        },
+      };
   const nightSetting = useLiveQuery(getNightSetting, []);
   const worryTime = useLiveQuery(getWorryTime, []) ?? null;
   const welcomed = useLiveQuery(hasBeenWelcomed, []);
   const [clock, setClock] = useState(() => new Date());
   const lockStatus = useLockStatus();
-  // Once the safety question has come up, the start of the app stays quiet (UX2-1). In memory only:
-  // that it came up is never stored.
-  const [quiet, setQuiet] = useState(false);
-  if (flow.screen === 'safety-check' && !quiet) setQuiet(true);
   // When a session was last closed: no plan card straight after "You don't need to hold this".
   const [closedAt, setClosedAt] = useState<number | null>(null);
 
@@ -129,16 +150,20 @@ export function App() {
     showLight(light);
   }, [light]);
 
-  // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen.
+  // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen. Playing asks too:
+  // whether the safety question is still to come.
   useEffect(() => {
-    if (flow.screen !== 'unload' || route !== 'flow') return;
+    const onUnload = flow.screen === 'unload' && route === 'flow';
+    if (!onUnload && route !== 'play') return;
     let cancelled = false;
-    pruneSeparateDraft().catch(() => undefined);
+    if (onUnload) pruneSeparateDraft().catch(() => undefined);
     findUnsortedDump()
       .then((found) => {
         if (!cancelled) setUnsorted(found);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setUnsorted((before) => before ?? null);
+      });
     return () => {
       cancelled = true;
     };
@@ -170,7 +195,7 @@ export function App() {
   const gated = route !== 'help' && lockStatus !== 'disabled' && lockStatus !== 'unlocked';
 
   // The browser's Back steps back through a session instead of leaving the app (UX-2).
-  useFlowHistory(!gated && welcomed === true && isInSession(flow), route, back);
+  useFlowHistory(!gated && welcomed === true && isInSession(flow), asked, back);
 
   let screen;
   if (gated) {
@@ -241,12 +266,28 @@ export function App() {
       case 'data':
         screen = (
           <DataScreen
+            {...play}
             onErased={() => {
               // Whatever was open behind this screen is gone too.
               rawDispatch({ type: 'start-again' });
             }}
           />
         );
+        break;
+      case 'play':
+        screen =
+          unsorted === undefined ? (
+            <section className="screen" aria-busy="true" />
+          ) : (
+            <PlayScreen
+              night={night}
+              onDone={() => {
+                // The same as Back, so no visit to it stays behind. Opened by its address: the start.
+                if (window.history.state === null) navigate('flow');
+                else window.history.back();
+              }}
+            />
+          );
         break;
       case 'flow':
         // First open: a short welcome (Help now stays in the header). Nothing while we check.
@@ -267,6 +308,7 @@ export function App() {
               <UnloadScreen
                 night={night}
                 quiet={quiet}
+                {...(night ? {} : play)}
                 checkInFrom={closedAt === null ? 0 : closedAt + OFFER_AGAIN_AFTER_MS}
                 worryTime={worryTime}
                 worryTimeNow={isWorryTimeNow(worryTime, clock)}
@@ -339,6 +381,13 @@ export function App() {
                 onPlace={onPlace}
                 onMove={onMove}
                 onBack={back}
+                onLeave={() => {
+                  dispatch({
+                    type: 'saved-without-sorting',
+                    dumpId: flow.dumpId,
+                    needsSafetyCheck: false,
+                  });
+                }}
                 onSorted={onSorted}
                 onGone={() => {
                   dispatch({ type: 'start-again' });
@@ -351,6 +400,7 @@ export function App() {
             screen = (
               <ClosedScreen
                 summary={flow.summary}
+                {...(night ? {} : play)}
                 afterCrisis={flow.afterCrisis === true}
                 onAgain={() => {
                   setClosedAt(Date.now());
