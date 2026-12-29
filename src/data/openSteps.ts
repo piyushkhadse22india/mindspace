@@ -1,4 +1,5 @@
 import { entryNeedsSafetyCheck } from '../domain/safety';
+import { ownStep } from '../domain/step';
 import { openDump, openThought } from './appLock';
 import { db, type MindspaceDB } from './db';
 
@@ -27,11 +28,12 @@ export async function getOpenSteps(
   ]);
   if (entryNeedsSafetyCheck(dump, thoughts)) return [];
   return thoughts
-    .flatMap((t) =>
-      t.id !== undefined && t.outcome === 'act' && t.step && !t.stepDone
-        ? [{ thoughtId: t.id, words: t.step }]
-        : [],
-    )
+    .flatMap((t) => {
+      const { words, done } = ownStep(t);
+      return t.id !== undefined && t.outcome === 'act' && words && !done
+        ? [{ thoughtId: t.id, words }]
+        : [];
+    })
     .slice(0, MOST_OPEN_STEPS);
 }
 
@@ -45,7 +47,7 @@ export async function markStepDone(
   const changed = await database.thoughts
     .where('id')
     .equals(thoughtId)
-    .filter((t) => t.outcome === 'act' && t.step !== null)
+    .filter((t) => t.outcome === 'act' && ownStep(t).words !== null)
     .modify({ stepDone: done, updatedAt: now() });
   if (changed === 0) throw new Error(`No step to change for thought ${String(thoughtId)}`);
 }

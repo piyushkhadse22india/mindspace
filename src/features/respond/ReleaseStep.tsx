@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { TouchCompanion } from '../../components/TouchCompanion';
-import { saveResponse } from '../../data/responses';
+import { saveKindWords, saveResponse } from '../../data/responses';
+import { normaliseDumpText } from '../../domain/dump';
 import type { ReleasePlace } from '../../domain/release';
+import { needsSafetyCheck } from '../../domain/safety';
 import { prefersReducedMotion } from '../../lib/motion';
 import { PretendMine } from './PretendMine';
-import { SkipStep, StepLayout, useSaveError } from './StepLayout';
+import { saveWords } from './saveWords';
+import { SkipStep, StepLayout, useSaveError, type StepError } from './StepLayout';
 
 /** How long the leaf takes to leave. Mirrors `.leaf` and the companion's eyes in flow.css. */
 const DRIFT_MS = 2_200;
@@ -12,6 +15,10 @@ const DRIFT_MS = 2_200;
 interface Props {
   thoughtId: number;
   thought: string;
+  /** What they would tell a friend about it, as it was kept; '' for nothing yet. */
+  said: string;
+  /** It was kept, or taken away again. */
+  onSaid: (words: string) => void;
   /** Kept in the flow, so the browser's Back and Help now know where the person is. */
   place: ReleasePlace;
   onPlace: (place: ReleasePlace) => void;
@@ -24,25 +31,76 @@ interface Props {
 }
 
 /** Release: the leaf on the stream, and, if they like, what they would tell a friend first. */
-export function ReleaseStep({ place, onPlace, onMove, onSafetyQuestion, ...props }: Props) {
-  if (place.stage !== 'leaf' && props.mayPretend) {
+export function ReleaseStep({
+  said,
+  onSaid,
+  place,
+  onPlace,
+  onMove,
+  onSafetyQuestion,
+  ...props
+}: Props) {
+  const { thoughtId, thought, mayPretend } = props;
+  const { error, fail } = useSaveError(
+    'Couldn’t keep what you told me just now. It’s still in the box.',
+  );
+
+  /** The only way words are kept: past the safety phrase check first (H-30). */
+  const keep = async (typed: string): Promise<boolean> => {
+    const words = normaliseDumpText(typed);
+    if (words === said) return true;
+    const goOn = await saveWords(words, () => saveKindWords(thoughtId, words), onSafetyQuestion);
+    if (goOn) onSaid(words);
+    return goOn;
+  };
+
+  // Back at the leaf with something in the box, by the button or the browser's Back: keep it, so
+  // nothing typed is lost, and words that call for the safety question get it here too.
+  const left = place.stage === 'leaf' ? place.draft : null;
+  const latest = useRef({ keep, onPlace, fail });
+  useEffect(() => {
+    latest.current = { keep, onPlace, fail };
+  });
+  useEffect(() => {
+    if (left === null) return;
+    let gone = false;
+    latest.current.keep(left).then(
+      (goOn) => {
+        if (goOn && !gone) latest.current.onPlace({ stage: 'leaf', draft: null });
+      },
+      () => {
+        if (!gone) latest.current.fail();
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [left]);
+
+  // The question is on its way: nothing else to look at or press until it is here.
+  if (left !== null && needsSafetyCheck(left))
+    return <section className="screen" aria-busy="true" />;
+
+  if (place.stage !== 'leaf' && mayPretend) {
     return (
       <PretendMine
-        thoughtId={props.thoughtId}
-        thought={props.thought}
+        thought={thought}
+        said={said}
         place={place}
         onPlace={onPlace}
         onMove={onMove}
-        onSafetyQuestion={onSafetyQuestion}
+        onKeep={keep}
       />
     );
   }
   return (
     <Leaf
       {...props}
-      hasWords={place.words.trim().length > 0}
+      keepError={place.draft === null ? null : error}
+      hasWords={said.length > 0}
       onPretend={() => {
-        onMove({ ...place, stage: place.words.trim() ? 'heard' : 'pretend' });
+        // Words that couldn't be kept open the box again, never the bubble.
+        onMove({ ...place, stage: said && place.draft === null ? 'heard' : 'pretend' });
       }}
     />
   );
@@ -52,6 +110,8 @@ type LeafProps = Pick<Props, 'thoughtId' | 'thought' | 'mayPretend' | 'onDone' |
   /** They have already said what they would tell a friend. */
   hasWords: boolean;
   onPretend: () => void;
+  /** What was in the box couldn't be kept. */
+  keepError: StepError | null;
 };
 
 /**
@@ -60,7 +120,16 @@ type LeafProps = Pick<Props, 'thoughtId' | 'thought' | 'mayPretend' | 'onDone' |
  * go from the bank, then closes its eyes. Saving happens first; the drift is only the goodbye.
  * Nothing moves on by itself: the person continues when they're ready (WCAG 2.2.1, A11Y-8).
  */
-function Leaf({ thoughtId, thought, mayPretend, hasWords, onPretend, onDone, onSkip }: LeafProps) {
+function Leaf({
+  thoughtId,
+  thought,
+  mayPretend,
+  hasWords,
+  onPretend,
+  keepError,
+  onDone,
+  onSkip,
+}: LeafProps) {
   const { error, fail } = useSaveError();
   const [stage, setStage] = useState<'here' | 'drifting' | 'gone'>('here');
   const released = stage !== 'here';
@@ -107,7 +176,7 @@ function Leaf({ thoughtId, thought, mayPretend, hasWords, onPretend, onDone, onS
   return (
     <StepLayout
       title="Let it drift away"
-      error={error}
+      error={error ?? keepError}
       outcome="release"
       className="release"
       actionsKey={released ? 'released' : 'here'}
@@ -130,15 +199,6 @@ function Leaf({ thoughtId, thought, mayPretend, hasWords, onPretend, onDone, onS
       <p className={stage === 'gone' ? 'calm lead gone' : 'calm lead'}>
         I&rsquo;m noticing the thought that&hellip;
       </p>
-
-      {/* The companion's offer (R31). Always here, so nothing moves when it goes. */}
-      <div className="stream-offer">
-        {mayPretend && !released && (
-          <button type="button" className="btn stream-ask" onClick={onPretend}>
-            {hasWords ? 'Read what you told me' : 'What would you tell a friend?'}
-          </button>
-        )}
-      </div>
 
       <div className="stream" data-stage={stage}>
         <svg
@@ -202,6 +262,16 @@ function Leaf({ thoughtId, thought, mayPretend, hasWords, onPretend, onDone, onS
             <blockquote className="leaf-text">{thought}</blockquote>
           </div>
         </div>
+      </div>
+
+      {/* The companion's offer (R31): read after the thought, drawn above the scene (flow.css). Its
+          place is always here, so nothing moves when it goes. */}
+      <div className="stream-offer">
+        {mayPretend && !released && (
+          <button type="button" className="btn stream-ask" onClick={onPretend}>
+            {hasWords ? 'Read what you told me' : 'What would you tell a friend?'}
+          </button>
+        )}
       </div>
 
       <div className="stream-words" aria-live="polite">

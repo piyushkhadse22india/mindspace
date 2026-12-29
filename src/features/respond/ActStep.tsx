@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import { saveResponse } from '../../data/responses';
-import { MAX_STEP_LENGTH } from '../../domain/feelings';
 import { saveWords } from './saveWords';
 import { SkipStep, StepLayout, useSaveError } from './StepLayout';
+import { isTooLong, TooLong } from './TooLong';
 
 interface Props {
   thoughtId: number;
@@ -17,6 +17,7 @@ interface Props {
 
 export function ActStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQuestion }: Props) {
   const inputId = useId();
+  const longId = useId();
   const [step, setStep] = useState('');
   const [done, setDone] = useState(false);
   const { error, fail } = useSaveError();
@@ -51,7 +52,7 @@ export function ActStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQu
           <button
             type="button"
             className="btn primary"
-            disabled={step.trim().length === 0}
+            disabled={step.trim().length === 0 || isTooLong(step)}
             onClick={() => void save()}
           >
             Save my step
@@ -71,13 +72,15 @@ export function ActStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQu
           className="text-input"
           type="text"
           value={step}
-          maxLength={MAX_STEP_LENGTH}
+          aria-invalid={isTooLong(step)}
+          aria-describedby={longId}
           placeholder="e.g. Open the file and write the title"
           autoComplete="off"
           onChange={(e) => {
             setStep(e.target.value);
           }}
         />
+        <TooLong id={longId} words={step} />
         <label className="check">
           <input
             type="checkbox"

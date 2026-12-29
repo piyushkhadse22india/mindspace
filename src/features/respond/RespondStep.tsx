@@ -17,6 +17,9 @@ interface Props {
   release: ReleasePlace;
   onRelease: (place: ReleasePlace) => void;
   onReleaseWords: (place: ReleasePlace) => void;
+  /** What they would tell a friend, as it was kept, and when that changes. */
+  said: string;
+  onSaid: (words: string) => void;
   mayPretend: boolean;
   /** "A little": only a part of it is theirs to change. */
   partly: boolean;
@@ -38,6 +41,8 @@ export function RespondStep({
   release,
   onRelease,
   onReleaseWords,
+  said,
+  onSaid,
   mayPretend,
   partly,
   onDone,
@@ -56,6 +61,8 @@ export function RespondStep({
       return (
         <ReleaseStep
           {...props}
+          said={said}
+          onSaid={onSaid}
           place={release}
           onPlace={onReleaseWords}
           onMove={onRelease}

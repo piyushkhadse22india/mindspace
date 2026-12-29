@@ -415,7 +415,13 @@
  * The companion offers to borrow the thought (R31): a bubble that is a button. This takes the space
  * above the scene, so the bubble rests beside the companion whatever the height of the screen.
  */
+/* Read after the thought on the leaf, drawn above it. */
+.release .lead {
+  order: -2;
+}
+
 .stream-offer {
+  order: -1;
   container-type: inline-size;
   position: relative;
   z-index: 1;
@@ -605,17 +611,22 @@
   color: var(--ink);
 }
 
-/* Nothing scrolls behind the dock here: the water runs on under it instead. With large text
-   something does, so the usual backdrop stays. */
 .release .action-dock {
-  container-type: inline-size;
   align-content: start;
   min-height: var(--dock);
 }
 
-@container (min-width: 16em) {
-  .release .action-dock::before {
-    content: none;
+/* The water runs on under the dock: its ground only shows once something scrolls behind it
+   (global.css). A browser that can't tell shows it with large text, when something may. */
+@supports not (container-type: scroll-state) {
+  .release .action-dock {
+    container-type: inline-size;
+  }
+
+  @container (min-width: 22em) {
+    .release .action-dock::before {
+      content: none;
+    }
   }
 }
 
@@ -701,6 +712,7 @@
 .first-step {
   display: grid;
   gap: var(--space-2);
+  scroll-margin-block-end: 160px;
 }
 
 /* The suggestion springs in by movement only: its text is never semi-transparent, so contrast
@@ -806,6 +818,10 @@
     height: 200px;
   }
 
+  .stream-offer {
+    --poke: 34px;
+  }
+
   .btn.stream-ask {
     margin-bottom: -26px;
   }
@@ -857,6 +873,7 @@
 @container (max-width: 16em) {
   .btn.stream-ask {
     max-width: none;
-    margin: 0 0 var(--space-3);
+    /* On a short screen the companion's head reaches out of the scene by this much. */
+    margin: 0 0 calc(var(--space-3) + var(--poke, 0px));
   }
 }

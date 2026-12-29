@@ -7,6 +7,7 @@ import { changeOutcome } from '../../data/history';
 import { MAX_DUMP_LENGTH, validateDumpText } from '../../domain/dump';
 import { describePlannedTime } from '../../domain/plan';
 import { OUTCOME_ORDER, OUTCOMES, type Outcome } from '../../domain/routing';
+import { stepBelongsTo } from '../../domain/step';
 import { useTapWait } from '../../lib/useScreenStart';
 import { snippet } from './snippet';
 
@@ -19,11 +20,16 @@ const CHECK_IN_DETAILS: Record<CheckIn, string> = {
   rested: 'Came back to it: let it rest',
 };
 
-/** What the words in `step` are depends on the way out (ADR 0017). */
-function describeStep(step: string, { outcome, stepDone }: Thought): string {
-  if (outcome === 'plan') return `Start with: ${step}`;
-  if (outcome === 'release') return `You’d tell a friend: ${step}`;
-  return `Step: ${step}${stepDone ? ' (done)' : ''}`;
+/** What the words in `step` are: the way out they were written for, not the one it has now. */
+function describeStep(step: string, thought: Thought): string {
+  switch (stepBelongsTo(thought)) {
+    case 'plan':
+      return `Start with: ${step}`;
+    case 'release':
+      return `You’d tell a friend: ${step}`;
+    default:
+      return `Step: ${step}${thought.stepDone ? ' (done)' : ''}`;
+  }
 }
 
 function describeDetails(thought: Thought, now: Date): string[] {

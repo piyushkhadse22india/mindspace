@@ -14,9 +14,11 @@ interface Props {
 export function OpenSteps({ dumpId, onDone }: Props) {
   const [steps, setSteps] = useState<OpenStep[]>([]);
   const [ticked, setTicked] = useState<ReadonlySet<number>>(new Set());
+  // Counts the ticks that couldn't be saved, so each is announced; 0 once one is saved again.
   const [failed, setFailed] = useState(0);
   // Ticks are saved in the order they were made, so the last one stands.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const saved = useRef(new Set<number>());
 
   useEffect(() => {
     let cancelled = false;
@@ -46,15 +48,23 @@ export function OpenSteps({ dumpId, onDone }: Props) {
     if (done) onDone();
     saving.current = saving.current
       .then(() => markStepDone(id, done))
-      .catch(() => {
-        show(id, !done);
-        setFailed((n) => n + 1);
-      });
+      .then(
+        () => {
+          if (done) saved.current.add(id);
+          else saved.current.delete(id);
+          setFailed(0);
+        },
+        () => {
+          // Back to what is really saved, however fast it was ticked and unticked.
+          show(id, saved.current.has(id));
+          setFailed((n) => n + 1);
+        },
+      );
   };
 
   return (
     <section className="d-card open-steps" aria-labelledby="open-steps-title">
-      <h2 id="open-steps-title">Got two minutes?</h2>
+      <h2 id="open-steps-title">If you feel like it now:</h2>
       <ul>
         {steps.map(({ thoughtId, words }) => (
           <li key={thoughtId}>

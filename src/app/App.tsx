@@ -412,6 +412,8 @@ export function App() {
                 summary={flow.summary}
                 {...(night ? {} : play)}
                 afterCrisis={flow.afterCrisis === true}
+                quiet={quiet}
+                offersSteps={!night}
                 onAgain={() => {
                   setClosedAt(Date.now());
                   dispatch({ type: 'start-again' });

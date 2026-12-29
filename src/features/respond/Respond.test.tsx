@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../data/db';
 import { saveDump } from '../../data/dumps';
-import { getThoughts, saveThoughts } from '../../data/thoughts';
+import { setWorryTime } from '../../data/settings';
+import { chooseOutcome, getThoughts, saveThoughts } from '../../data/thoughts';
 import { CALENDAR_TITLE } from '../../domain/calendar';
-import { RELEASE_START } from '../../domain/release';
+import { RELEASE_START, releaseBack } from '../../domain/release';
 import type { Outcome } from '../../domain/routing';
 import { SOOTHE_START, sootheBack } from '../../domain/soothe';
 import { DOUBLE_TAP_MS } from '../../lib/useScreenStart';
@@ -27,6 +28,7 @@ interface HarnessProps {
 function Harness(props: HarnessProps) {
   const [soothe, setSoothe] = useState(SOOTHE_START);
   const [release, setRelease] = useState(RELEASE_START);
+  const [said, setSaid] = useState('');
   return (
     <>
       <RespondStep
@@ -39,11 +41,14 @@ function Harness(props: HarnessProps) {
         release={release}
         onRelease={setRelease}
         onReleaseWords={setRelease}
+        said={said}
+        onSaid={setSaid}
       />
       <button
         type="button"
         onClick={() => {
           setSoothe((place) => sootheBack(place) ?? place);
+          setRelease((place) => releaseBack(place) ?? place);
         }}
       >
         Browser back
@@ -60,6 +65,7 @@ async function setup(outcome: Outcome, more: Partial<HarnessProps> = {}) {
   await saveThoughts(dumpId, ['Slides for Monday']);
   const [t] = await getThoughts(dumpId);
   if (t?.id === undefined) throw new Error('no thought');
+  await chooseOutcome(t.id, outcome, true);
   const onDone = vi.fn();
   const onSkip = vi.fn();
   const onSafetyQuestion = vi.fn();
@@ -641,7 +647,7 @@ describe('Release: what would I tell a friend? (R31)', () => {
     const { id, onDone } = await setup('release');
     await open(user);
     expect(await screen.findByRole('heading', { name: 'Pretend it’s mine' })).toHaveFocus();
-    expect(screen.getByText(/^I’m a pebble, so I can only pretend/)).toBeInTheDocument();
+    expect(screen.getByText(/^Let’s pretend this is my thought/)).toBeInTheDocument();
     expect(screen.getByText('Slides for Monday')).toBeInTheDocument();
     const say = screen.getByRole('button', { name: 'Say it' });
     expect(say).toBeDisabled();
@@ -712,6 +718,113 @@ describe('Release: what would I tell a friend? (R31)', () => {
   });
 });
 
+describe('what is in the box and what was said (REV6-1, REV6-2)', () => {
+  const ASK = 'What would you tell me?';
+  type User = ReturnType<typeof userEvent.setup>;
+  const press = async (user: User, name: string) => {
+    await pause();
+    await user.click(await screen.findByRole('button', { name }));
+  };
+  const write = async (user: User, words: string) => {
+    const box = await screen.findByRole('textbox', { name: ASK });
+    await user.clear(box);
+    if (words) await user.type(box, words);
+  };
+
+  it.each(['Back to the leaf', 'Browser back'])(
+    'heavy words left in the box are asked about, never shown back: %s',
+    async (leave) => {
+      const user = userEvent.setup();
+      const { id, onSafetyQuestion } = await setup('release');
+      await press(user, 'What would you tell a friend?');
+      await write(user, 'I want to die');
+      await press(user, leave);
+      await waitFor(() => {
+        expect(onSafetyQuestion).toHaveBeenCalledOnce();
+      });
+      // Not a leaf to release, nor a button that would say them, while the question is coming.
+      expect(screen.queryByRole('button', { name: 'Read what you told me' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Release it' })).toBeNull();
+      expect((await db.thoughts.get(id))?.step).toBe('I want to die');
+    },
+  );
+
+  it('changing kind words to heavy ones asks, too', async () => {
+    const user = userEvent.setup();
+    const { onSafetyQuestion } = await setup('release');
+    await press(user, 'What would you tell a friend?');
+    await write(user, 'It will pass');
+    await press(user, 'Say it');
+    await press(user, 'Change the words');
+    await write(user, 'I want to die');
+    await press(user, 'Back to the leaf');
+    await waitFor(() => {
+      expect(onSafetyQuestion).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByText('I want to die')).toBeNull();
+  });
+
+  it.each(['Back to the leaf', 'Browser back'])(
+    'a change is kept on the way out, so what is shown is what is saved: %s',
+    async (leave) => {
+      const user = userEvent.setup();
+      const { id } = await setup('release');
+      await press(user, 'What would you tell a friend?');
+      await write(user, 'You are such an idiot.');
+      await press(user, 'Say it');
+      await press(user, 'Change the words');
+      await write(user, 'Anyone would feel that.');
+      await press(user, leave);
+      await screen.findByRole('heading', { name: 'Let it drift away' });
+      await waitFor(async () => {
+        expect((await db.thoughts.get(id))?.step).toBe('Anyone would feel that.');
+      });
+      await press(user, 'Read what you told me');
+      expect(await screen.findByText('Anyone would feel that.')).toBeInTheDocument();
+    },
+  );
+
+  it('an emptied box takes the words away', async () => {
+    const user = userEvent.setup();
+    const { id } = await setup('release');
+    await press(user, 'What would you tell a friend?');
+    await write(user, 'You are such an idiot.');
+    await press(user, 'Say it');
+    await press(user, 'Change the words');
+    await write(user, '');
+    await press(user, 'Back to the leaf');
+    expect(
+      await screen.findByRole('button', { name: 'What would you tell a friend?' }),
+    ).toBeInTheDocument();
+    expect((await db.thoughts.get(id))?.step).toBeNull();
+  });
+
+  it('says so at the leaf when they couldn’t be kept, and has them in the box again', async () => {
+    const user = userEvent.setup();
+    await setup('release');
+    await press(user, 'What would you tell a friend?');
+    await write(user, 'Be kind');
+    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    await press(user, 'Back to the leaf');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/It’s still in the box/);
+    await press(user, 'What would you tell a friend?');
+    expect(await screen.findByRole('textbox', { name: ASK })).toHaveValue('Be kind');
+  });
+});
+
+describe('words that don’t fit in a step (REV6-18)', () => {
+  it('stay whole and say so, instead of being cut', async () => {
+    const user = userEvent.setup();
+    await setup('act');
+    const box = screen.getByRole('textbox', { name: /one small step/ });
+    await user.click(box);
+    await user.paste('a'.repeat(203));
+    expect(box).toHaveValue('a'.repeat(203));
+    expect(screen.getByText(/^That’s 3 characters too long/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save my step' })).toBeDisabled();
+  });
+});
+
 describe('words in a step that call for the safety question (H-30)', () => {
   const HEAVY = 'I want to die';
 
@@ -731,6 +844,21 @@ describe('words in a step that call for the safety question (H-30)', () => {
     });
     expect(onDone).not.toHaveBeenCalled();
     expect((await db.thoughts.get(id))?.step).toBe(HEAVY);
+  });
+
+  it('are not dropped when the plan becomes worry time (REV6-4)', async () => {
+    await setWorryTime(18 * 60);
+    const user = userEvent.setup();
+    const { onDone, onSafetyQuestion } = await setup('plan');
+    await user.click(screen.getByRole('radio', { name: 'Tomorrow morning' }));
+    await user.type(screen.getByRole('textbox', { name: /^When it’s time/ }), HEAVY);
+    await user.click(await screen.findByRole('radio', { name: /worry time/i }));
+    expect(screen.getByRole('textbox', { name: /^When it’s time/ })).toHaveValue(HEAVY);
+    await user.click(screen.getByRole('button', { name: 'Save my plan' }));
+    await waitFor(() => {
+      expect(onSafetyQuestion).toHaveBeenCalledOnce();
+    });
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('are never shown back by the companion', async () => {

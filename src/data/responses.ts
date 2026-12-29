@@ -1,6 +1,7 @@
 import { normaliseDumpText } from '../domain/dump';
 import { isFeeling, MAX_STEP_LENGTH, type Feeling } from '../domain/feelings';
 import { isValidPlannedTime } from '../domain/plan';
+import { stepBelongsTo } from '../domain/step';
 import { sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 
@@ -43,7 +44,7 @@ function toStep(words: string): string {
 function toPatch(response: Response, now: number): Partial<Thought> {
   switch (response.kind) {
     case 'act':
-      return { step: toStep(response.step), stepDone: response.stepDone };
+      return { step: toStep(response.step), stepDone: response.stepDone, stepFor: 'act' };
     case 'plan':
       if (!isValidPlannedTime(response.plannedFor, now)) {
         throw new ResponseValidationError('A plan needs a time in the future');
@@ -53,7 +54,9 @@ function toPatch(response: Response, now: number): Partial<Thought> {
         plannedFor: response.plannedFor,
         ...(response.step === undefined
           ? {}
-          : { step: response.step.trim() ? toStep(response.step) : null }),
+          : response.step.trim()
+            ? { step: toStep(response.step), stepDone: null, stepFor: 'plan' }
+            : { step: null, stepDone: null, stepFor: null }),
         checkIn: null,
         checkInAt: null,
         offeredDays: null,
@@ -74,7 +77,7 @@ function toPatch(response: Response, now: number): Partial<Thought> {
       };
     case 'release':
       // Told apart from a skipped step, so the close never says "let go" for one (A11Y3-1).
-      return { stepDone: true };
+      return { stepDone: true, stepFor: 'release' };
   }
 }
 
@@ -90,17 +93,18 @@ export async function saveResponse(
   if (typeof patch.step === 'string') {
     patch.step = await sealField(database, 'thoughts.step', patch.step);
   }
-  const updated = await database.thoughts.update(thoughtId, {
-    ...patch,
-    respondedAt: t,
-    updatedAt: t,
+  const updated = await database.thoughts.update(thoughtId, (thought) => {
+    // Words written for another way out, before the thought was moved here, don't become its own.
+    if (response.kind === 'release' && stepBelongsTo(thought) !== 'release') thought.step = null;
+    Object.assign(thought, patch, { respondedAt: t, updatedAt: t });
   });
   if (updated === 0) throw new ResponseValidationError(`No thought ${thoughtId}`);
 }
 
 /**
- * Keeps what the person would tell the companion about a thought (PRD R31). The thought isn't done:
- * whether to let it go is still theirs to say.
+ * Keeps what the person would tell a friend about a thought (PRD R31), or takes it away again (no
+ * words). The thought isn't done: whether to let it go is still theirs to say. Only for a thought
+ * that is still being released: another tab may have moved it, and its small step stays as it is.
  */
 export async function saveKindWords(
   thoughtId: number,
@@ -108,7 +112,14 @@ export async function saveKindWords(
   database: MindspaceDB = db,
   now: () => number = Date.now,
 ): Promise<void> {
-  const step = await sealField(database, 'thoughts.step', toStep(words));
-  const updated = await database.thoughts.update(thoughtId, { step, updatedAt: now() });
-  if (updated === 0) throw new ResponseValidationError(`No thought ${thoughtId}`);
+  const step = words.trim() ? await sealField(database, 'thoughts.step', toStep(words)) : null;
+  const t = now();
+  const result = { kept: false };
+  await database.thoughts.update(thoughtId, (thought) => {
+    if (thought.outcome !== 'release') return;
+    if (stepBelongsTo(thought) !== 'release') thought.stepDone = null;
+    Object.assign(thought, { step, stepFor: 'release', updatedAt: t });
+    result.kept = true;
+  });
+  if (!result.kept) throw new ResponseValidationError(`No thought ${thoughtId} to release`);
 }

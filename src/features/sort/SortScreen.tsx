@@ -32,6 +32,7 @@ import {
 import { RELEASE_START } from '../../domain/release';
 import { needsSafetyCheck } from '../../domain/safety';
 import { SOOTHE_START } from '../../domain/soothe';
+import { ownStep } from '../../domain/step';
 import { prefersReducedMotion } from '../../lib/motion';
 import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
 import { useWayOutLight } from '../../lib/wayOutLight';
@@ -222,6 +223,7 @@ export function SortScreen({
         tookSuggestion,
         step: null,
         stepDone: null,
+        stepFor: null,
         plannedFor: null,
         feeling: null,
         breathed: null,
@@ -256,7 +258,8 @@ export function SortScreen({
 
   if (at.view === 'step' && current.outcome) {
     const soothe = at.soothe ?? SOOTHE_START;
-    const release = at.release ?? { ...RELEASE_START, words: current.step ?? '' };
+    const release = at.release ?? RELEASE_START;
+    const said = current.outcome === 'release' ? (ownStep(current).words ?? '') : '';
     return (
       <RespondStep
         key={`respond-${String(id)}`}
@@ -276,7 +279,22 @@ export function SortScreen({
         onReleaseWords={(next) => {
           onPlace({ ...at, release: next });
         }}
-        mayPretend={mayPretend && !needsSafetyCheck(current.text)}
+        said={said}
+        onSaid={(words) => {
+          setThoughts(
+            (list) =>
+              list?.map((t) =>
+                t.id === id ? { ...t, step: words || null, stepFor: 'release' as const } : t,
+              ) ?? null,
+          );
+        }}
+        // Not for a strong feeling either: thinking about it differently is harder then (R31).
+        mayPretend={
+          mayPretend &&
+          current.intensity !== 'strong' &&
+          !needsSafetyCheck(current.text) &&
+          !needsSafetyCheck(said)
+        }
         partly={current.influence === 'a-little'}
         onSafetyQuestion={onSafetyQuestion}
         onDone={() => void stepDone()}

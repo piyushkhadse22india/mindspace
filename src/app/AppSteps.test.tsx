@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
 import { saveDump } from '../data/dumps';
-import { saveResponse } from '../data/responses';
+import { getOpenSteps } from '../data/openSteps';
+import { saveKindWords, saveResponse } from '../data/responses';
 import { chooseOutcome, getThoughts, saveThoughts } from '../data/thoughts';
-import { DOUBLE_TAP_MS } from '../lib/useScreenStart';
+import { DOUBLE_TAP_MS, SAFETY_WAIT_MS } from '../lib/useScreenStart';
 import { App } from './App';
 
 /** Steps that follow through, and "Pretend it's mine" (PRD R30, R31, H-30), in the whole app. */
@@ -78,6 +79,76 @@ describe('Pretend it’s mine in the flow', () => {
     expect(await screen.findByRole('textbox', ask)).toHaveValue('Nobody will');
     window.history.back();
     expect(await screen.findByRole('heading', { name: 'Let it drift away' })).toBeInTheDocument();
+  });
+});
+
+describe('heavy words left in the box (REV6-1)', () => {
+  it.each(['the button', 'the browser’s Back'])(
+    'bring the question by %s, and nothing pretends after it',
+    async (way) => {
+      const user = userEvent.setup();
+      render(<App />);
+      await toStep(user, 'Everyone saw my mistake', 'No', 'Manageable', 'Release it');
+      await screen.findByRole('heading', { name: 'Let it drift away' });
+      await pause();
+      await user.click(screen.getByRole('button', { name: 'What would you tell a friend?' }));
+      await user.type(
+        await screen.findByRole('textbox', { name: 'What would you tell me?' }),
+        'I want to die',
+      );
+      await pause();
+      if (way === 'the button') {
+        await user.click(screen.getByRole('button', { name: 'Back to the leaf' }));
+      } else window.history.back();
+      await screen.findByRole('heading', { name: 'Can I check something?' });
+      await new Promise((r) => setTimeout(r, SAFETY_WAIT_MS + 20));
+      await user.click(screen.getByRole('button', { name: /^No/ }));
+      await screen.findByRole('heading', { name: 'Let it drift away' });
+      expect(screen.queryByRole('button', { name: /tell a friend|told me/ })).toBeNull();
+      expect(screen.queryByText('I want to die')).toBeNull();
+      await pause();
+      await user.click(screen.getByRole('button', { name: 'Release it' }));
+      await user.click(await screen.findByRole('button', { name: 'Continue' }));
+      await screen.findByRole('heading', { name: 'Saved.' });
+      expect(screen.queryByRole('list', { name: 'What you did' })).toBeNull();
+    },
+  );
+});
+
+describe('Pretend it’s mine is for a feeling that is manageable', () => {
+  it('isn’t offered when they said that it is strong (REV6-10)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await toStep(user, 'Everyone saw my mistake', 'No', 'Strong', 'Choose another way');
+    await user.click(await screen.findByRole('button', { name: /^Release/ }));
+    await screen.findByRole('heading', { name: 'Let it drift away' });
+    expect(screen.queryByRole('button', { name: 'What would you tell a friend?' })).toBeNull();
+  });
+});
+
+describe('words keep the meaning they were written with (REV6-3)', () => {
+  it('when the thought is moved to another way out in History', async () => {
+    const user = userEvent.setup();
+    const dumpId = await saveDump('Dad', 'typed');
+    await saveThoughts(dumpId, ['Dad']);
+    const id = (await getThoughts(dumpId))[0]?.id ?? 0;
+    await chooseOutcome(id, 'release', true);
+    await saveKindWords(id, 'You did your best with him.');
+    await saveResponse(id, { kind: 'release' });
+    await db.dumps.update(dumpId, { status: 'sorted' });
+    render(<App />);
+    window.location.hash = '#history';
+    await user.click(await screen.findByRole('button', { name: /^Dad/ }));
+    const words = 'You’d tell a friend: You did your best with him.';
+    expect(await screen.findByText(words)).toBeInTheDocument();
+    for (const way of ['act', 'plan']) {
+      await user.selectOptions(screen.getByRole('combobox', { name: /Way out/ }), way);
+      await waitFor(async () => {
+        expect((await db.thoughts.get(id))?.outcome).toBe(way);
+      });
+      expect(await screen.findByText(words)).toBeInTheDocument();
+    }
+    expect(await getOpenSteps(dumpId)).toEqual([]);
   });
 });
 

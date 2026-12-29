@@ -6,11 +6,15 @@ export type ReleaseStage = 'leaf' | 'pretend' | 'heard';
  */
 export interface ReleasePlace {
   stage: ReleaseStage;
-  /** What they would tell the companion, if the thought were its own (PRD R31). */
-  words: string;
+  /**
+   * What is in the box but not kept yet, or null when nothing is. Only for the box itself: the
+   * companion shows what was kept, never this, because only kept words went past the safety phrase
+   * check (H-30).
+   */
+  draft: string | null;
 }
 
-export const RELEASE_START: ReleasePlace = { stage: 'leaf', words: '' };
+export const RELEASE_START: ReleasePlace = { stage: 'leaf', draft: null };
 
 /** One step back inside Release, or null when Back leaves it. */
 export function releaseBack(place: ReleasePlace): ReleasePlace | null {

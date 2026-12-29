@@ -2,6 +2,7 @@ import { findQuiet, type SeenThought } from './cameBack';
 import type { Outcome } from './routing';
 import { entryNeedsSafetyCheck } from './safety';
 import { splitIntoThoughts } from './split';
+import { ownStep } from './step';
 
 /**
  * The gentle look-back (PRD R25): what the person did in the last seven days, in words. Worked out
@@ -25,6 +26,7 @@ interface LookBackThought {
   outcome: Outcome | null;
   step: string | null;
   stepDone: boolean | null;
+  stepFor?: Outcome | null;
   breathed: boolean | null;
   grounded?: boolean | null;
   respondedAt: number | null;
@@ -76,8 +78,9 @@ export function lookBack(entries: readonly LookBackEntry[], now: Date): LookBack
 
   const finished: Finished[] = [];
   for (const t of thoughts) {
-    if (t.outcome === 'act' && t.stepDone && t.step && inWeek(t.respondedAt)) {
-      finished.push({ words: t.step, kind: 'step', at: t.respondedAt });
+    const { words, done } = ownStep(t);
+    if (t.outcome === 'act' && done && words && inWeek(t.respondedAt)) {
+      finished.push({ words, kind: 'step', at: t.respondedAt });
     } else if (t.outcome === 'plan' && t.checkIn === 'done' && inWeek(t.checkInAt)) {
       finished.push({ words: t.text, kind: 'plan', at: t.checkInAt });
     }
@@ -98,7 +101,7 @@ export function lookBack(entries: readonly LookBackEntry[], now: Date): LookBack
     lookedAround: soothed.some((t) => t.grounded === true),
     letGo: thoughts.some(
       (t) =>
-        (t.outcome === 'release' && t.stepDone === true && inWeek(t.respondedAt)) ||
+        (t.outcome === 'release' && ownStep(t).done && inWeek(t.respondedAt)) ||
         (t.outcome === 'plan' && t.checkIn === 'rested' && inWeek(t.checkInAt)),
     ),
     quiet: quietThisWeek(entries, finished, from, until, now),
