@@ -176,7 +176,8 @@ function Leaf({
   return (
     <StepLayout
       title="Let it drift away"
-      error={error ?? keepError}
+      // They saw it and chose to let go: from then on it is about nothing they can still do.
+      error={error ?? (released ? null : keepError)}
       outcome="release"
       className="release"
       actionsKey={released ? 'released' : 'here'}

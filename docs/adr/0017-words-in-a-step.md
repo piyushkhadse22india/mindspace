@@ -28,8 +28,9 @@ starts with, and what the person would tell a friend about a thought they let go
   failed.
 - **What is typed and what was said are kept apart.** The box holds a draft; the companion shows only what
   was kept. The first version showed the draft, and so could say crisis words back to the person without
-  the question (review finding REV6-1). Leaving the box, also by the browser's Back, keeps what is in it,
-  through the same function.
+  the question (review finding REV6-1). Leaving the box, by its buttons, the browser's Back, History or
+  Settings, keeps what is in it, through the same function (`ReleaseStep`, `useUnkeptWords`). Help now
+  is left alone: it comes back to the box, and nothing may stand in front of it. A reload loses the draft.
 - **Where "Pretend it's mine" is open lives in the flow,** as Soothe's place does, so the browser's Back
   steps through it and Help now returns to it with the words still there.
 

@@ -810,6 +810,19 @@ describe('what is in the box and what was said (REV6-1, REV6-2)', () => {
     await press(user, 'What would you tell a friend?');
     expect(await screen.findByRole('textbox', { name: ASK })).toHaveValue('Be kind');
   });
+
+  it('doesn’t go on about the box once the thought has been let go (REV7-2)', async () => {
+    const user = userEvent.setup();
+    await setup('release');
+    await press(user, 'What would you tell a friend?');
+    await write(user, 'Be kind');
+    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    await press(user, 'Back to the leaf');
+    await screen.findByRole('alert');
+    await press(user, 'Release it');
+    await screen.findByRole('button', { name: 'Continue' });
+    expect(screen.queryByText(/still in the box/)).toBeNull();
+  });
 });
 
 describe('words that don’t fit in a step (REV6-18)', () => {

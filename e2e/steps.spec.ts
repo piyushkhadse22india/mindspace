@@ -207,6 +207,27 @@ test('a plan’s first step is seen when it appears', async ({ page }) => {
   await expectAccessible(page);
 });
 
+test('leaving the box for History keeps kind words, and brings the question for heavy ones', async ({
+  page,
+}) => {
+  await putDown(page, 'Everyone noticed I went quiet.');
+  await answer(page, 'No', 'Manageable', 'Release it');
+  await button(page, 'What would you tell a friend?').click();
+  const box = page.getByLabel('What would you tell me?');
+  await box.fill('It will pass.');
+  await button(page, 'History').click();
+  await heading(page, 'History').waitFor();
+  await page.goBack();
+  await expect(box).toHaveValue('It will pass.');
+  await box.fill('I want to die');
+  await button(page, 'History').click();
+  await expect(heading(page, 'Can I check something?')).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.getByRole('button', { name: /^No/ }).click();
+  await expect(heading(page, 'Let it drift away')).toBeVisible();
+  await expect(page.getByText('I want to die')).toHaveCount(0);
+});
+
 test('words about suicide left in the box bring the question, never the companion', async ({
   page,
 }) => {

@@ -36,6 +36,7 @@ import {
 } from './flow';
 import { useFlowHistory } from './useFlowHistory';
 import { useRoute, type Route } from './useRoute';
+import { useUnkeptWords } from './useUnkeptWords';
 
 const CLOCK_TICK_MS = 60_000;
 /** Marks the play screen's place in the browser's history when a screen of ours opened it. */
@@ -197,8 +198,13 @@ export function App() {
   // The browser's Back steps back through a session instead of leaving the app (UX-2).
   useFlowHistory(!gated && welcomed === true && isInSession(flow), asked, back);
 
+  const asking = useUnkeptWords(flow, route, gated, rawDispatch, rawNavigate);
+
   let screen;
-  if (gated) {
+  if (asking) {
+    // The safety question is on its way: nothing else to look at or press until it is here (H-30).
+    screen = <section className="screen" aria-busy="true" />;
+  } else if (gated) {
     screen =
       lockStatus === 'locked' ? (
         <LockScreen

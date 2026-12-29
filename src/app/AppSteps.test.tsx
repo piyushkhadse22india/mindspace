@@ -115,6 +115,79 @@ describe('heavy words left in the box (REV6-1)', () => {
   );
 });
 
+describe('leaving the box by the header (REV7-1)', () => {
+  const box = { name: 'What would you tell me?' };
+  const press = async (user: User, name: string | RegExp) => {
+    await pause();
+    await user.click(await screen.findByRole('button', { name }));
+  };
+  async function toBox(user: User, words: string) {
+    render(<App />);
+    await toStep(user, 'Everyone saw my mistake', 'No', 'Manageable', 'Release it');
+    await screen.findByRole('heading', { name: 'Let it drift away' });
+    await press(user, 'What would you tell a friend?');
+    await user.type(await screen.findByRole('textbox', box), words);
+  }
+
+  it.each(['History', 'the address'])('heavy words bring the question first: %s', async (way) => {
+    const user = userEvent.setup();
+    await toBox(user, 'I want to die');
+    if (way === 'History') await press(user, 'History');
+    else window.location.hash = '#data';
+    await screen.findByRole('heading', { name: 'Can I check something?' });
+    expect((await db.thoughts.toArray())[0]?.step).toBe('I want to die');
+    await new Promise((r) => setTimeout(r, SAFETY_WAIT_MS + 20));
+    await user.click(screen.getByRole('button', { name: /^No/ }));
+    await screen.findByRole('heading', { name: 'Let it drift away' });
+    expect(screen.queryByRole('button', { name: /tell a friend|told me/ })).toBeNull();
+  });
+
+  it('nothing stands in front of Help now; the question comes on the way on', async () => {
+    const user = userEvent.setup();
+    await toBox(user, 'I want to die');
+    await press(user, 'Help now');
+    await screen.findByRole('button', { name: 'Back to Mindspace' });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(screen.queryByRole('heading', { name: 'Can I check something?' })).toBeNull();
+    await press(user, 'History');
+    await screen.findByRole('heading', { name: 'Can I check something?' });
+  });
+
+  it('kind words are kept, also when that sorting is never picked up again', async () => {
+    const user = userEvent.setup();
+    await toBox(user, 'It will pass');
+    await press(user, 'History');
+    await screen.findByRole('heading', { name: 'History' });
+    await waitFor(async () => {
+      expect((await db.thoughts.toArray())[0]).toMatchObject({
+        step: 'It will pass',
+        stepFor: 'release',
+        respondedAt: null,
+      });
+    });
+    window.history.back();
+    // The box is as they left it, and leaving it now changes nothing.
+    expect(await screen.findByRole('textbox', box)).toHaveValue('It will pass');
+    await press(user, 'Back to the leaf');
+    await press(user, 'Read what you told me');
+    expect(await screen.findByText('It will pass')).toBeInTheDocument();
+  });
+
+  it('words that couldn’t be saved are still in the box', async () => {
+    const user = userEvent.setup();
+    await toBox(user, 'It will pass');
+    const update = vi.spyOn(db.thoughts, 'update').mockRejectedValue(new Error('disk'));
+    await press(user, 'History');
+    await screen.findByRole('heading', { name: 'History' });
+    await waitFor(() => {
+      expect(update).toHaveBeenCalled();
+    });
+    update.mockRestore();
+    window.history.back();
+    expect(await screen.findByRole('textbox', box)).toHaveValue('It will pass');
+  });
+});
+
 describe('Pretend it’s mine is for a feeling that is manageable', () => {
   it('isn’t offered when they said that it is strong (REV6-10)', async () => {
     const user = userEvent.setup();
