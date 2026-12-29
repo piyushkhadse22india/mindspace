@@ -9,6 +9,8 @@ import { describeCameBack } from '../../domain/cameBack';
 import { OUTCOME_ORDER, type Outcome } from '../../domain/routing';
 import { withViewTransition } from '../../lib/motion';
 import { useScreenStart } from '../../lib/useScreenStart';
+import { FoldedPage } from './FoldedPage';
+import { OpenSteps } from './OpenSteps';
 import '../../styles/closed.css';
 
 interface Props {
@@ -22,6 +24,10 @@ interface Props {
   afterCrisis?: boolean;
   /** Touched, the companion offers to play (R28). Not at night, and never after a crisis. */
   onPlay?: () => void;
+  /** The safety question has come up: a calm face, and nothing about what was done (H-10). */
+  quiet?: boolean;
+  /** The small steps not done yet may be offered: not at night, nor after that question. */
+  offersSteps?: boolean;
 }
 
 /** What happened to the thoughts, in words. Never a total, never a count of what was "sorted". */
@@ -32,7 +38,7 @@ const CHIPS: Record<Outcome, (count: number) => string> = {
   release: (n) => `${n} let go`,
 };
 
-/** The deliberate ending: no further suggestions, nothing left to do. */
+/** The deliberate ending: nothing left to do. At most a small step they wrote, if they feel like it. */
 export function ClosedScreen({ afterCrisis, ...props }: Props) {
   return afterCrisis ? <PlainClose onAgain={props.onAgain} /> : <Saved {...props} />;
 }
@@ -58,15 +64,26 @@ function PlainClose({ onAgain }: Pick<Props, 'onAgain'>) {
   );
 }
 
-function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props, 'afterCrisis'>) {
+function Saved({
+  summary,
+  onAgain,
+  onSortNow,
+  sortedDumpId,
+  onPlay,
+  quiet = false,
+  offersSteps = false,
+}: Omit<Props, 'afterCrisis'>) {
   const [resting, setResting] = useState(false);
   const [invited, setInvited] = useState(false);
+  // Counts the ticks, so the companion hops again for each one.
+  const [glad, setGlad] = useState(0);
   // On arrival, and again when "Done for now" replaces the words: the new heading is read out.
   const headingRef = useScreenStart(resting ? 'resting' : 'saved');
   const night = onSortNow !== undefined;
   const mayPlay = onPlay !== undefined && !night && !resting;
   const offersPlay = mayPlay && invited;
-  const outcomes = summary ? OUTCOME_ORDER.filter((o) => summary[o] > 0) : [];
+  const outcomes = summary && !quiet ? OUTCOME_ORDER.filter((o) => summary[o] > 0) : [];
+  const mood = quiet ? 'calm' : 'happy';
 
   const again = (
     <button type="button" className="btn link" onClick={onAgain}>
@@ -78,19 +95,22 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props
     <section className="screen closed saved" aria-labelledby="closed-title">
       <div className="closed-body">
         <div className="closed-pebble">
-          <TouchCompanion
-            mood={resting || night ? 'sleepy' : 'happy'}
-            size={128}
-            hold
-            {...(resting || offersPlay ? {} : { describedBy: 'hold-hint' })}
-            {...(mayPlay
-              ? {
-                  onTouched: () => {
-                    setInvited(true);
-                  },
-                }
-              : {})}
-          />
+          <div className="on-page" data-glad={glad === 0 ? undefined : glad % 2}>
+            <TouchCompanion
+              mood={resting || night ? 'sleepy' : mood}
+              size={128}
+              hold
+              {...(resting || offersPlay ? {} : { describedBy: 'hold-hint' })}
+              {...(mayPlay
+                ? {
+                    onTouched: () => {
+                      setInvited(true);
+                    },
+                  }
+                : {})}
+            />
+            <FoldedPage />
+          </div>
           {offersPlay ? <PlayInvite onPlay={onPlay} /> : !resting && <HoldHint id="hold-hint" />}
         </div>
         {resting ? (
@@ -119,7 +139,20 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props
                 ))}
               </ul>
             )}
-            {sortedDumpId !== undefined && <AfterSort dumpId={sortedDumpId} />}
+            {sortedDumpId !== undefined && (
+              <>
+                <AfterSort dumpId={sortedDumpId} />
+                {/* Last, so that it never pushes the question out from under a finger. */}
+                {offersSteps && !quiet && (
+                  <OpenSteps
+                    dumpId={sortedDumpId}
+                    onDone={() => {
+                      setGlad((n) => n + 1);
+                    }}
+                  />
+                )}
+              </>
+            )}
           </>
         )}
       </div>

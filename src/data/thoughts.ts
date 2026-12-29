@@ -2,6 +2,7 @@ import { normaliseDumpText, MAX_DUMP_LENGTH } from '../domain/dump';
 import { entryNeedsSafetyCheck } from '../domain/safety';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
+import { ownStep } from '../domain/step';
 import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 import { moveEditDrafts } from './drafts';
@@ -43,6 +44,7 @@ const PROGRESS_FIELDS = [
   'checkIn',
   'checkInAt',
   'forWorryTime',
+  'stepFor',
 ] as const satisfies readonly (keyof Thought)[];
 
 type Progress = Pick<Thought, (typeof PROGRESS_FIELDS)[number]>;
@@ -63,6 +65,7 @@ const NO_PROGRESS: Progress = {
   checkIn: null,
   checkInAt: null,
   forWorryTime: null,
+  stepFor: null,
 };
 
 function progressOf(t: Thought): Progress {
@@ -176,6 +179,7 @@ export async function chooseOutcome(
     checkIn: null,
     checkInAt: null,
     forWorryTime: null,
+    stepFor: null,
     updatedAt: now(),
   });
   if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);
@@ -219,13 +223,13 @@ export type OutcomeSummary = Record<Outcome, number>;
 function wasActedOn(t: Thought): boolean {
   switch (t.outcome) {
     case 'act':
-      return t.step !== null;
+      return ownStep(t).words !== null;
     case 'plan':
       return t.plannedFor !== null;
     case 'soothe':
       return t.feeling !== null || t.breathed !== null || t.grounded != null;
     case 'release':
-      return t.stepDone === true;
+      return ownStep(t).done;
     case null:
       return false;
   }

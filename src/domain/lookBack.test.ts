@@ -31,6 +31,20 @@ const step = (words: string, respondedAt: number, stepDone = true) =>
   thought('Something', 'act', { step: words, stepDone, respondedAt });
 
 describe('the look-back: what was done (PRD R25)', () => {
+  it('never quotes what someone would tell a friend, wherever the thought was moved (REV6-3)', () => {
+    const said = {
+      step: 'You did your best with him.',
+      stepDone: true,
+      stepFor: 'release',
+      respondedAt: on(15),
+    } as const;
+    for (const outcome of ['release', 'act', 'plan'] as const) {
+      const { finished, letGo } = lookBack([entry(on(15), [thought('Dad', outcome, said)])], NOW);
+      expect(finished).toEqual([]);
+      expect(letGo).toBe(outcome === 'release');
+    }
+  });
+
   it('covers today and the six days before it, by when something was done', () => {
     const { finished } = lookBack(
       [

@@ -18,11 +18,14 @@ Target: the whole session still fits in 2–4 minutes. Each step is one screen w
 
 - Prompt: "What's one small step you could take in the next two minutes?"
 - One text field (max 200 characters) and **Save step**. Optional "I've already done it" checkbox.
-- No reminders and no "undone" tracking: unfinished steps never come back as guilt (hazard H-14).
+- After "A little" the prompt is "Which part is yours? One small step on it, in the next two minutes:"
+  (R30).
+- No reminders and no list of unfinished steps (hazard H-14). A step that isn't done can be ticked on Saved,
+  under "If you feel like it now:", and is brought up nowhere else (R30).
 
 ## Plan: park it with a time
 
-- Prompt: "When will you come back to this?"
+- Prompt: "When will you come back to this?" After "A little": "…to your part of this?"
 - Quick picks, computed in local time from the moment the screen opens:
 
 | Pick             | Time                                                      |
@@ -32,6 +35,8 @@ Target: the whole session still fits in 2–4 minutes. Each step is one screen w
 | This weekend     | Next Saturday 10:00 (today if it's Saturday before 10:00) |
 | Pick a time      | Any future date and time                                  |
 
+- Once there is a time: "When it's time, I'll start with… (optional)" (R30). It comes back with the plan.
+  Not asked for worry time.
 - **Add to calendar** downloads a standard `.ics` file (RFC 5545). Its title is always
   "Mindspace: come back to a thought". The thought's text is **not** put in the file, because
   calendars sync to other services (hazard H-13).
@@ -90,14 +95,15 @@ gentler words. Its trial evidence is limited, so it is offered as an option, nev
 ## Release: step back from the thought
 
 - Shows the thought as "I'm noticing the thought that…" (decentering: a thought is an event in the
-  mind, not a fact).
+  mind). It no longer says "not a fact": a real loss is one (R32).
+- The companion offers "What would you tell a friend?" (R31, [ADR 0017](../../adr/0017-words-in-a-step.md)).
 - The thought rides a leaf on a night stream that runs on behind the docked button. **Release it**
   saves, and the leaf drifts off while the companion watches. When it has gone, the companion closes
   its eyes and the words become "Off it goes." **Continue** is there from the start of the drift.
 
 ## Data
 
-Stored on the thought: `step`, `stepDone`, `plannedFor` (indexed, for the Later list in M4),
+Stored on the thought: `step`, `stepDone`, `stepFor` ([ADR 0017](../../adr/0017-words-in-a-step.md)), `plannedFor` (indexed, for the Later list in M4),
 `feeling`, `breathed`, `respondedAt`. Schema v3 with an upgrade that fills these with `null` on
 existing thoughts.
 

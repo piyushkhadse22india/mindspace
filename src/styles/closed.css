@@ -47,6 +47,123 @@
   animation-timing-function: var(--ease-out);
 }
 
+/* ---------- The folded page: the companion sits on it like a paperweight ---------- */
+.on-page {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+}
+
+.closed-page {
+  position: relative;
+  z-index: -1;
+  width: 196px;
+  height: auto;
+  margin-top: -26px;
+  overflow: visible;
+}
+
+.page-under {
+  fill: var(--page-paper);
+}
+
+.page-lines {
+  stroke: var(--page-line);
+}
+
+.page-flap {
+  fill: var(--page-flap);
+  transform-origin: 50% 14px;
+  /* It folds down once, on arrival; then the companion lands on it. */
+  animation: page-fold 420ms var(--ease-out) both;
+}
+
+.page-fold {
+  stroke: var(--page-line);
+}
+
+.closed-pebble .on-page > :first-child {
+  animation: settle-on-page 620ms var(--ease-spring) both;
+}
+
+@keyframes page-fold {
+  from {
+    transform: scaleY(-1.6);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes settle-on-page {
+  0% {
+    transform: translateY(-22px);
+  }
+  45% {
+    transform: translateY(-22px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* A step was ticked: one small hop. Two names for one movement, so it runs again for the next. */
+.closed-pebble .on-page[data-glad='1'] > :first-child {
+  animation: glad-hop 560ms var(--ease-out);
+}
+
+.closed-pebble .on-page[data-glad='0'] > :first-child {
+  animation: glad-hop-again 560ms var(--ease-out);
+}
+
+@keyframes glad-hop {
+  35% {
+    transform: translateY(-16px) rotate(-4deg);
+  }
+  70% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+}
+
+@keyframes glad-hop-again {
+  35% {
+    transform: translateY(-16px) rotate(4deg);
+  }
+  70% {
+    transform: translateY(0) scale(1.05, 0.95);
+  }
+}
+
+/* ---------- Small steps not done yet, once ---------- */
+.screen.closed .open-steps {
+  display: grid;
+  gap: var(--space-1);
+  width: min(100%, 400px);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+
+.screen.closed .open-steps h2 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.open-steps ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.open-steps .check span {
+  overflow-wrap: anywhere;
+}
+
+.screen.closed .open-steps .hint {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
 .closed-words {
   display: grid;
   gap: var(--space-2);
@@ -184,6 +301,11 @@
   .screen.closed .closed-pebble .companion {
     width: 84px;
     height: 81px;
+  }
+
+  .closed-page {
+    width: 134px;
+    margin-top: -18px;
   }
 
   .screen.closed .closed-words {

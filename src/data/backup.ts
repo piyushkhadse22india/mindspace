@@ -111,6 +111,7 @@ const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
   offeredDays: optional((v) => int(v) && (v as number) >= 0),
   offeredAt: optional(time),
   forWorryTime: optional((v) => typeof v === 'boolean'),
+  stepFor: optional(oneOf('act', 'plan', 'soothe', 'release')),
   createdAt: time,
   updatedAt: time,
 };

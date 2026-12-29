@@ -11,6 +11,7 @@ import {
 } from '../../data/checkIns';
 import type { CheckIn, Thought } from '../../data/db';
 import { describePlannedTime, quickPicks, quickPickTime, type QuickPick } from '../../domain/plan';
+import { ownStep } from '../../domain/step';
 import { useTapWait } from '../../lib/useScreenStart';
 
 interface Props {
@@ -306,6 +307,9 @@ export function PlanCheckIn({
           <p id={thoughtId} className="check-in-thought">
             {thought.text}
           </p>
+          {ownStep(thought).words && (
+            <p className="check-in-first">You’d start with: {ownStep(thought).words}</p>
+          )}
           {running && view === 'asking' && (
             <p className="hint">
               Take a few minutes with it. If it doesn’t bother you any more, let it rest.

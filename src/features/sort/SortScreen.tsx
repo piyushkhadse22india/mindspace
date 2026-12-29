@@ -29,7 +29,10 @@ import {
   type Outcome,
   type Timing,
 } from '../../domain/routing';
+import { RELEASE_START } from '../../domain/release';
+import { needsSafetyCheck } from '../../domain/safety';
 import { SOOTHE_START } from '../../domain/soothe';
+import { ownStep } from '../../domain/step';
 import { prefersReducedMotion } from '../../lib/motion';
 import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
 import { useWayOutLight } from '../../lib/wayOutLight';
@@ -68,6 +71,10 @@ interface Props {
   onLeave: () => void;
   /** The entry is no longer there (deleted in History). */
   onGone: () => void;
+  /** Words written in a step call for the safety question (H-30). */
+  onSafetyQuestion: () => void;
+  /** The companion may borrow a thought (PRD R31). Never once the safety question has come up. */
+  mayPretend: boolean;
 }
 
 /** The first thought from `from` on (wrapping round) that isn't done yet, or -1. */
@@ -99,6 +106,8 @@ export function SortScreen({
   onLeave,
   onSorted,
   onGone,
+  onSafetyQuestion,
+  mayPretend,
 }: Props) {
   const [thoughts, setThoughts] = useState<Thought[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +223,7 @@ export function SortScreen({
         tookSuggestion,
         step: null,
         stepDone: null,
+        stepFor: null,
         plannedFor: null,
         feeling: null,
         breathed: null,
@@ -248,6 +258,8 @@ export function SortScreen({
 
   if (at.view === 'step' && current.outcome) {
     const soothe = at.soothe ?? SOOTHE_START;
+    const release = at.release ?? RELEASE_START;
+    const said = current.outcome === 'release' ? (ownStep(current).words ?? '') : '';
     return (
       <RespondStep
         key={`respond-${String(id)}`}
@@ -260,6 +272,31 @@ export function SortScreen({
           if (next.stage === soothe.stage) onPlace(to);
           else onMove(to);
         }}
+        release={release}
+        onRelease={(next) => {
+          onMove({ ...at, release: next });
+        }}
+        onReleaseWords={(next) => {
+          onPlace({ ...at, release: next });
+        }}
+        said={said}
+        onSaid={(words) => {
+          setThoughts(
+            (list) =>
+              list?.map((t) =>
+                t.id === id ? { ...t, step: words || null, stepFor: 'release' as const } : t,
+              ) ?? null,
+          );
+        }}
+        // Not for a strong feeling either: thinking about it differently is harder then (R31).
+        mayPretend={
+          mayPretend &&
+          current.intensity !== 'strong' &&
+          !needsSafetyCheck(current.text) &&
+          !needsSafetyCheck(said)
+        }
+        partly={current.influence === 'a-little'}
+        onSafetyQuestion={onSafetyQuestion}
         onDone={() => void stepDone()}
         onSkip={() => void stepSkipped()}
       />

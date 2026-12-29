@@ -22,7 +22,7 @@ release checklist's section A is done and the live link works.
 > - **Soothe:** name the feeling, then a minute of slow breathing
 > - **Release:** step back from the thought and let it rest
 >
-> Then it stops. It says "Saved. You don't need to hold this right now." and that's it. No streaks, no
+> Then it stops. It says "Saved. You don't need to hold this right now." No streaks, no
 > notifications pulling you back, no AI chatbot to keep talking to.
 >
 > **Privacy:** everything stays on your device. There's no account, no server, no analytics and no ads.

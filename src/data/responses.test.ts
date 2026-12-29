@@ -2,8 +2,9 @@ import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { db, MindspaceDB } from './db';
 import { saveDump } from './dumps';
-import { ResponseValidationError, saveResponse } from './responses';
-import { getThoughts, saveThoughts } from './thoughts';
+import { ResponseValidationError, saveKindWords, saveResponse } from './responses';
+import { changeOutcome } from './history';
+import { chooseOutcome, getThoughts, saveThoughts } from './thoughts';
 
 async function oneThought() {
   const dumpId = await saveDump('A worry', 'typed');
@@ -99,5 +100,60 @@ describe('schema v2 → v3 migration', () => {
     ]);
     v3.close();
     await Dexie.delete(name);
+  });
+});
+
+describe('a plan’s first step and kind words (R30, R31)', () => {
+  it('keeps, replaces and clears a plan’s first step', async () => {
+    const id = await oneThought();
+    const plan = { kind: 'plan', plannedFor: 10_000 } as const;
+    await saveResponse(id, { ...plan, step: ' opening the letter ' }, db, () => 5);
+    expect((await db.thoughts.get(id))?.step).toBe('opening the letter');
+    await saveResponse(id, plan, db, () => 6);
+    expect((await db.thoughts.get(id))?.step).toBe('opening the letter');
+    await saveResponse(id, { ...plan, step: '  ' }, db, () => 7);
+    expect((await db.thoughts.get(id))?.step).toBeNull();
+    await expect(saveResponse(id, { ...plan, step: 'x'.repeat(201) }, db, () => 8)).rejects.toThrow(
+      ResponseValidationError,
+    );
+  });
+
+  it('keeps kind words without marking the thought as done, and takes them away again', async () => {
+    const id = await oneThought();
+    await chooseOutcome(id, 'release', true);
+    await saveKindWords(id, ' You did your best. ', db, () => 9);
+    expect(await db.thoughts.get(id)).toMatchObject({
+      step: 'You did your best.',
+      stepFor: 'release',
+      stepDone: null,
+      respondedAt: null,
+      updatedAt: 9,
+    });
+    await saveKindWords(id, '   ');
+    expect((await db.thoughts.get(id))?.step).toBeNull();
+    await expect(saveKindWords(id, 'x'.repeat(201))).rejects.toThrow(ResponseValidationError);
+    await expect(saveKindWords(999, 'Hello')).rejects.toThrow('No thought 999');
+  });
+
+  it('never puts kind words over a small step chosen in another tab (REV6-20)', async () => {
+    const id = await oneThought();
+    await chooseOutcome(id, 'act', true);
+    await saveResponse(id, { kind: 'act', step: 'Open the form', stepDone: false });
+    await expect(saveKindWords(id, 'Be kind')).rejects.toThrow(ResponseValidationError);
+    expect(await db.thoughts.get(id)).toMatchObject({ step: 'Open the form', stepFor: 'act' });
+  });
+
+  it('letting go of a thought that was a small step doesn’t turn the step into kind words', async () => {
+    const id = await oneThought();
+    await chooseOutcome(id, 'act', true);
+    await saveResponse(id, { kind: 'act', step: 'Open the form', stepDone: true });
+    await changeOutcome(id, 'release');
+    expect(await db.thoughts.get(id)).toMatchObject({ step: 'Open the form', stepFor: 'act' });
+    await saveResponse(id, { kind: 'release' });
+    expect(await db.thoughts.get(id)).toMatchObject({
+      step: null,
+      stepDone: true,
+      stepFor: 'release',
+    });
   });
 });

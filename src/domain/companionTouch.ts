@@ -88,7 +88,9 @@ function isBreathing(state: TouchState, now: number, canHold: boolean): boolean 
 export function pressDown(state: TouchState, now: number): TouchState {
   return {
     ...state,
-    press: { at: now, stroking: false },
+    // Whole milliseconds. The browser's clock has fractions, and with those (at + 450) - at can be a hair
+    // less than 450: the breathing then began, or turned, one whole breath late.
+    press: { at: Math.floor(now), stroking: false },
     lean: 0,
     reaction: null,
     strokedUntil: null,

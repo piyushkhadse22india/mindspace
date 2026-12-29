@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { TouchCompanion } from '../../components/TouchCompanion';
-import { saveResponse } from '../../data/responses';
+import { saveKindWords, saveResponse } from '../../data/responses';
+import { normaliseDumpText } from '../../domain/dump';
+import type { ReleasePlace } from '../../domain/release';
+import { needsSafetyCheck } from '../../domain/safety';
 import { prefersReducedMotion } from '../../lib/motion';
-import { SkipStep, StepLayout, useSaveError } from './StepLayout';
+import { PretendMine } from './PretendMine';
+import { saveWords } from './saveWords';
+import { SkipStep, StepLayout, useSaveError, type StepError } from './StepLayout';
 
 /** How long the leaf takes to leave. Mirrors `.leaf` and the companion's eyes in flow.css. */
 const DRIFT_MS = 2_200;
@@ -10,9 +15,104 @@ const DRIFT_MS = 2_200;
 interface Props {
   thoughtId: number;
   thought: string;
+  /** What they would tell a friend about it, as it was kept; '' for nothing yet. */
+  said: string;
+  /** It was kept, or taken away again. */
+  onSaid: (words: string) => void;
+  /** Kept in the flow, so the browser's Back and Help now know where the person is. */
+  place: ReleasePlace;
+  onPlace: (place: ReleasePlace) => void;
+  onMove: (place: ReleasePlace) => void;
+  /** The companion may borrow the thought (PRD R31): never once the safety question came up. */
+  mayPretend: boolean;
   onDone: () => void;
   onSkip: () => void;
+  onSafetyQuestion: () => void;
 }
+
+/** Release: the leaf on the stream, and, if they like, what they would tell a friend first. */
+export function ReleaseStep({
+  said,
+  onSaid,
+  place,
+  onPlace,
+  onMove,
+  onSafetyQuestion,
+  ...props
+}: Props) {
+  const { thoughtId, thought, mayPretend } = props;
+  const { error, fail } = useSaveError(
+    'Couldn’t keep what you told me just now. It’s still in the box.',
+  );
+
+  /** The only way words are kept: past the safety phrase check first (H-30). */
+  const keep = async (typed: string): Promise<boolean> => {
+    const words = normaliseDumpText(typed);
+    if (words === said) return true;
+    const goOn = await saveWords(words, () => saveKindWords(thoughtId, words), onSafetyQuestion);
+    if (goOn) onSaid(words);
+    return goOn;
+  };
+
+  // Back at the leaf with something in the box, by the button or the browser's Back: keep it, so
+  // nothing typed is lost, and words that call for the safety question get it here too.
+  const left = place.stage === 'leaf' ? place.draft : null;
+  const latest = useRef({ keep, onPlace, fail });
+  useEffect(() => {
+    latest.current = { keep, onPlace, fail };
+  });
+  useEffect(() => {
+    if (left === null) return;
+    let gone = false;
+    latest.current.keep(left).then(
+      (goOn) => {
+        if (goOn && !gone) latest.current.onPlace({ stage: 'leaf', draft: null });
+      },
+      () => {
+        if (!gone) latest.current.fail();
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [left]);
+
+  // The question is on its way: nothing else to look at or press until it is here.
+  if (left !== null && needsSafetyCheck(left))
+    return <section className="screen" aria-busy="true" />;
+
+  if (place.stage !== 'leaf' && mayPretend) {
+    return (
+      <PretendMine
+        thought={thought}
+        said={said}
+        place={place}
+        onPlace={onPlace}
+        onMove={onMove}
+        onKeep={keep}
+      />
+    );
+  }
+  return (
+    <Leaf
+      {...props}
+      keepError={place.draft === null ? null : error}
+      hasWords={said.length > 0}
+      onPretend={() => {
+        // Words that couldn't be kept open the box again, never the bubble.
+        onMove({ ...place, stage: said && place.draft === null ? 'heard' : 'pretend' });
+      }}
+    />
+  );
+}
+
+type LeafProps = Pick<Props, 'thoughtId' | 'thought' | 'mayPretend' | 'onDone' | 'onSkip'> & {
+  /** They have already said what they would tell a friend. */
+  hasWords: boolean;
+  onPretend: () => void;
+  /** What was in the box couldn't be kept. */
+  keepError: StepError | null;
+};
 
 /**
  * Release (Direction D): the thought rides a leaf on a night stream, and "Release it" lets the
@@ -20,7 +120,16 @@ interface Props {
  * go from the bank, then closes its eyes. Saving happens first; the drift is only the goodbye.
  * Nothing moves on by itself: the person continues when they're ready (WCAG 2.2.1, A11Y-8).
  */
-export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
+function Leaf({
+  thoughtId,
+  thought,
+  mayPretend,
+  hasWords,
+  onPretend,
+  keepError,
+  onDone,
+  onSkip,
+}: LeafProps) {
   const { error, fail } = useSaveError();
   const [stage, setStage] = useState<'here' | 'drifting' | 'gone'>('here');
   const released = stage !== 'here';
@@ -67,7 +176,8 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
   return (
     <StepLayout
       title="Let it drift away"
-      error={error}
+      // They saw it and chose to let go: from then on it is about nothing they can still do.
+      error={error ?? (released ? null : keepError)}
       outcome="release"
       className="release"
       actionsKey={released ? 'released' : 'here'}
@@ -155,11 +265,21 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
         </div>
       </div>
 
+      {/* The companion's offer (R31): read after the thought, drawn above the scene (flow.css). Its
+          place is always here, so nothing moves when it goes. */}
+      <div className="stream-offer">
+        {mayPretend && !released && (
+          <button type="button" className="btn stream-ask" onClick={onPretend}>
+            {hasWords ? 'Read what you told me' : 'What would you tell a friend?'}
+          </button>
+        )}
+      </div>
+
       <div className="stream-words" aria-live="polite">
         {stage === 'gone' ? (
           <>
             <p className="released-title">Off it goes.</p>
-            <p>It was a thought, not a fact. It can drift by.</p>
+            <p>It may float back. That’s normal: you can let it pass again.</p>
           </>
         ) : (
           <p>Watch it drift downstream. You don&rsquo;t have to follow it.</p>

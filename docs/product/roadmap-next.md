@@ -300,4 +300,6 @@ and a clinician to review the crisis wording. F11 to F14 are not planned.
 
 Status (2026-12-29): outside this list, at the owner's request: a place to play with the companion (R28,
 [ADR 0016](../adr/0016-play-with-the-companion.md)) and a clearer first run (R29,
-[review](../design/first-user-review.md)).
+[review](../design/first-user-review.md)). Then a [psychology audit](../design/psychology.md) of the whole
+journey, and what it led to: steps that follow through (R30), "Pretend it's mine" (R31) and an honest,
+warmer ending (R32).

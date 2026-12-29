@@ -57,6 +57,11 @@ export interface Thought {
    * person set for the same hour themselves never does. Optional, like the ones above.
    */
   forWorryTime?: boolean | null;
+  /**
+   * Which way out `step` and `stepDone` were given for, so they keep their meaning when the thought
+   * is moved to another in History (ADR 0017). Read it with `ownStep`. Optional, like the ones above.
+   */
+  stepFor?: Outcome | null;
   createdAt: number;
   updatedAt: number;
 }
