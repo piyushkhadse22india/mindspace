@@ -214,3 +214,16 @@ it('ignores a move or a lift with nothing pressed', () => {
   expect(cancelTouch(UNTOUCHED)).toBe(UNTOUCHED);
   expect(nextChangeAt(UNTOUCHED, 0)).toBeNull();
 });
+
+describe('a browser’s clock, with its fractions of a millisecond', () => {
+  it('never misses the start of the breathing, or a turn of the breath', () => {
+    const turns = (at: number) => play(pressDown(UNTOUCHED, at), at, true).map(({ pose }) => pose);
+    const expected = turns(1_000);
+    expect(expected.slice(0, 4)).toEqual(['press', 'breathe-in', 'breathe-out', 'breathe-in']);
+    // Chrome's clock counts in tenths; (at + 450) - at is less than 450 for some of these.
+    const times = Array.from({ length: 20_000 }, (_, i) => 65_000 + i / 10);
+    expect(times.some((at) => at + HOLD_MS - at < HOLD_MS)).toBe(true);
+    const missed = times.filter((at) => turns(at).join() !== expected.join());
+    expect(missed).toEqual([]);
+  });
+});
