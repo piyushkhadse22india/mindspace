@@ -21,3 +21,4 @@ points to it.
 | [0013](0013-quick-capture.md)               | Quick capture: manifest shortcut and posted share target   | Accepted |
 | [0014](0014-touchable-companion.md)         | A companion you can touch, built as a real button          | Accepted |
 | [0015](0015-own-origin.md)                  | Ready for an origin of its own, with real security headers | Accepted |
+| [0016](0016-play-with-the-companion.md)     | A place to play with the companion                         | Accepted |

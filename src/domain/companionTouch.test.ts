@@ -102,43 +102,43 @@ describe('a tap', () => {
 });
 
 describe('settling', () => {
-  const fiveTaps = (gap: number) => {
+  const eightTaps = (gap: number) => {
     let state = UNTOUCHED;
-    for (let i = 0; i < 5; i++) state = tapAt(state, i * gap);
-    return { state, last: 4 * gap + 60 };
+    for (let i = 0; i < 8; i++) state = tapAt(state, i * gap);
+    return { state, last: 7 * gap + 60 };
   };
 
-  it('calms down on the fifth tap in 4 s, for 10 s', () => {
-    const { state, last } = fiveTaps(300);
+  it('calms down on the eighth tap in 4 s, for 4 s', () => {
+    const { state, last } = eightTaps(300);
     expect(viewAt(state, last + 100)).toMatchObject({
       pose: 'settle',
       face: 'closed',
       glow: 'soft',
       settled: true,
     });
-    expect(viewAt(state, last + 5000)).toMatchObject({ pose: 'rest', face: 'closed' });
+    expect(viewAt(state, last + 2000)).toMatchObject({ pose: 'rest', face: 'closed' });
     expect(viewAt(state, last + SETTLED_MS)).toMatchObject({ face: 'rest', settled: false });
   });
 
-  it('stays lively for five taps spread over more than 4 s', () => {
-    const { state, last } = fiveTaps(1100);
-    expect(viewAt(state, last + 100)).toMatchObject({ pose: 'smile', settled: false });
+  it('stays lively for eight taps spread over more than 4 s', () => {
+    const { state, last } = eightTaps(700);
+    expect(viewAt(state, last + 100)).toMatchObject({ pose: 'hop', settled: false });
   });
 
   it('is not woken, lengthened or rewarded by more tapping', () => {
-    let { state } = fiveTaps(300);
+    let { state } = eightTaps(300);
     const until = state.settledUntil;
-    for (let at = 1500; at < 9000; at += 300) {
+    for (let at = 2400; at < 6000; at += 300) {
       state = tapAt(state, at);
       expect(viewAt(state, at + 100)).toMatchObject({ pose: 'settle', face: 'closed' });
     }
     expect(state.settledUntil).toBe(until);
   });
 
-  it('settles again at once if the tapping goes on after the 10 s', () => {
-    let { state } = fiveTaps(300);
-    for (let at = 1500; at < 11_700; at += 300) state = tapAt(state, at);
-    expect(viewAt(state, 11_700).settled).toBe(true);
+  it('settles again at once if the tapping goes on after the 4 s', () => {
+    let { state } = eightTaps(300);
+    for (let at = 2400; at < 6_900; at += 300) state = tapAt(state, at);
+    expect(viewAt(state, 6_900).settled).toBe(true);
   });
 });
 

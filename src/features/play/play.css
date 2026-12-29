@@ -1,0 +1,213 @@
+/*
+ * Playing with the companion (R28, ADR 0016). usePlayPebble.ts writes how far it is pulled and where
+ * it looks; companion.css draws its faces and glow. Rules are scoped to `.play`, as global.css may
+ * load later.
+ */
+.screen.play {
+  gap: var(--space-4);
+}
+
+.play-head h1 {
+  margin: 0 0 var(--space-1);
+}
+
+.play-head .hint {
+  margin: 0;
+}
+
+.play-stage {
+  position: relative;
+  flex: 1 0 auto;
+  display: grid;
+  place-items: end center;
+  min-height: 290px;
+  padding-bottom: var(--space-5);
+  /* Scrolling still works around the pebble and between bubbles. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Pulled in any direction, so here the page doesn't scroll from the pebble itself. */
+.play .play-pebble {
+  --skew: 0deg;
+  --wide: 1;
+  --tall: 1;
+  --look-x: 0px;
+  --look-y: 0px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.play .play-pebble:active {
+  cursor: grabbing;
+}
+
+.play .play-pebble .companion-face {
+  transform: translate(var(--look-x), var(--look-y));
+  transition: transform 120ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .play .play-pebble .companion-squash {
+    transform: skewX(var(--skew)) scale(var(--wide), var(--tall));
+    /* The spring is worked out frame by frame: a transition on top would drag behind the finger. */
+    transition: none;
+  }
+}
+
+/* ---------- Bubbles ---------- */
+.bubbles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.play-bubble {
+  position: absolute;
+  bottom: 24px;
+  left: calc(var(--left) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: bubble-rise 4.8s linear var(--wait) both;
+}
+
+.play-bubble-skin {
+  display: block;
+  height: 100%;
+  border: 2px solid var(--bubble-edge);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 28%,
+    var(--bubble-shine) 0 7%,
+    transparent 13%,
+    var(--bubble-fill) 100%
+  );
+}
+
+.play {
+  --bubble-edge: rgb(255 212 138 / 75%);
+  --bubble-shine: rgb(255 255 255 / 85%);
+  --bubble-fill: rgb(255 212 138 / 20%);
+}
+
+html.light .play {
+  --bubble-edge: rgb(150 100 30 / 60%);
+  --bubble-shine: rgb(255 255 255 / 95%);
+  --bubble-fill: rgb(255 190 90 / 30%);
+}
+
+.play-bubble[data-popped] {
+  pointer-events: none;
+}
+
+.play-bubble[data-popped] .play-bubble-skin {
+  opacity: 0;
+  transform: scale(1.35);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+@keyframes bubble-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.4), -26px) scale(1);
+  }
+  50% {
+    transform: translate(var(--drift), -120px);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * -0.4), -205px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -235px) scale(1.1);
+  }
+}
+
+/* With reduced motion they are simply there, up in the air, until popped or gone. */
+@media (prefers-reduced-motion: reduce) {
+  .play-bubble {
+    bottom: 190px;
+  }
+
+  .play-bubble:nth-child(even) {
+    bottom: 226px;
+  }
+}
+
+/* ---------- Things to do ---------- */
+.play-things {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.play-toys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.play .btn.play-toy {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 68px;
+  padding: var(--space-2) 0;
+  font-size: var(--text-sm);
+}
+
+.play-toy svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--amber-ink, var(--amber));
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.play .choice-options {
+  gap: var(--space-2);
+}
+
+.play .pill span {
+  min-height: var(--target-min);
+  padding-inline: 0;
+  font-size: var(--text-sm);
+}
+
+/* Small screens and large text: the same things in more rows, so no word is cut or broken. */
+@container (max-width: 19rem) {
+  .play-toys {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .play .choice-options {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@container (max-width: 12rem) {
+  .play .choice-options {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-height: 640px) {
+  .play-stage {
+    min-height: 240px;
+    padding-bottom: var(--space-2);
+  }
+}

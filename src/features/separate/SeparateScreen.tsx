@@ -323,9 +323,13 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
         </p>
       )}
       <ActionDock>
+        <p id="separate-next" className="fine dock-note">
+          Next: two quick questions about {cards.length > 1 ? 'each one' : 'it'}.
+        </p>
         <button
           type="button"
           className="btn primary"
+          aria-describedby="separate-next"
           disabled={!allFilled || saving}
           onClick={() => void confirm()}
         >
@@ -337,7 +341,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
           disabled={saving}
           onClick={() => void justSave()}
         >
-          Just save it
+          Save without sorting
         </button>
       </ActionDock>
     </section>

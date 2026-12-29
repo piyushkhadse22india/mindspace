@@ -187,12 +187,12 @@ test('History: search, way out, delete; all accessible', async ({ page }) => {
   ]) {
     await page.getByRole('textbox').fill(text);
     await page.getByRole('button', { name: 'Put it down' }).click();
-    await page.getByRole('button', { name: 'Just save it' }).click();
+    await page.getByRole('button', { name: 'Save without sorting' }).click();
     await page.getByRole('button', { name: 'Put something else down' }).click();
   }
   await page.getByRole('textbox').fill('Rent is due next week.');
   await page.getByRole('button', { name: 'Put it down' }).click();
-  await page.getByRole('button', { name: 'Just save it' }).click();
+  await page.getByRole('button', { name: 'Save without sorting' }).click();
 
   await page.getByRole('button', { name: 'History' }).click();
   await expect(page).toHaveURL(/#history$/);
@@ -209,14 +209,14 @@ test('History: search, way out, delete; all accessible', async ({ page }) => {
   await expect(page.getByText('Nothing matches “rent”.')).toBeVisible();
 });
 
-test('Your data: real encrypted backup download and restore', async ({ page }) => {
+test('Settings: real encrypted backup download and restore', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('textbox').fill('A thought worth keeping safe.');
   await page.getByRole('button', { name: 'Put it down' }).click();
-  await page.getByRole('button', { name: 'Just save it' }).click();
+  await page.getByRole('button', { name: 'Save without sorting' }).click();
 
   await page.goto('./#data');
-  await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: /^Back up/ }).click();
   await page.getByRole('button', { name: /^Restore a backup/ }).click();
@@ -264,7 +264,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await expect(page.getByText('Cannot sleep.')).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/night/);
     await expectAccessible(page);
-    await page.getByRole('button', { name: 'Your data' }).click();
+    await page.getByRole('button', { name: 'Settings' }).click();
     await expect(page.locator('html')).toHaveClass(/night/);
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Help now' }).click();

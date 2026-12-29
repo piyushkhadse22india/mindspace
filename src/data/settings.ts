@@ -1,4 +1,5 @@
 import { isCompanionName, validateCompanionName } from '../domain/companion';
+import { isWears, type Wears } from '../domain/companionPlay';
 import { isNightSetting, type NightSetting } from '../domain/night';
 import { isWorryTime, movedToWorryTime } from '../domain/worryTime';
 import { db, type MindspaceDB } from './db';
@@ -126,4 +127,17 @@ export async function getCompanionTouch(database: MindspaceDB = db): Promise<boo
 
 export async function setCompanionTouch(on: boolean, database: MindspaceDB = db): Promise<void> {
   await database.settings.put({ key: COMPANION_TOUCH_KEY, value: on });
+}
+
+/* ---------- What the companion wears (R28, ADR 0016) ---------- */
+
+const COMPANION_WEARS_KEY = 'companionWears';
+
+export async function getCompanionWears(database: MindspaceDB = db): Promise<Wears> {
+  const value = (await database.settings.get(COMPANION_WEARS_KEY))?.value;
+  return isWears(value) ? value : 'none';
+}
+
+export async function setCompanionWears(wears: Wears, database: MindspaceDB = db): Promise<void> {
+  await database.settings.put({ key: COMPANION_WEARS_KEY, value: wears });
 }

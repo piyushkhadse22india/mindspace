@@ -20,7 +20,7 @@ test('reduced motion: no animation runs on Welcome, Unload or Saved', async ({ p
 
   await page.getByRole('textbox').fill('One thought here.');
   await page.getByRole('button', { name: 'Put it down' }).click();
-  await page.getByRole('button', { name: 'Just save it' }).click();
+  await page.getByRole('button', { name: 'Save without sorting' }).click();
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
   expect(await running()).toBe(0);
 });

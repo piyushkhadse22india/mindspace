@@ -124,15 +124,15 @@ describe('"Lighter than before?" is asked exactly once (QA-2, UX-4)', () => {
 });
 
 describe('saved words stay saved (UX-1)', () => {
-  it('"Just save it", then "Put something else down", starts with an empty box', async () => {
+  it('"Save without sorting", then "Put something else down", starts with an empty box', async () => {
     const user = userEvent.setup();
     render(<App />);
     // Two sessions in a row, as in the review.
     await putDown(user, 'First entry.');
-    await user.click(await screen.findByRole('button', { name: 'Just save it' }));
+    await user.click(await screen.findByRole('button', { name: 'Save without sorting' }));
     await user.click(await screen.findByRole('button', { name: 'Put something else down' }));
     await putDown(user, 'Words I already saved.');
-    await user.click(await screen.findByRole('button', { name: 'Just save it' }));
+    await user.click(await screen.findByRole('button', { name: 'Save without sorting' }));
     await user.click(await screen.findByRole('button', { name: 'Put something else down' }));
 
     const box = await screen.findByRole('textbox', { name: /what’s on your mind/i });

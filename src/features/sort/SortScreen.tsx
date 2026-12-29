@@ -64,6 +64,8 @@ interface Props {
   /** One step back: the same as the browser's Back. */
   onBack: () => void;
   onSorted: (summary: OutcomeSummary) => void;
+  /** Enough for now: what is done stays done, the rest waits on Unload. */
+  onLeave: () => void;
   /** The entry is no longer there (deleted in History). */
   onGone: () => void;
 }
@@ -88,7 +90,16 @@ function idAt(list: readonly Thought[], index: number): Pick<SortAt, 'thoughtId'
 }
 
 /** One thought at a time, two taps, one suggested way out (spec M2), then its step (M3). */
-export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGone }: Props) {
+export function SortScreen({
+  dumpId,
+  at,
+  onPlace,
+  onMove,
+  onBack,
+  onLeave,
+  onSorted,
+  onGone,
+}: Props) {
   const [thoughts, setThoughts] = useState<Thought[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // One move at a time: a double tap must never skip a card or repeat a step (QA-2).
@@ -267,6 +278,7 @@ export function SortScreen({ dumpId, at, onPlace, onMove, onBack, onSorted, onGo
         if (current.respondedAt === null) onMove({ ...at, view: 'step' });
         else void once(() => advance(thoughts));
       }}
+      onLeave={onLeave}
       {...(index > 0 ? { onBack } : {})}
     />
   );
@@ -288,6 +300,7 @@ interface CardProps {
   onChoose: (outcome: Outcome, tookSuggestion: boolean) => void;
   /** For a thought that already has a way out: on to its step, or past it if it's done. */
   onContinue: () => void;
+  onLeave: () => void;
   onBack?: () => void;
 }
 
@@ -305,7 +318,16 @@ function answersInWords(answers: Answers): string {
   return `${labelOf(INFLUENCE, answers.influence)} · ${second}`;
 }
 
-function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, onBack }: CardProps) {
+function SortCard({
+  thought,
+  position,
+  total,
+  onAnswer,
+  onChoose,
+  onContinue,
+  onLeave,
+  onBack,
+}: CardProps) {
   const headingRef = useScreenStart();
   // A thought with a way out shows it first (QA-8); "Choose another way" opens the choice again.
   const [panel, setPanel] = useState<Panel>(thought.outcome ? 'chosen' : 'suggestion');
@@ -363,6 +385,13 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
   const status = suggested
     ? `Suggestion: ${OUTCOMES[suggested].label}. ${OUTCOMES[suggested].benefit}.`
     : '';
+
+  // On every card, in the same place: a way out of sorting that isn't only the browser's Back.
+  const finishLater = (
+    <button type="button" className="btn link" onClick={onLeave}>
+      Finish later
+    </button>
+  );
 
   return (
     <section className="screen sort" aria-labelledby="sort-title">
@@ -459,6 +488,8 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
         {status}
       </p>
 
+      {!chosen && !suggestion && panel === 'suggestion' && <ActionDock>{finishLater}</ActionDock>}
+
       {chosen && (
         <>
           <section
@@ -481,15 +512,18 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
             <button type="button" className="btn primary" onClick={onContinue}>
               Continue
             </button>
-            <button
-              type="button"
-              className="btn link"
-              onClick={() => {
-                show('other', 'other-title');
-              }}
-            >
-              Choose another way
-            </button>
+            <div className="dock-links">
+              <button
+                type="button"
+                className="btn link"
+                onClick={() => {
+                  show('other', 'other-title');
+                }}
+              >
+                Choose another way
+              </button>
+              {finishLater}
+            </div>
           </ActionDock>
         </>
       )}
@@ -525,15 +559,18 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
             >
               {OUTCOMES[suggestion.outcome].action}
             </button>
-            <button
-              type="button"
-              className="btn link"
-              onClick={() => {
-                show('other', 'other-title');
-              }}
-            >
-              Choose another way
-            </button>
+            <div className="dock-links">
+              <button
+                type="button"
+                className="btn link"
+                onClick={() => {
+                  show('other', 'other-title');
+                }}
+              >
+                Choose another way
+              </button>
+              {finishLater}
+            </div>
           </ActionDock>
         </>
       )}
@@ -561,19 +598,22 @@ function SortCard({ thought, position, total, onAnswer, onChoose, onContinue, on
               ))}
             </ul>
           </section>
-          {suggestion && (
-            <ActionDock>
-              <button
-                type="button"
-                className="btn link"
-                onClick={() => {
-                  show('suggestion', 'suggestion-title');
-                }}
-              >
-                Back to the suggestion
-              </button>
-            </ActionDock>
-          )}
+          <ActionDock>
+            <div className="dock-links">
+              {suggestion && (
+                <button
+                  type="button"
+                  className="btn link"
+                  onClick={() => {
+                    show('suggestion', 'suggestion-title');
+                  }}
+                >
+                  Back to the suggestion
+                </button>
+              )}
+              {finishLater}
+            </div>
+          </ActionDock>
         </>
       )}
     </section>

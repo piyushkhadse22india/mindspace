@@ -18,7 +18,7 @@ import { downloadTextFile } from '../../lib/download';
 const OUT_OF_RANGE = `Pick a time from ${describeWorryTime(EARLIEST_WORRY_TIME)} to ${describeWorryTime(LATEST_WORRY_TIME)}.`;
 
 /**
- * What the "Worry time" row in Your data opens (PRD R26): one set time a day for what can wait.
+ * What the "Worry time" row in Settings opens (PRD R26): one set time a day for what can wait.
  * Off until the person turns it on, and never a notification: a reminder is theirs to add to their
  * own calendar.
  */

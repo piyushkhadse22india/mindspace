@@ -9,7 +9,7 @@ import { clearWorryTime, getWorryTime, setWorryTime } from '../data/settings';
 import { chooseOutcome, getThoughts, saveThoughts } from '../data/thoughts';
 import { App } from './App';
 
-/** Worry time (PRD R26): set in Your data, offered in Plan, gone through on Unload. */
+/** Worry time (PRD R26): set in Settings, offered in Plan, gone through on Unload. */
 const at = (h: number, min = 0, day = 16) => new Date(2026, 11, day, h, min);
 const SIX = 18 * 60;
 
@@ -65,7 +65,7 @@ async function comeBackAt(when: Date) {
 const press = (user: ReturnType<typeof userEvent.setup>, name: string) =>
   user.click(screen.getByRole('button', { name }));
 
-describe('setting a worry time in Your data', () => {
+describe('setting a worry time in Settings', () => {
   async function openRow() {
     const user = userEvent.setup();
     window.location.hash = '#data';

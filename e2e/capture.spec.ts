@@ -177,7 +177,7 @@ test('words in a link never reach the box', async ({ page }) => {
   await expect(page).toHaveURL(/\/mindspace\/$/);
 });
 
-test('companion name: set in Your data, greets on Unload, accessible', async ({ page }) => {
+test('companion name: set in Settings, greets on Unload, accessible', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('textbox')).toBeVisible();

@@ -56,7 +56,14 @@ async function readComfort(): Promise<string> {
 }
 
 /** App lock, backup, comfort and deleting everything, as rows that open (spec M4, ADR 0008, U10). */
-export function DataScreen({ onErased }: { onErased?: () => void }) {
+export function DataScreen({
+  onErased,
+  onPlay,
+}: {
+  onErased?: () => void;
+  /** Opens the play screen (R28); absent once the safety question has come up. */
+  onPlay?: () => void;
+}) {
   const headingRef = useScreenStart();
   const lock = useLockStatus();
   const night = useLiveQuery(getNightSetting, []);
@@ -69,7 +76,7 @@ export function DataScreen({ onErased }: { onErased?: () => void }) {
   return (
     <section className="screen data" aria-labelledby="data-title">
       <h1 id="data-title" ref={headingRef} tabIndex={-1}>
-        Your data
+        Settings
       </h1>
       <p className="hint">Everything stays on this device unless you make a backup.</p>
 
@@ -105,7 +112,7 @@ export function DataScreen({ onErased }: { onErased?: () => void }) {
           title="Your companion"
           state={companionName === undefined ? undefined : (companionName ?? 'No name')}
         >
-          <CompanionNameSetting />
+          <CompanionNameSetting {...(onPlay ? { onPlay } : {})} />
         </SettingRow>
         <SettingRow
           title="Appearance"

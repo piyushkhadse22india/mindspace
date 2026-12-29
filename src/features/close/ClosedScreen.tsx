@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionDock } from '../../components/ActionDock';
 import { HoldHint, TouchCompanion } from '../../components/TouchCompanion';
+import { PlayInvite } from '../play/PlayInvite';
 import { getCameBack } from '../../data/cameBack';
 import { getLighter, recordLighter } from '../../data/dumps';
 import type { OutcomeSummary } from '../../data/thoughts';
@@ -19,6 +20,8 @@ interface Props {
   sortedDumpId?: number;
   /** The person went to Help now from the safety check: plain words, no companion (UX-3). */
   afterCrisis?: boolean;
+  /** Touched, the companion offers to play (R28). Not at night, and never after a crisis. */
+  onPlay?: () => void;
 }
 
 /** What happened to the thoughts, in words. Never a total, never a count of what was "sorted". */
@@ -55,11 +58,14 @@ function PlainClose({ onAgain }: Pick<Props, 'onAgain'>) {
   );
 }
 
-function Saved({ summary, onAgain, onSortNow, sortedDumpId }: Omit<Props, 'afterCrisis'>) {
+function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props, 'afterCrisis'>) {
   const [resting, setResting] = useState(false);
+  const [invited, setInvited] = useState(false);
   // On arrival, and again when "Done for now" replaces the words: the new heading is read out.
   const headingRef = useScreenStart(resting ? 'resting' : 'saved');
   const night = onSortNow !== undefined;
+  const mayPlay = onPlay !== undefined && !night && !resting;
+  const offersPlay = mayPlay && invited;
   const outcomes = summary ? OUTCOME_ORDER.filter((o) => summary[o] > 0) : [];
 
   const again = (
@@ -76,9 +82,16 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId }: Omit<Props, 'after
             mood={resting || night ? 'sleepy' : 'happy'}
             size={128}
             hold
-            {...(resting ? {} : { describedBy: 'hold-hint' })}
+            {...(resting || offersPlay ? {} : { describedBy: 'hold-hint' })}
+            {...(mayPlay
+              ? {
+                  onTouched: () => {
+                    setInvited(true);
+                  },
+                }
+              : {})}
           />
-          {!resting && <HoldHint id="hold-hint" />}
+          {offersPlay ? <PlayInvite onPlay={onPlay} /> : !resting && <HoldHint id="hold-hint" />}
         </div>
         {resting ? (
           <div className="closed-words">

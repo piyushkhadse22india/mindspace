@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ActionDock } from '../../components/ActionDock';
 import { TouchCompanion } from '../../components/TouchCompanion';
+import { useCompanionTouch } from '../../components/useCompanionTouch';
 import { getCompanionName } from '../../data/settings';
 import { welcomeGreeting } from '../../domain/companion';
 import { useScreenStart } from '../../lib/useScreenStart';
@@ -15,11 +16,15 @@ interface Props {
  */
 export function WelcomeScreen({ onStart }: Props) {
   const headingRef = useScreenStart();
+  const touchable = useCompanionTouch();
   const greeting = welcomeGreeting(useLiveQuery(getCompanionName, []) ?? null);
   return (
     <section className="screen welcome" aria-labelledby="welcome-title">
       <div className="welcome-body rise">
-        <TouchCompanion mood="happy" size={160} />
+        <div className="welcome-companion">
+          <TouchCompanion mood="happy" size={160} />
+          {touchable && <p className="fine">Go on, give me a poke.</p>}
+        </div>
         <h1 id="welcome-title" ref={headingRef} tabIndex={-1}>
           {greeting && <span className="bubble-greeting">{greeting}</span>}
           {greeting && ' '}

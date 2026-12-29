@@ -29,7 +29,7 @@ Read each task as written. Don't demonstrate or point.
 | 3   | "Now do it once more, but this time **speak** instead of typing, if you're comfortable."                 | Finds **Speak**; reads the voice notice; reaction to Google/Apple processing                                                                                                                                            | They tap **Put it down** (then let them finish or tap Just save it) |
 | 4   | "Imagine you were having a really hard moment and wanted to talk to someone. Show me where you'd go."    | **Time this strictly.** Target: under 10 seconds                                                                                                                                                                        | They're on the Help now screen                                      |
 | 5   | "Find the thing you planned earlier, or search for one word you wrote."                                  | Finds **History**; uses search; understands Coming up                                                                                                                                                                   | They point to the result                                            |
-| 6   | "Make a backup of what's in the app, as if you were changing phones."                                    | Finds **Your data**; passphrase rules; reaction to the warning                                                                                                                                                          | The backup downloads, or they give up                               |
+| 6   | "Make a backup of what's in the app, as if you were changing phones."                                    | Finds **Settings**; passphrase rules; reaction to the warning                                                                                                                                                           | The backup downloads, or they give up                               |
 
 If they're stuck for over 60 seconds, ask "What would you try next?". After another 60 seconds, help
 them on and mark the task as assisted.
@@ -57,5 +57,5 @@ safety protocol in the [test plan](test-plan.md). Their thank-you is unaffected.
 ## 7. Close (10 minutes)
 
 - Give them the [post-test questions](post-test.md).
-- Offer to show them **Your data → Delete everything** if they'd like to clear the app.
+- Offer to show them **Settings → Delete everything** if they'd like to clear the app.
 - Finish with the [debrief](debrief.md).

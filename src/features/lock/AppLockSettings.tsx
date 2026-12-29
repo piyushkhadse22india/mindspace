@@ -55,7 +55,7 @@ function PasswordField({
   );
 }
 
-/** What the "App lock" row of Your data opens (R15, ADR 0009). The row names it. */
+/** What the "App lock" row of Settings opens (R15, ADR 0009). The row names it. */
 export function AppLockSettings() {
   const lock = useLockStatus();
   const [mode, setMode] = useState<Mode>('idle');

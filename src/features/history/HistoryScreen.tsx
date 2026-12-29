@@ -137,9 +137,9 @@ export function HistoryScreen({
             type="button"
             className="btn small"
             onClick={onOpenData}
-            aria-label="Your data: backup, restore, app lock and night mode"
+            aria-label="Settings: backup, app lock, appearance and your companion"
           >
-            Your data
+            Settings
           </button>
         </div>
       </div>

@@ -9,32 +9,39 @@ come first, especially clinical review and the move to an isolated origin.
 
 ## What is in this release
 
-PRD requirements R1–R27, with automated tests:
+PRD requirements R1–R29, with automated tests:
 
-| Area        | Requirements                                                                                                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Put it down | R1 typing, R2 voice with consent, R3 drafts never lost, R20 quick capture (shortcut and Android share)                                                                                                  |
-| Sort        | R6 thought cards, R7 one at a time, R8 two-tap routing, R4 deliberate close, R16 "Lighter than before?", R18 "This came back"                                                                           |
-| Ways out    | R9 Act, Plan, Soothe, Release; R19 5-4-3-2-1 grounding; R17 plan check-in; R26 worry time                                                                                                               |
-| Keep        | R10 History, R24 correct or delete one thought, R25 look-back, R11 encrypted backup, R12 night mode                                                                                                     |
-| Protect     | R5 Help now, R13 safety plan, R14 install and offline, R15 app lock with encryption at rest                                                                                                             |
-| Feel        | Direction D night companion (never on Help now, the safety check or the close after it), R21 name your companion, R22 a companion you can touch, R23 the interface upgrade; R27 an optional light theme |
+| Area        | Requirements                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Put it down | R1 typing, R2 voice with consent, R3 drafts never lost, R20 quick capture (shortcut and Android share)                                                                                                                                                        |
+| Sort        | R6 thought cards, R7 one at a time, R8 two-tap routing, R4 deliberate close, R16 "Lighter than before?", R18 "This came back"                                                                                                                                 |
+| Ways out    | R9 Act, Plan, Soothe, Release; R19 5-4-3-2-1 grounding; R17 plan check-in; R26 worry time                                                                                                                                                                     |
+| Keep        | R10 History, R24 correct or delete one thought, R25 look-back, R11 encrypted backup, R12 night mode                                                                                                                                                           |
+| Protect     | R5 Help now, R13 safety plan, R14 install and offline, R15 app lock with encryption at rest                                                                                                                                                                   |
+| Feel        | Direction D night companion (never on Help now, the safety check or the close after it), R21 name your companion, R22 a companion you can touch, R23 the interface upgrade; R27 an optional light theme, R28 a place to play with it, R29 a clearer first run |
 
 ## Evidence
 
 | Check                               | Result                                                                                                                                                                                                                                                                                                                                                                                |
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit and component tests            | 743 passing; CI also enforces coverage                                                                                                                                                                                                                                                                                                                                                |
-| Browser tests (Pixel 7 and desktop) | 232 passing. They include real double taps on small phones, text at 200%, contrast measured on the painted pixels in the dark, night and light colours, axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
+| Unit and component tests            | 769 passing; CI also enforces coverage                                                                                                                                                                                                                                                                                                                                                |
+| Browser tests (Pixel 7 and desktop) | 248 passing. They include real double taps on small phones, text at 200%, contrast measured on the painted pixels in the dark, night and light colours, axe WCAG 2.2 AA scans of the main screens, plus separate checks for the light and dark settings, night mode, 320 px, reduced motion, offline, app lock and the share target. Not every screen is scanned in every combination |
 | Dependencies                        | `npm audit`: 0 vulnerabilities (moderate and above)                                                                                                                                                                                                                                                                                                                                   |
 | Static analysis                     | CodeQL passes in CI                                                                                                                                                                                                                                                                                                                                                                   |
 | Release review, R1–R16              | Four separate reviewer agents (QA, accessibility, security, product/UX) on 2026-12-17: 0 blockers; every P0 and P1 finding fixed ([triage](release-review.md))                                                                                                                                                                                                                        |
 | Release review, R17–R21             | Four separate reviewer agents on 2026-12-24: 0 blockers, 7 high; all high findings fixed with tests ([report](reviews/r17-r21.md))                                                                                                                                                                                                                                                    |
 | Release review, R22–R23             | Two separate reviewer agents on 2026-12-25, before merge: 2 high findings and 23 others; 24 fixed, 1 accepted ([report](reviews/r22-r23.md))                                                                                                                                                                                                                                          |
 | Release review, R24–R27             | One separate reviewer agent on 2026-12-25, before merge: 0 blockers, 5 medium and 8 low findings; 12 fixed, 1 accepted. A second look at the fixes found 5 more, all fixed ([report](reviews/r24-r27.md))                                                                                                                                                                             |
+| Release review, R28–R29             | One separate reviewer agent on 2026-12-29, before merge: 0 blockers, 1 high, 5 medium and 7 low findings, all fixed ([report](reviews/r28-r29.md))                                                                                                                                                                                                                                    |
 
 All reviews were done by AI agents. No clinician, security professional or person using a screen
 reader has reviewed the app yet.
+
+### What the R28–R29 review changed
+
+1. **Safety:** with the play screen's address open, a reload could put it in place of an unanswered safety
+   question. Play is now ruled out while a question is waiting, and leaves no page behind.
+2. **Access:** at 200% text the play buttons ran over each other. The rows now follow the text size.
 
 ### What the R24–R27 review changed
 

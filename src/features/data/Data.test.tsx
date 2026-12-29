@@ -10,7 +10,7 @@ beforeEach(() => {
 
 const row = (name: RegExp) => screen.findByRole('button', { name });
 
-describe('Your data: night mode (UX-29)', () => {
+describe('Settings: night mode (UX-29)', () => {
   it('uses short tiles that fit, with the hours in the hint', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
@@ -21,7 +21,7 @@ describe('Your data: night mode (UX-29)', () => {
   });
 });
 
-describe('Your data: a row with work in progress', () => {
+describe('Settings: a row with work in progress', () => {
   it('stays open until its result is shown', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
@@ -42,7 +42,7 @@ describe('Your data: a row with work in progress', () => {
   });
 });
 
-describe('Your data: backup errors (A11Y-7)', () => {
+describe('Settings: backup errors (A11Y-7)', () => {
   it('links the mismatch error to the field and announces it from a mounted live region', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
@@ -66,7 +66,7 @@ describe('Your data: backup errors (A11Y-7)', () => {
   });
 });
 
-describe('Your data: restore file picker (UX-29)', () => {
+describe('Settings: restore file picker (UX-29)', () => {
   it('shows its own button and file name instead of the browser text', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
@@ -81,7 +81,7 @@ describe('Your data: restore file picker (UX-29)', () => {
   });
 });
 
-describe('Your data: delete everything (QA-6, UX-23, A11Y-2)', () => {
+describe('Settings: delete everything (QA-6, UX-23, A11Y-2)', () => {
   it('says the safety plan goes too, and keeps focus on a sensible control', async () => {
     const user = userEvent.setup();
     render(<DataScreen />);
@@ -102,7 +102,7 @@ describe('Your data: delete everything (QA-6, UX-23, A11Y-2)', () => {
   });
 });
 
-describe('Your data: rows that open in place (U10)', () => {
+describe('Settings: rows that open in place (U10)', () => {
   it('shows every setting with its state, all closed, and the storage warning in view', async () => {
     render(<DataScreen />);
     expect(await row(/^App lock Off$/)).toHaveAttribute('aria-expanded', 'false');

@@ -107,7 +107,7 @@ describe('flowReducer', () => {
     expect(flowReducer(initialFlow, { type: 'separated' })).toBe(initialFlow);
   });
 
-  it('"Just save it" closes; words typed on Separate still get the safety question first', () => {
+  it('"Save without sorting" closes; words typed on Separate still get the safety question first', () => {
     const separate: Flow = { screen: 'separate', dumpId: 7 };
     const leave = { type: 'saved-without-sorting', dumpId: 7 } as const;
     const closed = { screen: 'closed', summary: null };

@@ -72,7 +72,7 @@ test.describe('at 320 px', () => {
     await expect(page.getByRole('button', { name: 'Help now', exact: true })).toBeVisible();
   });
 
-  test('Your data with text spacing: long buttons wrap, nothing scrolls sideways (A11Y-4)', async ({
+  test('Settings with text spacing: long buttons wrap, nothing scrolls sideways (A11Y-4)', async ({
     page,
   }) => {
     await start(page);
@@ -174,13 +174,13 @@ test('the companion greets, then rests within 5 seconds (A11Y-9)', async ({ page
   }
 });
 
-test('keyboard focus is visible on every control of Your data and History (A11Y-1)', async ({
+test('keyboard focus is visible on every control of Settings and History (A11Y-1)', async ({
   page,
 }) => {
   await start(page);
   await page.getByRole('textbox').fill('A thought to find in History.');
   await page.getByRole('button', { name: 'Put it down' }).click();
-  await page.getByRole('button', { name: 'Just save it' }).click();
+  await page.getByRole('button', { name: 'Save without sorting' }).click();
   await expect(page.getByRole('heading', { name: 'Saved.' })).toBeVisible();
 
   for (const hash of ['#history', '#data']) {

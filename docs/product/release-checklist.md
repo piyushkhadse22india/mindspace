@@ -29,13 +29,13 @@ account or settings changes no one else can make.
 
 ### Privacy
 
-- [ ] Privacy notice visible in the app (About or Your data), matching `docs/privacy/privacy.md`
+- [ ] Privacy notice visible in the app (About or Settings), matching `docs/privacy/privacy.md`
 - [ ] Voice notice names Google and Apple correctly
 - [ ] No network requests besides the app's own files (end-to-end test passes on the live site)
 
 ### Quality, by hand
 
-- [ ] TalkBack on Android Chrome: full flow, Help now, History, Your data
+- [ ] TalkBack on Android Chrome: full flow, Help now, History, Settings
 - [ ] VoiceOver on iPhone Safari: same
 - [ ] 200% browser zoom and a 320 px wide screen: nothing cut off, no sideways scrolling
 - [ ] Keyboard only on desktop: every action reachable with a visible focus ring

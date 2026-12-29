@@ -195,7 +195,7 @@ export interface EraseOptions {
   /**
    * Keep the safety plan (QA-6). The lock screen's "Forgot your passcode?" erase keeps it: it is
    * stored unencrypted by design, and someone locked out in distress must not lose their crisis
-   * contact. Your data → Delete everything removes it. Defaults to keeping it only while locked,
+   * contact. Settings → Delete everything removes it. Defaults to keeping it only while locked,
    * which is exactly when the forgot-passcode erase is offered.
    */
   keepSafetyPlan?: boolean;

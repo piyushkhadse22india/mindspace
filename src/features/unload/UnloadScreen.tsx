@@ -12,6 +12,8 @@ import { appendDictated, type DictationError } from '../../lib/speech';
 import { Companion, type CompanionMood } from '../../components/Companion';
 import { SpeechBubble } from '../../components/SpeechBubble';
 import { TouchCompanion } from '../../components/TouchCompanion';
+import { needsSafetyCheck } from '../../domain/safety';
+import { PlayInvite } from '../play/PlayInvite';
 import { useScreenStart } from '../../lib/useScreenStart';
 import { useDictation } from './useDictation';
 import { PlanCheckIn, type Waiting } from './PlanCheckIn';
@@ -50,6 +52,8 @@ interface Props {
   /** The person's worry time in minutes after midnight, or null (PRD R26). */
   worryTime?: number | null;
   worryTimeNow?: boolean;
+  /** Offered once the companion is touched (R28). Absent at night and once the safety question came up. */
+  onPlay?: () => void;
 }
 
 export function UnloadScreen({
@@ -60,6 +64,7 @@ export function UnloadScreen({
   checkInFrom = 0,
   worryTime = null,
   worryTimeNow = false,
+  onPlay,
 }: Props) {
   const headingRef = useScreenStart();
   const hintId = useId();
@@ -69,6 +74,8 @@ export function UnloadScreen({
   const [text, setText] = useState('');
   const [typed, setTyped] = useState(false);
   const [writing, setWriting] = useState(false);
+  // Touched, the companion offers to play; writing takes the offer back (R28).
+  const [invited, setInvited] = useState(false);
   const [usedVoice, setUsedVoice] = useState(false);
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [showVoiceNotice, setShowVoiceNotice] = useState(false);
@@ -124,6 +131,7 @@ export function UnloadScreen({
   );
   const noteWriting = () => {
     setWriting(true);
+    setInvited(false);
     clearTimeout(writingTimer.current);
     writingTimer.current = setTimeout(() => {
       setWriting(false);
@@ -332,6 +340,10 @@ export function UnloadScreen({
     }
   };
 
+  // Not beside words that will bring the safety question (H-29).
+  const mayPlay = onPlay !== undefined && !needsSafetyCheck(text);
+  const offersPlay = invited && mayPlay;
+
   return (
     <section className="screen unload" aria-labelledby="unload-title">
       <div className="companion-row rise">
@@ -341,6 +353,13 @@ export function UnloadScreen({
           <TouchCompanion
             mood={night ? 'calm' : (checkInMood ?? 'idle')}
             listening={writing || dictation.listening}
+            {...(mayPlay
+              ? {
+                  onTouched: () => {
+                    setInvited(true);
+                  },
+                }
+              : {})}
           />
         )}
         <SpeechBubble className="unload-bubble">
@@ -351,13 +370,15 @@ export function UnloadScreen({
               {night ? 'Still up? What’s on your mind?' : 'What’s on your mind?'}
             </span>
           </h1>
-          <p id={hintId} className="hint">
+          {/* The box is still described by it while the offer has its place. */}
+          <p id={hintId} className={offersPlay ? 'visually-hidden' : 'hint'}>
             {night
               ? 'It’s late. Put it down, and leave the sorting for the morning.'
               : worryHint
                 ? WORRY_HINTS[worryHint]
                 : 'Put it all down. It doesn’t need to make sense.'}
           </p>
+          {offersPlay && <PlayInvite onPlay={onPlay} />}
         </SpeechBubble>
       </div>
 

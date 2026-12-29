@@ -20,7 +20,7 @@ export type Flow =
       dumpId: number;
       night: boolean;
       resume?: { separated: boolean };
-      /** Asked on the way out ("Just save it"): once safe, close instead of sorting. */
+      /** Asked on the way out ("Save without sorting"): once safe, close instead of sorting. */
       closing?: boolean;
       /** Asked about words just changed in History: once safe, History opens again (R24). */
       fromHistory?: boolean;

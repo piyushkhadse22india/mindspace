@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { at, begin, seed } from './seed';
 
-/** The optional light theme (PRD R27): chosen in Your data, readable everywhere, never at night. */
+/** The optional light theme (PRD R27): chosen in Settings, readable everywhere, never at night. */
 const DARK = 'rgb(15, 34, 51)';
 const LIGHT = 'rgb(232, 239, 245)';
 
@@ -35,9 +35,9 @@ test('Light, Dark and Match device, kept for next time', async ({ page }) => {
   await expect.poll(() => ground(page)).toBe(LIGHT);
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#e8eff5');
   await expect(button(page, /^Appearance/)).toContainText('Light');
-  await expectAccessible(page, 'Your data, open row');
+  await expectAccessible(page, 'Settings, open row');
   await page.reload();
-  await page.getByRole('heading', { name: 'Your data' }).waitFor();
+  await page.getByRole('heading', { name: 'Settings' }).waitFor();
   expect(await ground(page)).toBe(LIGHT);
 
   await button(page, /^Appearance/).click();
@@ -144,7 +144,7 @@ test('every screen meets AA in light', async ({ page }) => {
   await page.getByRole('heading', { name: 'Can I check something?' }).waitFor();
   await expectAccessible(page, 'safety check');
   await button(page, 'No, I’m safe right now').click();
-  await button(page, 'Just save it').click();
+  await button(page, 'Save without sorting').click();
   await button(page, 'Put something else down').waitFor();
   await expectAccessible(page, 'closed after a crisis');
 });

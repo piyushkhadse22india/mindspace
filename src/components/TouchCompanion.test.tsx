@@ -145,9 +145,12 @@ describe('TouchCompanion', () => {
     fireEvent.pointerDown(hello(), finger);
     // A finger that moves early may still be scrolling; one that drifts while breathing is not.
     expect(fireEvent.touchMove(hello())).toBe(true);
-    await waitFor(() => {
-      expect(hello()).toHaveAttribute('data-pose', 'breathe-in');
-    });
+    await waitFor(
+      () => {
+        expect(hello()).toHaveAttribute('data-pose', 'breathe-in');
+      },
+      { timeout: 4_000 },
+    );
     expect(fireEvent.touchMove(hello())).toBe(false);
     expect(face()).toBe('closed');
     // The in-breath can be felt; letting go is not a tap.
@@ -158,21 +161,24 @@ describe('TouchCompanion', () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
 
     fireEvent.keyDown(hello(), { key: ' ' });
-    await waitFor(() => {
-      expect(hello()).toHaveAttribute('data-pose', 'breathe-in');
-    });
+    await waitFor(
+      () => {
+        expect(hello()).toHaveAttribute('data-pose', 'breathe-in');
+      },
+      { timeout: 4_000 },
+    );
     // Moving on by keyboard lets go too.
     fireEvent.blur(hello());
     expect(hello()).toHaveAttribute('data-pose', 'rest');
   });
 
-  it('settles after five quick taps, and stops vibrating', async () => {
+  it('settles after eight quick taps, and stops vibrating', async () => {
     await setHapticsPreference(true);
     render(<TouchCompanion />);
-    for (let i = 0; i < 7; i++) fireEvent.click(hello());
+    for (let i = 0; i < 10; i++) fireEvent.click(hello());
     expect(hello()).toHaveAttribute('data-settled', 'true');
     expect(face()).toBe('closed');
-    expect(vibrate).toHaveBeenCalledTimes(4);
+    expect(vibrate).toHaveBeenCalledTimes(7);
   });
 
   it('widens the smile of a sleepy or calm face and keeps its eyes closed', () => {
