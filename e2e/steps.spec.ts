@@ -98,8 +98,23 @@ test('the companion’s offer never covers the words, even at double text size',
         b.top < a.bottom - 1;
       return [hit(ask, lead), hit(ask, pebble), hit(ask, leaf)];
     });
-  expect(await overlaps()).toEqual([false, false, false]);
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [390, 760],
+    [412, 915],
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await overlaps(), `${String(width)} by ${String(height)}`).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  }
   // Everything to finish the step is on the smallest screen.
+  await page.setViewportSize({ width: 320, height: 568 });
   await expect(button(page, 'Skip this step')).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';

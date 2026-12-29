@@ -97,6 +97,12 @@ screen and on the quiet start after the safety question has come up. Offered in
 one line, "Play with me for a bit", after it is touched on Unload or Saved. See
 [ADR 0016](../adr/0016-play-with-the-companion.md).
 
+**In the journey (R31, R32).** In Release it offers, in a bubble that is a button, "What would you tell a
+friend?", and borrows the thought if asked. It says it can only pretend, and quotes the person's words
+as theirs. Never once the safety question has come up. On Saved it settles on the folded page
+(`FoldedPage`), and hops once when a small step is ticked. See
+[ADR 0017](../adr/0017-words-in-a-step.md).
+
 **Its name (R21).** Optional, set in Settings. It appears only as a quiet `.bubble-greeting` line
 above the heading on Welcome ("Hi, I'm Pebble.") and Unload ("Hey, it's Pebble." by day, "Pebble's
 here." at night), and never where the companion itself is not allowed, nor on the lock screen.

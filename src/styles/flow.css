@@ -423,6 +423,8 @@
   display: grid;
   align-content: end;
   justify-items: end;
+  /* No gap of its own: empty, it takes nothing from a short phone. */
+  margin-bottom: calc(-1 * var(--space-3));
 }
 
 .btn.stream-ask {
@@ -430,7 +432,7 @@
   max-width: 166px;
   min-height: var(--target-min);
   /* Down beside the companion, and clear of it to the left. */
-  margin-bottom: -68px;
+  margin-bottom: -56px;
   margin-right: 132px;
   padding: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
@@ -800,6 +802,14 @@
     --leaf: 140px;
   }
 
+  .release .stream {
+    height: 200px;
+  }
+
+  .btn.stream-ask {
+    margin-bottom: -26px;
+  }
+
   .stream-words {
     line-height: 1.4;
   }
@@ -820,7 +830,7 @@
   }
 
   .btn.stream-ask {
-    margin-bottom: -46px;
+    margin-bottom: -34px;
     margin-right: 104px;
   }
 
@@ -847,6 +857,6 @@
 @container (max-width: 16em) {
   .btn.stream-ask {
     max-width: none;
-    margin: 0;
+    margin: 0 0 var(--space-3);
   }
 }
