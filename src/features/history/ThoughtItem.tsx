@@ -19,9 +19,16 @@ const CHECK_IN_DETAILS: Record<CheckIn, string> = {
   rested: 'Came back to it: let it rest',
 };
 
+/** What the words in `step` are depends on the way out (ADR 0017). */
+function describeStep(step: string, { outcome, stepDone }: Thought): string {
+  if (outcome === 'plan') return `Start with: ${step}`;
+  if (outcome === 'release') return `You’d tell a friend: ${step}`;
+  return `Step: ${step}${stepDone ? ' (done)' : ''}`;
+}
+
 function describeDetails(thought: Thought, now: Date): string[] {
   const details: string[] = [];
-  if (thought.step) details.push(`Step: ${thought.step}${thought.stepDone ? ' (done)' : ''}`);
+  if (thought.step) details.push(describeStep(thought.step, thought));
   if (thought.outcome === 'plan' && thought.plannedFor !== null)
     details.push(`Planned: ${describePlannedTime(thought.plannedFor, now)}`);
   if (thought.checkIn) details.push(CHECK_IN_DETAILS[thought.checkIn]);

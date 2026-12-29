@@ -306,6 +306,7 @@ export function PlanCheckIn({
           <p id={thoughtId} className="check-in-thought">
             {thought.text}
           </p>
+          {thought.step && <p className="check-in-first">You’d start with: {thought.step}</p>}
           {running && view === 'asking' && (
             <p className="hint">
               Take a few minutes with it. If it doesn’t bother you any more, let it rest.

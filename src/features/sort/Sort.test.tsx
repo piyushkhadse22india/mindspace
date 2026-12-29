@@ -30,6 +30,8 @@ function Harness({ dumpId, onSorted }: { dumpId: number; onSorted: () => void })
       onSorted={onSorted}
       onLeave={vi.fn()}
       onGone={vi.fn()}
+      onSafetyQuestion={vi.fn()}
+      mayPretend
     />
   );
 }
@@ -330,6 +332,8 @@ describe('Sort and an entry changed in History', () => {
       onSorted: vi.fn(),
       onLeave: vi.fn(),
       onGone: vi.fn(),
+      onSafetyQuestion: vi.fn(),
+      mayPretend: true,
     };
     function Remembering() {
       const [place, setPlace] = useState<SortAt | null>(at);

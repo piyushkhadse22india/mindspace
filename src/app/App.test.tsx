@@ -248,7 +248,7 @@ describe('App: safety check (hazard H-10)', () => {
         await screen.findByRole('heading', { name: 'Your words are saved.' }),
       ).toBeInTheDocument();
       expect(screen.getByText('Look after yourself first.')).toBeInTheDocument();
-      expect(screen.queryByText('You don’t need to hold this right now.')).toBeNull();
+      expect(screen.queryByText(/You don’t need to hold this right now/)).toBeNull();
       expect(document.querySelector('.companion')).toBeNull();
       expect(document.querySelector('.glow-backdrop')).toBeNull();
       expect(screen.getByRole('button', { name: 'Help now' })).toBeInTheDocument();

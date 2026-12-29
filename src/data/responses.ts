@@ -7,7 +7,13 @@ import { db, type MindspaceDB, type Thought } from './db';
 export type Response =
   | { kind: 'act'; step: string; stepDone: boolean }
   /** `forWorryTime`: left for worry time, rather than for an hour the person picked. */
-  | { kind: 'plan'; plannedFor: number; forWorryTime?: boolean }
+  | {
+      kind: 'plan';
+      plannedFor: number;
+      forWorryTime?: boolean;
+      /** What to do first when the time comes (PRD R30). '' for none; absent keeps what is there. */
+      step?: string;
+    }
   | {
       kind: 'soothe';
       feeling: Feeling | null;
@@ -25,15 +31,19 @@ export class ResponseValidationError extends Error {
   }
 }
 
+/** A person's own words for a step, tidied; throws when there are none or too many. */
+function toStep(words: string): string {
+  const step = normaliseDumpText(words);
+  if (!step || step.length > MAX_STEP_LENGTH) {
+    throw new ResponseValidationError(`A step needs 1–${MAX_STEP_LENGTH} characters`);
+  }
+  return step;
+}
+
 function toPatch(response: Response, now: number): Partial<Thought> {
   switch (response.kind) {
-    case 'act': {
-      const step = normaliseDumpText(response.step);
-      if (!step || step.length > MAX_STEP_LENGTH) {
-        throw new ResponseValidationError(`A step needs 1–${MAX_STEP_LENGTH} characters`);
-      }
-      return { step, stepDone: response.stepDone };
-    }
+    case 'act':
+      return { step: toStep(response.step), stepDone: response.stepDone };
     case 'plan':
       if (!isValidPlannedTime(response.plannedFor, now)) {
         throw new ResponseValidationError('A plan needs a time in the future');
@@ -41,6 +51,9 @@ function toPatch(response: Response, now: number): Partial<Thought> {
       // A new plan is a new check-in, whatever was answered about an earlier one (PRD R17).
       return {
         plannedFor: response.plannedFor,
+        ...(response.step === undefined
+          ? {}
+          : { step: response.step.trim() ? toStep(response.step) : null }),
         checkIn: null,
         checkInAt: null,
         offeredDays: null,
@@ -82,5 +95,20 @@ export async function saveResponse(
     respondedAt: t,
     updatedAt: t,
   });
+  if (updated === 0) throw new ResponseValidationError(`No thought ${thoughtId}`);
+}
+
+/**
+ * Keeps what the person would tell the companion about a thought (PRD R31). The thought isn't done:
+ * whether to let it go is still theirs to say.
+ */
+export async function saveKindWords(
+  thoughtId: number,
+  words: string,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<void> {
+  const step = await sealField(database, 'thoughts.step', toStep(words));
+  const updated = await database.thoughts.update(thoughtId, { step, updatedAt: now() });
   if (updated === 0) throw new ResponseValidationError(`No thought ${thoughtId}`);
 }

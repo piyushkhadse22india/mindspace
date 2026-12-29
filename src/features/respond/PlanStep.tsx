@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
 import { saveResponse } from '../../data/responses';
 import { getWorryTime } from '../../data/settings';
+import { MAX_STEP_LENGTH } from '../../domain/feelings';
 import { buildCalendarFile } from '../../domain/calendar';
 import {
   describePlannedTime,
@@ -14,6 +15,7 @@ import {
   type QuickPickOption,
 } from '../../domain/plan';
 import { downloadTextFile } from '../../lib/download';
+import { saveWords } from './saveWords';
 import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 
 type Pick = QuickPick | 'custom';
@@ -29,8 +31,12 @@ const picksAt = (
 interface Props {
   thoughtId: number;
   thought: string;
+  /** They can change only a part of it ("A little"): the plan is about that part (PRD R30). */
+  partly: boolean;
   onDone: () => void;
   onSkip: () => void;
+  /** The first step's words call for the safety question (H-30). */
+  onSafetyQuestion: () => void;
 }
 
 const PASSED = 'Choose a time that hasn’t passed yet.';
@@ -47,13 +53,15 @@ function timeFor(
   return quickPickTime(pick, now, worryTime)?.getTime() ?? null;
 }
 
-export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
+export function PlanStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQuestion }: Props) {
   const customId = useId();
   const messageId = useId();
+  const firstId = useId();
   // Quick picks are worked out from this moment; refreshed if Save comes after it has moved on.
   const [now, setNow] = useState(() => new Date());
   const [pick, setPick] = useState<Pick | null>(null);
   const [custom, setCustom] = useState('');
+  const [first, setFirst] = useState('');
   // Offered first to people who have set one (PRD R26).
   const worryTime = useLiveQuery(() => getWorryTime().catch(() => null), []) ?? null;
   const [addToCalendar, setAddToCalendar] = useState(false);
@@ -64,6 +72,8 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
 
   const plannedFor = timeFor(pick, custom, now, worryTime);
   const valid = plannedFor !== null && isValidPlannedTime(plannedFor, now.getTime());
+  // Worry time is for sitting with it, not for a task: no first step is asked for there.
+  const asksFirst = valid && pick !== 'worry-time';
 
   // "Pick a time" opens its field below the tiles: on a short phone, bring it above the buttons.
   useEffect(() => {
@@ -86,11 +96,19 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
     }
     busy.current = true;
     try {
-      await saveResponse(thoughtId, {
-        kind: 'plan',
-        plannedFor: fresh,
-        forWorryTime: pick === 'worry-time',
-      });
+      const step = asksFirst ? first : '';
+      const goOn = await saveWords(
+        step,
+        () =>
+          saveResponse(thoughtId, {
+            kind: 'plan',
+            plannedFor: fresh,
+            forWorryTime: pick === 'worry-time',
+            step,
+          }),
+        onSafetyQuestion,
+      );
+      if (!goOn) return;
     } catch {
       busy.current = false;
       fail();
@@ -131,7 +149,11 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
     >
       <div className="step-ask">
         <ChoiceGroup
-          legend="When will you come back to this?"
+          legend={
+            partly
+              ? 'When will you come back to your part of this?'
+              : 'When will you come back to this?'
+          }
           options={picksAt(now, worryTime)}
           value={pick}
           onChange={setPick}
@@ -164,6 +186,25 @@ export function PlanStep({ thoughtId, thought, onDone, onSkip }: Props) {
         >
           {plannedFor === null ? '' : valid ? describePlannedTime(plannedFor, now) : PASSED}
         </p>
+        {asksFirst && (
+          <div className="first-step">
+            <label htmlFor={firstId} className="field-label">
+              When it’s time, I’ll start with&hellip; <span className="hint">(optional)</span>
+            </label>
+            <input
+              id={firstId}
+              className="text-input"
+              type="text"
+              value={first}
+              maxLength={MAX_STEP_LENGTH}
+              placeholder="e.g. opening the letter"
+              autoComplete="off"
+              onChange={(e) => {
+                setFirst(e.target.value);
+              }}
+            />
+          </div>
+        )}
         <label className="check">
           <input
             type="checkbox"

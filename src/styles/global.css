@@ -18,6 +18,10 @@
   --control-on-card: #274766; /* buttons and tiles sitting on a raised card */
   --control: var(--surface); /* fill of quiet buttons and tiles; cards switch it */
   --bubble: #1c3349; /* companion speech bubble */
+  /* The folded page on Saved: a picture, so only its edge against the ground matters. */
+  --page-paper: #dfe6ee;
+  --page-flap: #f3f6fa;
+  --page-line: #a9b9c8;
   --ledge: #0a1826; /* the chunky shadow under raised things */
   --line: #2b4762;
 
@@ -163,6 +167,9 @@ html.light:not(.night) {
   --surface-sunken: #dbe5ed;
   --control-on-card: #e3ecf3;
   --bubble: #ffffff;
+  --page-paper: #cfdae5;
+  --page-flap: #ffffff;
+  --page-line: #9fb1c2;
   --ledge: #bccbd7;
   --line: #cbd7e1;
   --ink: #14283b;
@@ -230,6 +237,9 @@ html.night {
   --surface-sunken: #102131;
   --control-on-card: #213d52;
   --bubble: #172c3e;
+  --page-paper: #8f8a80;
+  --page-flap: #aaa498;
+  --page-line: #6d6a63;
   --ledge: #060f17;
   --line: #233c52;
   --ink: #ebe4d9;

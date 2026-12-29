@@ -411,10 +411,42 @@
   visibility: hidden;
 }
 
-.stream {
-  flex: 1;
+/*
+ * The companion offers to borrow the thought (R31): a bubble that is a button. This takes the space
+ * above the scene, so the bubble rests beside the companion whatever the height of the screen.
+ */
+.stream-offer {
+  container-type: inline-size;
   position: relative;
-  min-height: 270px;
+  z-index: 1;
+  flex: 1 0 auto;
+  display: grid;
+  align-content: end;
+  justify-items: end;
+}
+
+.btn.stream-ask {
+  --ledge-size: 3px;
+  max-width: 166px;
+  min-height: var(--target-min);
+  /* Down beside the companion, and clear of it to the left. */
+  margin-bottom: -68px;
+  margin-right: 132px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-align: left;
+  color: var(--ink);
+  background: var(--bubble);
+  border: 2px solid var(--line-strong);
+  border-radius: 20px 20px 6px 20px;
+}
+
+.stream {
+  flex: 0 0 auto;
+  position: relative;
+  /* Up to the top of the companion: the rock's place, the rock and the companion. */
+  height: calc(var(--leaf) + 90px);
   margin-inline: calc(-1 * var(--space));
   /* Clipped only sideways, where the leaf leaves: never through the top of the companion's head. */
   overflow: hidden;
@@ -571,14 +603,18 @@
   color: var(--ink);
 }
 
-/* Nothing scrolls behind the dock here: the water runs on under it instead. */
+/* Nothing scrolls behind the dock here: the water runs on under it instead. With large text
+   something does, so the usual backdrop stays. */
 .release .action-dock {
+  container-type: inline-size;
   align-content: start;
   min-height: var(--dock);
 }
 
-.release .action-dock::before {
-  content: none;
+@container (min-width: 16em) {
+  .release .action-dock::before {
+    content: none;
+  }
 }
 
 .btn.release-btn {
@@ -590,6 +626,79 @@
 .btn.release-btn:active:not(:disabled) {
   transform: translateY(4px);
   box-shadow: 0 1px 0 #8a79c4;
+}
+
+/* ---------- "Pretend it's mine": the companion borrows the thought (R31) ---------- */
+.pretend-scene {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.pretend-scene .bubble {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pretend-scene .bubble p,
+.pretend-scene .bubble blockquote {
+  margin: 0;
+}
+
+.pretend-scene blockquote {
+  overflow-wrap: anywhere;
+}
+
+/* The question under it matters more than the end of a long thought. */
+.pretend-thought {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-weight: var(--weight-heading);
+}
+
+.pretend-words {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-heading);
+  white-space: pre-line;
+}
+
+.pretend-input {
+  resize: none;
+  line-height: 1.4;
+}
+
+.pretend .step-ask {
+  flex-grow: 0;
+}
+
+/* A small phone: a smaller companion, so the question under it stays in view. */
+@media (max-width: 359px), (max-height: 700px) {
+  .pretend-scene .companion {
+    width: 68px;
+    height: auto;
+  }
+}
+
+/* Large text: the companion sits above what it says. */
+.pretend .step-body {
+  container-type: inline-size;
+}
+
+@container (max-width: 16em) {
+  .pretend-scene {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
+/* What to do first, under a chosen time. */
+.first-step {
+  display: grid;
+  gap: var(--space-2);
 }
 
 /* The suggestion springs in by movement only: its text is never semi-transparent, so contrast
@@ -691,10 +800,6 @@
     --leaf: 140px;
   }
 
-  .release .stream {
-    min-height: 200px;
-  }
-
   .stream-words {
     line-height: 1.4;
   }
@@ -711,7 +816,12 @@
   }
 
   .release .stream {
-    min-height: 168px;
+    height: 168px;
+  }
+
+  .btn.stream-ask {
+    margin-bottom: -46px;
+    margin-right: 104px;
   }
 
   .stream-bank {
@@ -730,5 +840,13 @@
   .leaf-text {
     font-size: 0.875rem;
     line-height: 1.2;
+  }
+}
+
+/* Large text: a row of its own above the scene, never over the words before it. */
+@container (max-width: 16em) {
+  .btn.stream-ask {
+    max-width: none;
+    margin: 0;
   }
 }

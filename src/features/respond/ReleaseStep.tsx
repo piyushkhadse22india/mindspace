@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import { saveResponse } from '../../data/responses';
+import type { ReleasePlace } from '../../domain/release';
 import { prefersReducedMotion } from '../../lib/motion';
+import { PretendMine } from './PretendMine';
 import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 
 /** How long the leaf takes to leave. Mirrors `.leaf` and the companion's eyes in flow.css. */
@@ -10,9 +12,47 @@ const DRIFT_MS = 2_200;
 interface Props {
   thoughtId: number;
   thought: string;
+  /** Kept in the flow, so the browser's Back and Help now know where the person is. */
+  place: ReleasePlace;
+  onPlace: (place: ReleasePlace) => void;
+  onMove: (place: ReleasePlace) => void;
+  /** The companion may borrow the thought (PRD R31): never once the safety question came up. */
+  mayPretend: boolean;
   onDone: () => void;
   onSkip: () => void;
+  onSafetyQuestion: () => void;
 }
+
+/** Release: the leaf on the stream, and, if they like, what they would tell a friend first. */
+export function ReleaseStep({ place, onPlace, onMove, onSafetyQuestion, ...props }: Props) {
+  if (place.stage !== 'leaf' && props.mayPretend) {
+    return (
+      <PretendMine
+        thoughtId={props.thoughtId}
+        thought={props.thought}
+        place={place}
+        onPlace={onPlace}
+        onMove={onMove}
+        onSafetyQuestion={onSafetyQuestion}
+      />
+    );
+  }
+  return (
+    <Leaf
+      {...props}
+      hasWords={place.words.trim().length > 0}
+      onPretend={() => {
+        onMove({ ...place, stage: place.words.trim() ? 'heard' : 'pretend' });
+      }}
+    />
+  );
+}
+
+type LeafProps = Pick<Props, 'thoughtId' | 'thought' | 'mayPretend' | 'onDone' | 'onSkip'> & {
+  /** They have already said what they would tell a friend. */
+  hasWords: boolean;
+  onPretend: () => void;
+};
 
 /**
  * Release (Direction D): the thought rides a leaf on a night stream, and "Release it" lets the
@@ -20,7 +60,7 @@ interface Props {
  * go from the bank, then closes its eyes. Saving happens first; the drift is only the goodbye.
  * Nothing moves on by itself: the person continues when they're ready (WCAG 2.2.1, A11Y-8).
  */
-export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
+function Leaf({ thoughtId, thought, mayPretend, hasWords, onPretend, onDone, onSkip }: LeafProps) {
   const { error, fail } = useSaveError();
   const [stage, setStage] = useState<'here' | 'drifting' | 'gone'>('here');
   const released = stage !== 'here';
@@ -91,6 +131,15 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
         I&rsquo;m noticing the thought that&hellip;
       </p>
 
+      {/* The companion's offer (R31). Always here, so nothing moves when it goes. */}
+      <div className="stream-offer">
+        {mayPretend && !released && (
+          <button type="button" className="btn stream-ask" onClick={onPretend}>
+            {hasWords ? 'Read what you told me' : 'What would you tell a friend?'}
+          </button>
+        )}
+      </div>
+
       <div className="stream" data-stage={stage}>
         <svg
           className="stream-water"
@@ -159,7 +208,7 @@ export function ReleaseStep({ thoughtId, thought, onDone, onSkip }: Props) {
         {stage === 'gone' ? (
           <>
             <p className="released-title">Off it goes.</p>
-            <p>It was a thought, not a fact. It can drift by.</p>
+            <p>It may float back. That’s normal: you can let it pass again.</p>
           </>
         ) : (
           <p>Watch it drift downstream. You don&rsquo;t have to follow it.</p>

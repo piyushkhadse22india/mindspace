@@ -90,7 +90,8 @@ gentler words. Its trial evidence is limited, so it is offered as an option, nev
 ## Release: step back from the thought
 
 - Shows the thought as "I'm noticing the thought that…" (decentering: a thought is an event in the
-  mind, not a fact).
+  mind). It no longer says "not a fact": a real loss is one (R32).
+- The companion offers "What would you tell a friend?" (R31, [ADR 0017](../../adr/0017-words-in-a-step.md)).
 - The thought rides a leaf on a night stream that runs on behind the docked button. **Release it**
   saves, and the leaf drifts off while the companion watches. When it has gone, the companion closes
   its eyes and the words become "Off it goes." **Continue** is there from the start of the drift.

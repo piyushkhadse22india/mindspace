@@ -29,6 +29,8 @@ import {
   type Outcome,
   type Timing,
 } from '../../domain/routing';
+import { RELEASE_START } from '../../domain/release';
+import { needsSafetyCheck } from '../../domain/safety';
 import { SOOTHE_START } from '../../domain/soothe';
 import { prefersReducedMotion } from '../../lib/motion';
 import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
@@ -68,6 +70,10 @@ interface Props {
   onLeave: () => void;
   /** The entry is no longer there (deleted in History). */
   onGone: () => void;
+  /** Words written in a step call for the safety question (H-30). */
+  onSafetyQuestion: () => void;
+  /** The companion may borrow a thought (PRD R31). Never once the safety question has come up. */
+  mayPretend: boolean;
 }
 
 /** The first thought from `from` on (wrapping round) that isn't done yet, or -1. */
@@ -99,6 +105,8 @@ export function SortScreen({
   onLeave,
   onSorted,
   onGone,
+  onSafetyQuestion,
+  mayPretend,
 }: Props) {
   const [thoughts, setThoughts] = useState<Thought[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -248,6 +256,7 @@ export function SortScreen({
 
   if (at.view === 'step' && current.outcome) {
     const soothe = at.soothe ?? SOOTHE_START;
+    const release = at.release ?? { ...RELEASE_START, words: current.step ?? '' };
     return (
       <RespondStep
         key={`respond-${String(id)}`}
@@ -260,6 +269,16 @@ export function SortScreen({
           if (next.stage === soothe.stage) onPlace(to);
           else onMove(to);
         }}
+        release={release}
+        onRelease={(next) => {
+          onMove({ ...at, release: next });
+        }}
+        onReleaseWords={(next) => {
+          onPlace({ ...at, release: next });
+        }}
+        mayPretend={mayPretend && !needsSafetyCheck(current.text)}
+        partly={current.influence === 'a-little'}
+        onSafetyQuestion={onSafetyQuestion}
         onDone={() => void stepDone()}
         onSkip={() => void stepSkipped()}
       />

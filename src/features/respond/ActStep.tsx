@@ -1,16 +1,21 @@
 import { useId, useRef, useState } from 'react';
 import { saveResponse } from '../../data/responses';
 import { MAX_STEP_LENGTH } from '../../domain/feelings';
+import { saveWords } from './saveWords';
 import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 
 interface Props {
   thoughtId: number;
   thought: string;
+  /** They can change only a part of it ("A little"): the step is about that part (PRD R30). */
+  partly: boolean;
   onDone: () => void;
   onSkip: () => void;
+  /** The step's words call for the safety question (H-30). */
+  onSafetyQuestion: () => void;
 }
 
-export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
+export function ActStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQuestion }: Props) {
   const inputId = useId();
   const [step, setStep] = useState('');
   const [done, setDone] = useState(false);
@@ -22,8 +27,12 @@ export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
     if (busy.current) return;
     busy.current = true;
     try {
-      await saveResponse(thoughtId, { kind: 'act', step, stepDone: done });
-      onDone();
+      const goOn = await saveWords(
+        step,
+        () => saveResponse(thoughtId, { kind: 'act', step, stepDone: done }),
+        onSafetyQuestion,
+      );
+      if (goOn) onDone();
     } catch {
       busy.current = false;
       fail();
@@ -53,7 +62,9 @@ export function ActStep({ thoughtId, thought, onDone, onSkip }: Props) {
     >
       <div className="step-ask">
         <label htmlFor={inputId} className="step-question">
-          What&rsquo;s one small step you could take in the next two minutes?
+          {partly
+            ? 'Which part is yours? One small step on it, in the next two minutes:'
+            : 'What’s one small step you could take in the next two minutes?'}
         </label>
         <input
           id={inputId}

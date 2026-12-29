@@ -9,6 +9,8 @@ import { describeCameBack } from '../../domain/cameBack';
 import { OUTCOME_ORDER, type Outcome } from '../../domain/routing';
 import { withViewTransition } from '../../lib/motion';
 import { useScreenStart } from '../../lib/useScreenStart';
+import { FoldedPage } from './FoldedPage';
+import { OpenSteps } from './OpenSteps';
 import '../../styles/closed.css';
 
 interface Props {
@@ -61,6 +63,8 @@ function PlainClose({ onAgain }: Pick<Props, 'onAgain'>) {
 function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props, 'afterCrisis'>) {
   const [resting, setResting] = useState(false);
   const [invited, setInvited] = useState(false);
+  // Counts the ticks, so the companion hops again for each one.
+  const [glad, setGlad] = useState(0);
   // On arrival, and again when "Done for now" replaces the words: the new heading is read out.
   const headingRef = useScreenStart(resting ? 'resting' : 'saved');
   const night = onSortNow !== undefined;
@@ -78,19 +82,22 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props
     <section className="screen closed saved" aria-labelledby="closed-title">
       <div className="closed-body">
         <div className="closed-pebble">
-          <TouchCompanion
-            mood={resting || night ? 'sleepy' : 'happy'}
-            size={128}
-            hold
-            {...(resting || offersPlay ? {} : { describedBy: 'hold-hint' })}
-            {...(mayPlay
-              ? {
-                  onTouched: () => {
-                    setInvited(true);
-                  },
-                }
-              : {})}
-          />
+          <div className="on-page" data-glad={glad === 0 ? undefined : glad % 2}>
+            <TouchCompanion
+              mood={resting || night ? 'sleepy' : 'happy'}
+              size={128}
+              hold
+              {...(resting || offersPlay ? {} : { describedBy: 'hold-hint' })}
+              {...(mayPlay
+                ? {
+                    onTouched: () => {
+                      setInvited(true);
+                    },
+                  }
+                : {})}
+            />
+            <FoldedPage />
+          </div>
           {offersPlay ? <PlayInvite onPlay={onPlay} /> : !resting && <HoldHint id="hold-hint" />}
         </div>
         {resting ? (
@@ -119,7 +126,17 @@ function Saved({ summary, onAgain, onSortNow, sortedDumpId, onPlay }: Omit<Props
                 ))}
               </ul>
             )}
-            {sortedDumpId !== undefined && <AfterSort dumpId={sortedDumpId} />}
+            {sortedDumpId !== undefined && (
+              <>
+                <OpenSteps
+                  dumpId={sortedDumpId}
+                  onDone={() => {
+                    setGlad((n) => n + 1);
+                  }}
+                />
+                <AfterSort dumpId={sortedDumpId} />
+              </>
+            )}
           </>
         )}
       </div>

@@ -389,6 +389,16 @@ export function App() {
                   });
                 }}
                 onSorted={onSorted}
+                mayPretend={!noPlay}
+                onSafetyQuestion={() => {
+                  // The same as words put down (H-10); once safe, sorting goes on where it was.
+                  dispatch({
+                    type: 'resume',
+                    dumpId: flow.dumpId,
+                    separated: true,
+                    needsSafetyCheck: true,
+                  });
+                }}
                 onGone={() => {
                   dispatch({ type: 'start-again' });
                 }}
