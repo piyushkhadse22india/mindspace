@@ -41,7 +41,8 @@ describe('HelpScreen: safety plan (safety-critical)', () => {
       'href',
       'tel:+919876543210',
     );
-    expect(within(plan).getByText('+919876543210')).toBeInTheDocument();
+    // Spaced for the eye, so a wrong digit is easy to spot (QA-13).
+    expect(within(plan).getByText('+91 98765 43210')).toBeInTheDocument();
     expect(
       within(plan)
         .getAllByRole('listitem')

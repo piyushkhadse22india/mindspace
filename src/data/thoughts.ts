@@ -2,7 +2,7 @@ import { normaliseDumpText, MAX_DUMP_LENGTH } from '../domain/dump';
 import { entryNeedsSafetyCheck } from '../domain/safety';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
-import { ownStep } from '../domain/step';
+import { onlyBegun, ownStep, stepBelongsTo } from '../domain/step';
 import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 import { moveEditDrafts } from './drafts';
@@ -193,14 +193,26 @@ export function isThoughtDone(t: Pick<Thought, 'outcome' | 'respondedAt'>): bool
   return t.outcome !== null && t.respondedAt !== null;
 }
 
-/** "Skip this step": the way out stays; the step is marked as passed so it isn't asked again. */
+/**
+ * "Skip this step": the way out stays; the step is marked as passed so it isn't asked again. Words
+ * begun in the box of Act or Plan go: skipping is leaving them unsaid. `keepWords` is for words that
+ * bring the safety question, which tells the person that their words are saved.
+ */
 export async function skipStep(
   thoughtId: number,
+  { keepWords = false }: { keepWords?: boolean } = {},
   database: MindspaceDB = db,
   now: () => number = Date.now,
 ): Promise<void> {
   const t = now();
-  const updated = await database.thoughts.update(thoughtId, { respondedAt: t, updatedAt: t });
+  const updated = await database.thoughts.update(thoughtId, (thought) => {
+    // Also those begun before the way out was changed in History.
+    const begun = thought.respondedAt === null && stepBelongsTo(thought) !== 'release';
+    if (begun && !keepWords) {
+      Object.assign(thought, { step: null, stepDone: null, stepFor: null });
+    }
+    Object.assign(thought, { respondedAt: t, updatedAt: t });
+  });
   if (updated === 0) throw new ThoughtsValidationError(`No thought ${thoughtId}`);
 }
 
@@ -223,7 +235,7 @@ export type OutcomeSummary = Record<Outcome, number>;
 function wasActedOn(t: Thought): boolean {
   switch (t.outcome) {
     case 'act':
-      return ownStep(t).words !== null;
+      return ownStep(t).words !== null && !onlyBegun(t);
     case 'plan':
       return t.plannedFor !== null;
     case 'soothe':

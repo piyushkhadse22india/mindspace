@@ -7,6 +7,30 @@ interface Options {
   reload?: () => void;
 }
 
+interface TrustedTypes {
+  createPolicy(
+    name: string,
+    rules: { createScriptURL: (url: string) => string },
+  ): { createScriptURL(url: string): string };
+}
+
+/**
+ * The page's policy (vite.config.ts) only lets a script address through that says it is trusted
+ * (SEC-16). This is the only one there is, and it only ever passes our own worker.
+ */
+function trusted(swUrl: string): string {
+  const { trustedTypes } = globalThis as { trustedTypes?: TrustedTypes };
+  if (!trustedTypes) return swUrl;
+  return trustedTypes
+    .createPolicy('mindspace-worker', {
+      createScriptURL: (url) => {
+        if (url !== swUrl) throw new TypeError('Not the Mindspace worker');
+        return url;
+      },
+    })
+    .createScriptURL(swUrl);
+}
+
 /**
  * Registers the offline worker (ADR 0010). A new version waits until the person taps Reload
  * in the update prompt; it is never applied on its own, so nobody loses words mid-unload.
@@ -20,7 +44,7 @@ export async function registerServiceWorker({
   },
 }: Options): Promise<ServiceWorkerRegistration | null> {
   if (!container) return null;
-  const registration = await container.register(swUrl, { scope });
+  const registration = await container.register(trusted(swUrl), { scope });
 
   let reloading = false;
   container.addEventListener('controllerchange', () => {
@@ -35,13 +59,18 @@ export async function registerServiceWorker({
     });
   };
 
-  if (registration.waiting && container.controller) offer(registration.waiting);
+  // Something newer than what is running already. On a first visit nothing is, and Safari's engine
+  // may have handed the page to the new worker before it says that it is installed, so whether the
+  // page has a controller doesn't tell the two apart.
+  const isUpdate = (worker: ServiceWorker) =>
+    registration.active !== null && registration.active !== worker;
+
+  if (registration.waiting && isUpdate(registration.waiting)) offer(registration.waiting);
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
     if (!worker) return;
     worker.addEventListener('statechange', () => {
-      // With no controller this is the first install, not an update.
-      if (worker.state === 'installed' && container.controller) offer(worker);
+      if (worker.state === 'installed' && isUpdate(worker)) offer(worker);
     });
   });
 

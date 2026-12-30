@@ -123,10 +123,24 @@ export function splitIntoThoughts(text: string): string[] {
   return capped.map((t) => capitalise(fixPronounI(t)));
 }
 
+/**
+ * A cursor inside a word stands for the start of that word: a split never cuts one in two (QA-9).
+ * Inside the first word it stands for the end of it. Text without any spaces is left as it is.
+ */
+function wordEdge(text: string, position: number): number {
+  const inside = /\S$/.test(text.slice(0, position)) && /^\S/.test(text.slice(position));
+  if (!inside) return position;
+  const start = text.slice(0, position).search(/\S+$/);
+  if (text.slice(0, start).trim()) return start;
+  const rest = text.slice(position).search(/\s/);
+  return rest === -1 ? position : position + rest;
+}
+
 /** Splits one thought in two at a caret position; returns null if either side would be empty. */
 export function splitAt(text: string, position: number): [string, string] | null {
-  const left = text.slice(0, position).trim();
-  const right = text.slice(position).trim();
+  const edge = wordEdge(text, position);
+  const left = text.slice(0, edge).trim();
+  const right = text.slice(edge).trim();
   if (!left || !right) return null;
   return [left, capitalise(right)];
 }

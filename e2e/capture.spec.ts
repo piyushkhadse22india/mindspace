@@ -42,6 +42,9 @@ async function storedDumps(page: Page): Promise<number> {
   );
 }
 
+/** Safari can't offer an installed web app to share into, so the form never comes. */
+const NO_SHARING = 'Safari has no share target';
+
 /**
  * What Android does with a share: a form posted to the share target from outside the app. It
  * comes from another page here, because the app's own policy forbids forms (form-action 'none').
@@ -96,7 +99,9 @@ test('the manifest offers the shortcut and a text-only share target', async ({ r
 test('shared text lands in the box, unsaved, and never goes over the network', async ({
   page,
   context,
+  browserName,
 }) => {
+  test.skip(browserName === 'webkit', NO_SHARING);
   const sent: string[] = [];
   await installed(page);
   await page.getByRole('textbox').fill('Something from before.');
@@ -142,7 +147,8 @@ test('the shortcut opens Unload with the cursor in the box', async ({ page }) =>
   await expect(page).toHaveURL(/\/mindspace\/$/);
 });
 
-test('sharing works offline once installed', async ({ page, context }) => {
+test('sharing works offline once installed', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', NO_SHARING);
   await installed(page);
   await context.setOffline(true);
   await shareInto(page, { text: 'No signal, still sharing' });
@@ -150,7 +156,8 @@ test('sharing works offline once installed', async ({ page, context }) => {
   await context.setOffline(false);
 });
 
-test('shared words can be taken out again in one tap', async ({ page }) => {
+test('shared words can be taken out again in one tap', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', NO_SHARING);
   await installed(page);
   await shareInto(page, { text: 'Not something I wanted here' });
   const box = page.getByRole('textbox', { name: 'What’s on your mind?' });
@@ -160,7 +167,8 @@ test('shared words can be taken out again in one tap', async ({ page }) => {
   await expect(box).toBeFocused();
 });
 
-test('shared words wait behind the first-run welcome', async ({ page }) => {
+test('shared words wait behind the first-run welcome', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', NO_SHARING);
   await page.goto('./');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await shareInto(page, { text: 'First thing I shared' });

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/piyushkhadse22india/mindspace/security/policy
+    about: Please report it privately. The security policy says how.

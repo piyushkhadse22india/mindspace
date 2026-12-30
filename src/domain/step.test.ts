@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownStep, stepBelongsTo } from './step';
+import { onlyBegun, ownStep, stepBelongsTo } from './step';
 
 describe('stepBelongsTo', () => {
   it('is what was noted when the words were written', () => {
@@ -24,5 +24,19 @@ describe('ownStep', () => {
     for (const outcome of ['act', 'plan', 'soothe', null] as const) {
       expect(ownStep({ ...said, outcome })).toEqual({ words: null, done: false });
     }
+  });
+});
+
+describe('onlyBegun', () => {
+  const typed = { step: 'Open the fi', stepDone: null, plannedFor: null };
+  it('is for words typed in the box of Act or Plan, and never saved with its button', () => {
+    expect(onlyBegun({ ...typed, stepFor: 'act' })).toBe(true);
+    expect(onlyBegun({ ...typed, stepFor: 'plan' })).toBe(true);
+    // Saved: a small step says whether it was done, a plan has its time.
+    expect(onlyBegun({ ...typed, stepFor: 'act', stepDone: false })).toBe(false);
+    expect(onlyBegun({ ...typed, stepFor: 'plan', plannedFor: 1 })).toBe(false);
+    // What someone would tell a friend has a button of its own. And no words are nothing.
+    expect(onlyBegun({ ...typed, stepFor: 'release' })).toBe(false);
+    expect(onlyBegun({ ...typed, step: null })).toBe(false);
   });
 });

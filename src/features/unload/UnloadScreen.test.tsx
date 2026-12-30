@@ -65,7 +65,8 @@ describe('UnloadScreen: voice', () => {
     await waitFor(() => {
       expect(stop).toHaveFocus();
     });
-    expect(stop).toHaveAttribute('aria-pressed', 'true');
+    // Its name changes, so it says no pressed state as well (A11Y-16).
+    expect(stop).not.toHaveAttribute('aria-pressed');
     expect(await hasVoiceConsent()).toBe(true);
 
     recognition().say('worried about', false);
@@ -74,7 +75,7 @@ describe('UnloadScreen: voice', () => {
     expect(screen.getByRole('textbox')).toHaveValue('worried about rent');
 
     await user.click(stop);
-    expect(screen.getByRole('button', { name: 'Speak' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Speak' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Put it down' }));
     await waitFor(() => {

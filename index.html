@@ -13,8 +13,25 @@
     <title>Mindspace</title>
   </head>
   <body>
-    <div id="app"></div>
-    <noscript>Mindspace needs JavaScript turned on.</noscript>
+    <!-- The app takes this away as soon as it starts. Seen only when it doesn't, so that a broken
+         download or an old browser still shows someone to call; how it looks is written into the page
+         too (src/pwa/boot.ts). The numbers are those in src/features/help/crisisResources.ts (a test
+         compares them). -->
+    <div id="app">
+      <div class="boot">
+        <!-- Nothing to see. Safari draws a page only once there is a picture or a lot of text on it,
+             and until then it doesn't count the seconds either. -->
+        <svg width="40" height="40" aria-hidden="true" focusable="false"></svg>
+        <h1>Mindspace is still opening</h1>
+        <noscript><p>Mindspace needs JavaScript turned on.</p></noscript>
+        <p>If nothing happens, reload the page or update your browser.</p>
+        <p>Need to talk to someone now?</p>
+        <ul>
+          <li><a href="tel:14416">Call 14416</a> Tele-MANAS</li>
+          <li><a href="tel:112">Call 112</a> Emergency</li>
+        </ul>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -207,6 +207,9 @@
 }
 
 .screen.help .urgent a {
+  /* As easy to hit as a button (A11Y-18), without moving the lines apart. */
+  padding: 0.7rem 0.5rem;
+  margin-inline: -0.5rem;
   color: var(--help-ink);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
@@ -325,6 +328,32 @@
 
 .screen.safety .btn:active:not(:disabled) {
   transform: none;
+}
+
+/* ---------- A screen that didn't open ---------- */
+.screen.problem {
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.help-numbers {
+  margin-top: var(--space-3);
+  color: var(--ink-soft);
+}
+
+.help-numbers ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-numbers a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-right: var(--space-2);
+  color: var(--help-ink);
+  font-weight: var(--weight-heading);
 }
 
 /* ---------- Lock screen ---------- */

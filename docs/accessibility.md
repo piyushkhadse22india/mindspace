@@ -7,6 +7,8 @@ Target: **WCAG 2.2 level AA**, plus extra care for cognitive load because our us
 - `jsx-a11y` strict rules in ESLint.
 - axe-core scans the main screens in the dark, night and light colours in the end-to-end tests
   (WCAG 2.0–2.2 A/AA tags), and contrast is measured on the painted pixels in all three.
+- The same tests run in Safari's and Firefox's engines on every pull request. Real devices and screen
+  readers still need people (below).
 
 ## Built in
 

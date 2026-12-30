@@ -7,7 +7,7 @@ import { changeOutcome } from '../../data/history';
 import { MAX_DUMP_LENGTH, validateDumpText } from '../../domain/dump';
 import { describePlannedTime } from '../../domain/plan';
 import { OUTCOME_ORDER, OUTCOMES, type Outcome } from '../../domain/routing';
-import { stepBelongsTo } from '../../domain/step';
+import { onlyBegun, stepBelongsTo } from '../../domain/step';
 import { useTapWait } from '../../lib/useScreenStart';
 import { snippet } from './snippet';
 
@@ -22,6 +22,8 @@ const CHECK_IN_DETAILS: Record<CheckIn, string> = {
 
 /** What the words in `step` are: the way out they were written for, not the one it has now. */
 function describeStep(step: string, thought: Thought): string {
+  // Not something they said they would do.
+  if (onlyBegun(thought)) return `Began to write: ${step}`;
   switch (stepBelongsTo(thought)) {
     case 'plan':
       return `Start with: ${step}`;

@@ -3,9 +3,9 @@ import { db } from './db';
 import { DRAFT_FALLBACK_KEY, saveDraft } from './drafts';
 import { saveDump } from './dumps';
 import { changeOutcome, deleteDump, deleteEverything, getComingUp, getHistory } from './history';
-import { saveResponse } from './responses';
+import { keepStepWords, saveResponse } from './responses';
 import { getNightSetting, recordVoiceConsent, setNightSetting } from './settings';
-import { getThoughts, saveThoughts } from './thoughts';
+import { chooseOutcome, findUnsortedDump, getThoughts, saveThoughts, skipStep } from './thoughts';
 
 async function dumpWith(texts: string[]) {
   const id = await saveDump(texts.join(' '), 'typed');
@@ -64,6 +64,22 @@ describe('history', () => {
       tookSuggestion: false,
     });
     expect((await db.dumps.get(id))?.status).toBe('sorted');
+  });
+
+  it('changing a way out never puts away a question that is still to be asked (REV8-9)', async () => {
+    const { id, thoughts } = await dumpWith(['Slides for Monday', 'Rent is due soon']);
+    const [first, second] = thoughts.map((t) => t.id ?? -1);
+    // Begun in the box of a step, and never reached: neither is done.
+    await chooseOutcome(first ?? -1, 'act', true);
+    await keepStepWords(first ?? -1, 'I want to die');
+    await chooseOutcome(second ?? -1, 'plan', true);
+    await changeOutcome(first ?? -1, 'plan');
+    expect((await db.dumps.get(id))?.status).toBe('unsorted');
+    // The other one done: words begun in this one still wait.
+    await skipStep(second ?? -1);
+    await changeOutcome(first ?? -1, 'soothe');
+    expect((await db.dumps.get(id))?.status).toBe('unsorted');
+    expect(await findUnsortedDump()).toMatchObject({ dumpId: id, needsSafetyCheck: true });
   });
 
   it('deletes one unload with its thoughts only', async () => {

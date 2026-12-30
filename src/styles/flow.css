@@ -617,13 +617,14 @@
 }
 
 /* The water runs on under the dock: its ground only shows once something scrolls behind it
-   (global.css). A browser that can't tell shows it with large text, when something may. */
+   (global.css). A browser that can't tell shows it with large text, when something may: under 22
+   letters' width on a phone, under 44 where the page has its full width. */
 @supports not (container-type: scroll-state) {
   .release .action-dock {
     container-type: inline-size;
   }
 
-  @container (min-width: 22em) {
+  @container ((min-width: 22em) and (max-width: 639px)) or (min-width: 44em) {
     .release .action-dock::before {
       content: none;
     }

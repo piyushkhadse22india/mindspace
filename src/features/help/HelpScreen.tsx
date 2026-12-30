@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getSafetyPlan } from '../../data/safetyPlan';
 import { useScreenStart } from '../../lib/useScreenStart';
 import { useLockStatus } from '../lock/useLockStatus';
-import { INDIA, telHref, type CrisisLine } from './crisisResources';
+import { HelpLines, UrgentNote } from './HelpLines';
 import { SafetyPlanCard, SafetyPlanEditor } from './SafetyPlan';
 import '../../styles/utility.css';
 
@@ -24,23 +24,6 @@ function UnlockToChange({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-function Line({ line, primary }: { line: CrisisLine; primary?: boolean }) {
-  return (
-    <li className="line">
-      <h2>{line.name}</h2>
-      <p>{line.description}</p>
-      <a className={primary ? 'btn call primary-call' : 'btn call'} href={telHref(line.dial)}>
-        Call {line.display}
-      </a>
-      {line.alternative && (
-        <p className="fine">
-          Or <a href={telHref(line.alternative.dial)}>{line.alternative.display}</a>
-        </p>
-      )}
-    </li>
-  );
-}
-
 /**
  * Crisis support. Safety-critical: shows people a way to reach humans, does no analysis
  * and asks nothing. See docs/safety/clinical-safety.md before changing anything here.
@@ -50,8 +33,8 @@ function Line({ line, primary }: { line: CrisisLine; primary?: boolean }) {
  */
 export function HelpScreen({ onBack }: Props) {
   const headingRef = useScreenStart();
-  const region = INDIA;
-  const plan = useLiveQuery(getSafetyPlan, []);
+  // Storage that can't be read shows no plan, and never stands between a person and the numbers.
+  const plan = useLiveQuery(() => getSafetyPlan().catch(() => undefined), []);
   const lock = useLockStatus();
   // Editing only once the lock state is known and open; 'unknown' lasts a moment at start-up.
   const canEdit = lock === 'disabled' || lock === 'unlocked';
@@ -75,11 +58,7 @@ export function HelpScreen({ onBack }: Props) {
       <h1 id="help-title" ref={headingRef} tabIndex={-1}>
         You don&rsquo;t have to handle this alone
       </h1>
-      <p className="urgent">
-        If you might act on thoughts of suicide or hurting yourself, call{' '}
-        <a href={telHref(region.emergency.dial)}>{region.emergency.display}</a> now or go to the
-        nearest hospital emergency department.
-      </p>
+      <UrgentNote />
       {plan && !(editing && canEdit) && (
         <SafetyPlanCard
           plan={plan}
@@ -92,12 +71,7 @@ export function HelpScreen({ onBack }: Props) {
             : { editControl: lock === 'locked' ? <UnlockToChange onUnlock={onBack} /> : null })}
         />
       )}
-      <ul className="lines">
-        {region.lines.map((line, i) => (
-          <Line key={line.id} line={line} primary={i === 0} />
-        ))}
-        <Line line={region.emergency} />
-      </ul>
+      <HelpLines />
       {editing && canEdit ? (
         <SafetyPlanEditor plan={plan ?? null} onDone={doneEditing} />
       ) : (

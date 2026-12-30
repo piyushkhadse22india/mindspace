@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
+import { BOOT_HASHES, bootPlugin } from './src/pwa/boot';
 import { offlinePlugin } from './src/pwa/buildPlugin';
 import { hostHeadersPlugin } from './src/pwa/hostHeaders';
 
@@ -16,8 +17,9 @@ import { hostHeadersPlugin } from './src/pwa/hostHeaders';
  */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self'",
+  // Besides our own files, only the two small pieces written into the page (src/pwa/boot.ts).
+  `script-src 'self' ${BOOT_HASHES.script}`,
+  `style-src 'self' ${BOOT_HASHES.style}`,
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self'",
@@ -26,7 +28,11 @@ export const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
   "form-action 'none'",
   "object-src 'none'",
-  'upgrade-insecure-requests',
+  // Text can never become HTML or script (SEC-16). The one policy is for the offline worker's address.
+  "require-trusted-types-for 'script'",
+  'trusted-types mindspace-worker',
+  // Safari's engine applies this to http://localhost too, where the browser tests run.
+  ...(process.env.PW_ENGINE === 'webkit' ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
 function contentSecurityPolicy(): Plugin {
@@ -45,26 +51,6 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
-/**
- * Nothing is drawn until the start script has run (blocking="render"): it sets light or dark, and
- * without this a light page opens dark for a frame (PRD R27). The page is empty until then anyway,
- * and browsers that don't know the attribute ignore it.
- */
-function drawAfterStart(): Plugin {
-  const start = '<script type="module" ';
-  return {
-    name: 'mindspace-draw-after-start',
-    apply: 'build',
-    transformIndexHtml: {
-      order: 'post',
-      handler(html) {
-        if (!html.includes(start)) throw new Error('No start script in index.html');
-        return html.replace(start, `${start}blocking="render" `);
-      },
-    },
-  };
-}
-
 export default defineConfig({
   // GitHub Pages serves the project at /mindspace/; dev and preview use the same path. On an origin
   // of its own, build with MINDSPACE_BASE=/ (ADR 0015).
@@ -72,7 +58,7 @@ export default defineConfig({
   plugins: [
     react(),
     contentSecurityPolicy(),
-    drawAfterStart(),
+    bootPlugin(),
     offlinePlugin(),
     hostHeadersPlugin(CONTENT_SECURITY_POLICY),
   ],

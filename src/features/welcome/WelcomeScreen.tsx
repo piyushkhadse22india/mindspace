@@ -17,7 +17,9 @@ interface Props {
 export function WelcomeScreen({ onStart }: Props) {
   const headingRef = useScreenStart();
   const touchable = useCompanionTouch();
-  const greeting = welcomeGreeting(useLiveQuery(getCompanionName, []) ?? null);
+  const greeting = welcomeGreeting(
+    useLiveQuery(() => getCompanionName().catch(() => null), []) ?? null,
+  );
   return (
     <section className="screen welcome" aria-labelledby="welcome-title">
       <div className="welcome-body rise">

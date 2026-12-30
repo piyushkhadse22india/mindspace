@@ -130,10 +130,11 @@ export function AppLockSettings() {
             device.
           </p>
           <p className="hint">
-            Use at least {MIN_PASSCODE_LENGTH} characters. A 6-digit number could be guessed within
-            minutes by someone who copies this browser&rsquo;s data to a powerful computer; four or
-            more random words would take far longer than a lifetime. If you forget your passcode,
-            nothing can be recovered.
+            Use at least {MIN_PASSCODE_LENGTH} characters. Four random words are far safer than a
+            number: with a copy of this browser&rsquo;s data, 6 digits can be guessed in minutes.
+          </p>
+          <p className="hint">
+            <strong>If you forget your passcode, nothing can be recovered.</strong>
           </p>
           <PasswordField
             label="New passcode"

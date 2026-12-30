@@ -30,3 +30,21 @@ export function ownStep(thought: Stepped): { words: string | null; done: boolean
     ? { words: thought.step, done: thought.stepDone === true }
     : { words: null, done: false };
 }
+
+/**
+ * Whether the words were only begun: typed in the box of Act or Plan and never saved with its button.
+ * A small step that was saved says whether it was done, and a plan has its time.
+ */
+export function onlyBegun(
+  thought: Omit<Stepped, 'outcome'> & { plannedFor: number | null },
+): boolean {
+  if (thought.step === null) return false;
+  switch (stepBelongsTo(thought)) {
+    case 'act':
+      return thought.stepDone === null;
+    case 'plan':
+      return thought.plannedFor === null;
+    default:
+      return false;
+  }
+}

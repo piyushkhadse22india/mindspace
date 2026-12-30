@@ -83,7 +83,7 @@ function Toy({ label, icon, onClick }: { label: string; icon: string; onClick: (
  */
 export function PlayScreen({ night, onDone }: Props) {
   const headingRef = useScreenStart();
-  const name = useLiveQuery(getCompanionName, []) ?? null;
+  const name = useLiveQuery(() => getCompanionName().catch(() => null), []) ?? null;
   const stored = useCompanionWears();
   // Shown at once; the save follows.
   const [picked, setPicked] = useState<Wears | null>(null);

@@ -21,6 +21,19 @@ describe('Settings: night mode (UX-29)', () => {
   });
 });
 
+describe('Settings: report a problem', () => {
+  it('is a plain link that says it is public, and hands nothing over', () => {
+    render(<DataScreen />);
+    const link = screen.getByRole('link', { name: 'Report it on GitHub' });
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^https:\/\/github\.com\/[^#]*problem\.yml$/),
+    );
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText(/leave out anything private/)).toBeInTheDocument();
+  });
+});
+
 describe('Settings: a row with work in progress', () => {
   it('stays open until its result is shown', async () => {
     const user = userEvent.setup();

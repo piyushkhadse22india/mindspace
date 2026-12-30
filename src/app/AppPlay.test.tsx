@@ -79,7 +79,7 @@ describe('the offer to play', () => {
     expect(screen.queryByRole('button', { name: INVITE })).toBeNull();
   });
 
-  it('isn’t made beside words that will bring the safety question, or after a reload over it', async () => {
+  it('isn’t made beside words that will bring the safety question, or while it is still to come', async () => {
     const user = userEvent.setup();
     const { unmount } = render(<App />);
     fireEvent.click(await hello());
@@ -90,8 +90,9 @@ describe('the offer to play', () => {
     await user.click(button('Put it down'));
     await screen.findByRole('heading', { name: 'Can I check something?' });
 
-    // Reloaded before an answer: nothing in memory, the question still to come.
+    // Closed before an answer and opened again: nothing remembered, the question still to come.
     unmount();
+    sessionStorage.clear();
     window.history.replaceState(null, '', '/#play');
     render(<App />);
     fireEvent.click(await hello());

@@ -48,7 +48,8 @@ export function ReleaseStep({
   /** The only way words are kept: past the safety phrase check first (H-30). */
   const keep = async (typed: string): Promise<boolean> => {
     const words = normaliseDumpText(typed);
-    if (words === said) return true;
+    // Heavy ones always go on to the question: `said` may be this very box, kept while it was typed.
+    if (words === said && !needsSafetyCheck(words)) return true;
     const goOn = await saveWords(words, () => saveKindWords(thoughtId, words), onSafetyQuestion);
     if (goOn) onSaid(words);
     return goOn;
@@ -81,9 +82,12 @@ export function ReleaseStep({
   if (left !== null && needsSafetyCheck(left))
     return <section className="screen" aria-busy="true" />;
 
-  if (place.stage !== 'leaf' && mayPretend) {
+  // An open box with words in it stays open, whatever changed around it (words in another tab, say):
+  // leaving it is what asks about them.
+  if (place.stage !== 'leaf' && (mayPretend || place.draft !== null)) {
     return (
       <PretendMine
+        thoughtId={thoughtId}
         thought={thought}
         said={said}
         place={place}

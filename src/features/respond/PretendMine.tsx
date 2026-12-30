@@ -3,10 +3,13 @@ import { SpeechBubble } from '../../components/SpeechBubble';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import type { ReleasePlace } from '../../domain/release';
 import { intoView } from '../../lib/intoView';
+import { saveKindWords } from '../../data/responses';
 import { StepLayout, useSaveError } from './StepLayout';
 import { isTooLong, TooLong } from './TooLong';
+import { useKeepAsTyped } from './useKeepAsTyped';
 
 interface Props {
+  thoughtId: number;
   thought: string;
   /** What they said, as it was kept. */
   said: string;
@@ -24,11 +27,13 @@ interface Props {
  * it, and then sees their own words. It is pretend and says so: the companion needs nothing (H-25).
  * Its face stays plain throughout: it can’t know whether the thought is a small worry or a loss.
  */
-export function PretendMine({ thought, said, place, onPlace, onMove, onKeep }: Props) {
+export function PretendMine({ thoughtId, thought, said, place, onPlace, onMove, onKeep }: Props) {
   const wordsId = useId();
   const longId = useId();
   const { error, fail } = useSaveError('Couldn’t keep that just now. Please try again.');
   // A double tap saves once and moves on once (QA-2).
+  const words = place.draft ?? said;
+  useKeepAsTyped(thoughtId, words, saveKindWords);
   const busy = useRef(false);
 
   if (place.stage === 'heard' && said) {
@@ -76,7 +81,6 @@ export function PretendMine({ thought, said, place, onPlace, onMove, onKeep }: P
     );
   }
 
-  const words = place.draft ?? said;
   const tooLong = isTooLong(words);
   const sayIt = async () => {
     if (busy.current) return;

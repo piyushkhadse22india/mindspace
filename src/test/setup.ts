@@ -19,4 +19,5 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   window.location.hash = '';
+  sessionStorage.clear();
 });

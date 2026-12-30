@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { saveKindWords } from '../data/responses';
+import { useCallback, useEffect, useRef } from 'react';
+import { keepStepWords, saveKindWords } from '../data/responses';
 import { normaliseDumpText } from '../domain/dump';
 import { needsSafetyCheck } from '../domain/safety';
 import { saveWords } from '../features/respond/saveWords';
@@ -11,6 +11,9 @@ import type { Route } from './useRoute';
  * its own buttons or Back is ReleaseStep's business. This is for leaving by the header or the address, to
  * History or Settings, from where that thought may never be opened again (REV7-1): the words are kept,
  * past the same safety phrase check.
+ *
+ * What is typed in the box of Act or Plan is kept with its thought as it is typed (useKeepAsTyped), so
+ * there it is only about the question: it is asked on the way back to the card, too.
  *
  * Help now is not such a way out: it comes back to the box, and nothing ever stands in front of it.
  *
@@ -29,10 +32,18 @@ export function useUnkeptWords(
   const left = away && at?.release ? at.release.draft : null;
   const words = left === null ? null : normaliseDumpText(left);
 
-  const latest = useRef({ flow, at, dispatch, navigate });
+  const latest = useRef({ flow, at, route, dispatch, navigate });
   useEffect(() => {
-    latest.current = { flow, at, dispatch, navigate };
+    latest.current = { flow, at, route, dispatch, navigate };
   });
+
+  /** The same as words put down (H-10), wherever the person has gone since. */
+  const ask = useCallback((dumpId: number) => {
+    const { route: where, dispatch: send, navigate: go } = latest.current;
+    send({ type: 'resume', dumpId, separated: true, needsSafetyCheck: true });
+    // Never out of Help now: there it waits behind it, as if it had been open before.
+    if (where !== 'help') go('flow');
+  }, []);
 
   useEffect(() => {
     const { flow: from, at: place } = latest.current;
@@ -48,10 +59,7 @@ export function useUnkeptWords(
         await saveKindWords(thoughtId, words);
       },
       () => {
-        // The same as words put down (H-10), wherever the person has gone since.
-        const { dispatch: send, navigate: go } = latest.current;
-        send({ type: 'resume', dumpId, separated: true, needsSafetyCheck: true });
-        go('flow');
+        ask(dumpId);
       },
     ).then(
       (goOn) => {
@@ -68,7 +76,26 @@ export function useUnkeptWords(
     return () => {
       gone = true;
     };
-  }, [words]);
+  }, [words, ask]);
 
-  return words !== null && needsSafetyCheck(words);
+  const place = flow.screen === 'sort' ? flow.at : null;
+  const leftBox = away || (!locked && route === 'flow' && place?.view === 'card');
+  const heavy = leftBox && needsSafetyCheck(place?.words ?? '');
+  useEffect(() => {
+    const { flow: from } = latest.current;
+    if (!heavy || from.screen !== 'sort' || !from.at) return;
+    const { dumpId } = from;
+    const { thoughtId, words: typed = '' } = from.at;
+    void saveWords(
+      typed,
+      async () => {
+        if (thoughtId !== undefined) await keepStepWords(thoughtId, typed);
+      },
+      () => {
+        ask(dumpId);
+      },
+    );
+  }, [heavy, ask]);
+
+  return heavy || (words !== null && needsSafetyCheck(words));
 }

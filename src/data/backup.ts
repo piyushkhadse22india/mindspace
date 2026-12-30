@@ -1,5 +1,5 @@
-import { MAX_DUMP_LENGTH, normaliseDumpText, type Dump } from '../domain/dump';
-import { isFeeling, MAX_STEP_LENGTH } from '../domain/feelings';
+import { entryWords, MAX_DUMP_LENGTH, normaliseDumpText, type Dump } from '../domain/dump';
+import { MAX_STEP_LENGTH } from '../domain/feelings';
 import { MAX_THOUGHTS } from '../domain/split';
 import {
   checkBackupFileSize,
@@ -9,6 +9,7 @@ import {
 } from '../lib/backupCrypto';
 import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
+import { DUMP_FIELDS, finite, int, isObject, THOUGHT_FIELDS, type Check } from './fields';
 
 export const MAX_BACKUP_DUMPS = 20_000;
 const SCHEMA_VERSION = 3;
@@ -27,12 +28,18 @@ export class BackupContentError extends Error {
   }
 }
 
+export interface Backup {
+  file: string;
+  /** Entries too damaged to be in it, or not in it completely. */
+  leftOut: number;
+}
+
 export async function exportBackup(
   passphrase: string,
   database: MindspaceDB = db,
   now: () => number = Date.now,
   iterations: number = DEFAULT_ITERATIONS,
-): Promise<string> {
+): Promise<Backup> {
   // Backups hold plain text inside their own passphrase encryption (ADR 0008).
   const [sealedDumps, sealedThoughts] = await Promise.all([
     database.dumps.toArray(),
@@ -42,79 +49,41 @@ export async function exportBackup(
     Promise.all(sealedDumps.map(openDump)),
     Promise.all(sealedThoughts.map(openThought)),
   ]);
+  // Its own words are lost, but its thoughts still hold them.
+  const withWords = dumps.map((dump) => {
+    if (dump.text) return dump;
+    const own = thoughts.filter((t) => t.dumpId === dump.id && t.text);
+    return { ...dump, text: entryWords(own.map((t) => t.text)) };
+  });
+  // What is still damaged is left out: restoring checks every record, and one that fails refuses the
+  // whole file. The person is told.
   const payload: Payload = {
     schemaVersion: SCHEMA_VERSION,
     exportedAt: now(),
-    dumps: dumps.filter((d): d is Dump & { id: number } => d.id !== undefined),
-    thoughts,
+    dumps: withWords.filter((d): d is BackupDump => passes(() => readDump(d))),
+    thoughts: thoughts.filter((t) => passes(() => readThought(t))),
   };
-  return encryptBackup(JSON.stringify(payload), passphrase, iterations);
+  const kept = new Set<unknown>([...payload.dumps, ...payload.thoughts]);
+  const incomplete = new Set([
+    ...withWords.filter((d) => !kept.has(d)).map((d) => d.id),
+    ...thoughts.filter((t) => !kept.has(t)).map((t) => t.dumpId),
+  ]);
+  const file = await encryptBackup(JSON.stringify(payload), passphrase, iterations);
+  return { file, leftOut: incomplete.size };
 }
 
 /* ---------- Strict validation of restored records ---------- */
 
-type Check = (v: unknown) => boolean;
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
-const finite: Check = (v) => typeof v === 'number' && Number.isFinite(v);
-const int: Check = (v) => Number.isSafeInteger(v);
-const text =
-  (max: number): Check =>
-  (v) =>
-    typeof v === 'string' && v.length > 0 && v.length <= max;
-const oneOf =
-  (...values: unknown[]): Check =>
-  (v) =>
-    values.includes(v);
-const nullable =
-  (check: Check): Check =>
-  (v) =>
-    v === null || check(v);
-const bool: Check = (v) => typeof v === 'boolean';
-/** A time a calendar can show (1970 to 2100): anything else would break the screens (SEC2-9). */
-const time: Check = (v) => finite(v) && (v as number) >= 0 && (v as number) < 4_102_444_800_000;
-/** A field newer than some backups: absent, null, or valid. */
-const optional =
-  (check: Check): Check =>
-  (v) =>
-    v === undefined || v === null || check(v);
+type BackupDump = Dump & { id: number };
 
-const DUMP_FIELDS: Record<keyof Dump, Check> = {
-  id: int,
-  text: text(MAX_DUMP_LENGTH),
-  source: oneOf('typed', 'voice', 'mixed'),
-  status: oneOf('unsorted', 'sorted'),
-  createdAt: time,
-  // Optional: backups made before this field existed don't have it.
-  lighter: optional(bool),
-};
-
-const THOUGHT_FIELDS: Record<keyof Omit<Thought, 'id'>, Check> = {
-  dumpId: int,
-  position: (v) => int(v) && (v as number) >= 0 && (v as number) < MAX_THOUGHTS,
-  text: text(MAX_DUMP_LENGTH),
-  influence: nullable(oneOf('yes', 'a-little', 'no')),
-  timing: nullable(oneOf('now', 'later')),
-  intensity: nullable(oneOf('strong', 'manageable')),
-  outcome: nullable(oneOf('act', 'plan', 'soothe', 'release')),
-  tookSuggestion: nullable(bool),
-  step: nullable(text(MAX_STEP_LENGTH)),
-  stepDone: nullable(bool),
-  plannedFor: nullable(time),
-  feeling: nullable(isFeeling),
-  breathed: nullable(bool),
-  // Optional: backups made before grounding existed don't have it.
-  grounded: (v) => v === undefined || v === null || typeof v === 'boolean',
-  respondedAt: nullable(time),
-  // Optional: backups made before the plan check-in (PRD R17) don't have these.
-  checkIn: optional(oneOf('done', 'rested')),
-  checkInAt: optional(time),
-  offeredDays: optional((v) => int(v) && (v as number) >= 0),
-  offeredAt: optional(time),
-  forWorryTime: optional((v) => typeof v === 'boolean'),
-  stepFor: optional(oneOf('act', 'plan', 'soothe', 'release')),
-  createdAt: time,
-  updatedAt: time,
-};
+function passes(read: () => unknown): boolean {
+  try {
+    read();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Copies only known fields, after checking each one; anything else in the file is ignored. */
 function pick(
@@ -143,6 +112,21 @@ function cleanText(value: string, max: number, what: string, field: string): str
   return text;
 }
 
+function readDump(record: unknown): BackupDump {
+  const dump = pick(record, DUMP_FIELDS, 'unload') as unknown as BackupDump;
+  return { ...dump, text: cleanText(dump.text, MAX_DUMP_LENGTH, 'unload', 'text') };
+}
+
+function readThought(record: unknown): Thought {
+  const thought = pick(record, THOUGHT_FIELDS, 'thought') as unknown as Thought;
+  const { step } = thought;
+  return {
+    ...thought,
+    text: cleanText(thought.text, MAX_DUMP_LENGTH, 'thought', 'text'),
+    step: step === null ? null : cleanText(step, MAX_STEP_LENGTH, 'thought', 'step'),
+  };
+}
+
 export function parsePayload(json: string): Payload {
   let raw: unknown;
   try {
@@ -162,23 +146,12 @@ export function parsePayload(json: string): Payload {
   ) {
     throw new BackupContentError('This backup is too large');
   }
-  const dumps = raw.dumps.map((d) => {
-    const dump = pick(d, DUMP_FIELDS, 'unload') as unknown as Dump & { id: number };
-    return { ...dump, text: cleanText(dump.text, MAX_DUMP_LENGTH, 'unload', 'text') };
-  });
+  const dumps = raw.dumps.map(readDump);
   // Thoughts point at their unload by id, so two unloads with one id can't be told apart.
   if (new Set(dumps.map((d) => d.id)).size !== dumps.length) {
     throw new BackupContentError('Two unloads in the backup share an id');
   }
-  const thoughts = raw.thoughts.map((t) => {
-    const thought = pick(t, THOUGHT_FIELDS, 'thought') as unknown as Thought;
-    return {
-      ...thought,
-      text: cleanText(thought.text, MAX_DUMP_LENGTH, 'thought', 'text'),
-      step:
-        thought.step === null ? null : cleanText(thought.step, MAX_STEP_LENGTH, 'thought', 'step'),
-    };
-  });
+  const thoughts = raw.thoughts.map(readThought);
   return {
     schemaVersion: raw.schemaVersion as number,
     exportedAt: finite(raw.exportedAt) ? (raw.exportedAt as number) : 0,

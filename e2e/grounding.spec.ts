@@ -64,11 +64,17 @@ test('notice what’s around you: all five steps, accessible, offline, then show
     await expect(heading).toBeFocused();
     await expect(page.getByText(`Step ${String(i + 1)} of 5`)).toBeVisible();
     // Every control is at least 44 by 44 CSS pixels.
-    for (const button of await page.locator('.grounding button').all()) {
-      const box = await button.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    }
+    const small = () =>
+      // On a short phone the pebble gives up its place, and its button with it.
+      page.locator('.grounding button:visible').evaluateAll((buttons) =>
+        buttons.flatMap((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return width >= 44 && height >= 44
+            ? []
+            : [`${el.textContent} ${String(width)} by ${String(height)}`];
+        }),
+      );
+    await expect.poll(small).toEqual([]);
     await page.getByRole('button', { name: 'Thing 1' }).click();
     await expect(page.getByRole('button', { name: 'Thing 1' })).toHaveAttribute(
       'aria-pressed',
@@ -173,5 +179,11 @@ test('contrast themes: a marked dot is told apart by its fill, not only its shad
       });
   expect((await dot(1)).edge).toBe('2px solid');
   expect((await dot(2)).edge).toBe('2px solid');
-  expect((await dot(1)).backgroundColor).not.toBe((await dot(2)).backgroundColor);
+  await expect(page.getByRole('button', { name: 'Thing 1' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // It fades in, so not at once.
+  const plain = (await dot(2)).backgroundColor;
+  await expect.poll(async () => (await dot(1)).backgroundColor).not.toBe(plain);
 });

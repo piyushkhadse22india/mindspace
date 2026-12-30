@@ -156,7 +156,7 @@ describe('backups and erasing with the lock on', () => {
   it('exports plain text inside the backup encryption and seals restored records', async () => {
     await seed();
     await enableAppLock(PASS, db, ITER);
-    const file = await exportBackup('backup passphrase', db, Date.now, MIN_LOCK_ITERATIONS);
+    const { file } = await exportBackup('backup passphrase', db, Date.now, MIN_LOCK_ITERATIONS);
     await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
     expect(await restoreBackup(file, 'backup passphrase')).toEqual({ added: 1, skipped: 0 });
     const raw = await rawValues();

@@ -13,6 +13,7 @@ import {
 import { db, type Draft, type MindspaceDB, type Thought } from './db';
 import { LOCK_RECORD_KEY } from './lockGuard';
 import type { Dump } from '../domain/dump';
+import { soundDump, soundThought, soundWords } from './sound';
 
 /**
  * App lock session (ADR 0009). Holds the unwrapped data key in memory only while unlocked,
@@ -371,18 +372,20 @@ export async function openField(field: SealedField, value: string): Promise<stri
 }
 
 export async function openDump<T extends Dump>(dump: T): Promise<T> {
-  return { ...dump, text: await openField('dumps.text', dump.text) };
+  return { ...soundDump(dump), text: await openField('dumps.text', soundWords(dump.text)) };
 }
 
 export async function openDraft(draft: Draft): Promise<Draft> {
-  return { ...draft, text: await openField('drafts.text', draft.text) };
+  return { ...draft, text: await openField('drafts.text', soundWords(draft.text)) };
 }
 
-export async function openThought(thought: Thought): Promise<Thought> {
+export async function openThought(stored: Thought): Promise<Thought> {
+  const thought = soundThought(stored);
+  const step = soundWords(thought.step);
   return {
     ...thought,
-    text: await openField('thoughts.text', thought.text),
-    step: thought.step === null ? null : await openField('thoughts.step', thought.step),
+    text: await openField('thoughts.text', soundWords(thought.text)),
+    step: step ? await openField('thoughts.step', step) : null,
   };
 }
 

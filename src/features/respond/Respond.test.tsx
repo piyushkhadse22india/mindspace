@@ -22,13 +22,22 @@ interface HarnessProps {
   onSafetyQuestion?: () => void;
   mayPretend?: boolean;
   partly?: boolean;
+  /** A button that takes "Pretend it’s mine" away while it is open. */
+  changes?: boolean;
 }
 
 /** Holds Soothe's place the way the app's flow does; "Browser back" is the reducer's Back. */
-function Harness(props: HarnessProps) {
+function Harness({ changes = false, ...props }: HarnessProps) {
+  const [changed, setChanged] = useState(false);
+  const onNotTheirs = changes
+    ? () => {
+        setChanged(true);
+      }
+    : null;
   const [soothe, setSoothe] = useState(SOOTHE_START);
   const [release, setRelease] = useState(RELEASE_START);
   const [said, setSaid] = useState('');
+  const [words, setWords] = useState('');
   return (
     <>
       <RespondStep
@@ -36,6 +45,9 @@ function Harness(props: HarnessProps) {
         partly={false}
         onSafetyQuestion={vi.fn()}
         {...props}
+        {...(changed ? { mayPretend: false } : {})}
+        words={words}
+        onWords={setWords}
         soothe={soothe}
         onSoothe={setSoothe}
         release={release}
@@ -44,6 +56,11 @@ function Harness(props: HarnessProps) {
         said={said}
         onSaid={setSaid}
       />
+      {onNotTheirs && (
+        <button type="button" onClick={onNotTheirs}>
+          Something changed
+        </button>
+      )}
       <button
         type="button"
         onClick={() => {
@@ -804,7 +821,7 @@ describe('what is in the box and what was said (REV6-1, REV6-2)', () => {
     await setup('release');
     await press(user, 'What would you tell a friend?');
     await write(user, 'Be kind');
-    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    vi.spyOn(db.thoughts, 'update').mockRejectedValue(new Error('disk'));
     await press(user, 'Back to the leaf');
     expect(await screen.findByRole('alert')).toHaveTextContent(/It’s still in the box/);
     await press(user, 'What would you tell a friend?');
@@ -816,9 +833,10 @@ describe('what is in the box and what was said (REV6-1, REV6-2)', () => {
     await setup('release');
     await press(user, 'What would you tell a friend?');
     await write(user, 'Be kind');
-    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    const disk = vi.spyOn(db.thoughts, 'update').mockRejectedValue(new Error('disk'));
     await press(user, 'Back to the leaf');
     await screen.findByRole('alert');
+    disk.mockRestore();
     await press(user, 'Release it');
     await screen.findByRole('button', { name: 'Continue' });
     expect(screen.queryByText(/still in the box/)).toBeNull();
@@ -872,6 +890,21 @@ describe('words in a step that call for the safety question (H-30)', () => {
       expect(onSafetyQuestion).toHaveBeenCalledOnce();
     });
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('are asked about even if the box could no longer be opened now (REV8-3)', async () => {
+    const user = userEvent.setup();
+    const { onSkip, onSafetyQuestion } = await setup('release', { changes: true });
+    await user.click(screen.getByRole('button', { name: 'What would you tell a friend?' }));
+    await user.type(await screen.findByRole('textbox', { name: 'What would you tell me?' }), HEAVY);
+    await user.click(screen.getByRole('button', { name: 'Something changed' }));
+    expect(screen.getByRole('textbox', { name: 'What would you tell me?' })).toHaveValue(HEAVY);
+    await pause();
+    await user.click(screen.getByRole('button', { name: 'Say it' }));
+    await waitFor(() => {
+      expect(onSafetyQuestion).toHaveBeenCalledOnce();
+    });
+    expect(onSkip).not.toHaveBeenCalled();
   });
 
   it('are never shown back by the companion', async () => {

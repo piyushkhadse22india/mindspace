@@ -8,6 +8,7 @@ import {
   type SafetyPlan,
   type SafetyPlanErrors,
 } from '../../domain/safetyPlan';
+import { phoneForReading } from '../../domain/phone';
 import { useFocusAfterRender } from '../../components/useFocusAfterRender';
 import { useFocusOnMount } from '../../lib/useFocusOnMount';
 import { telHref } from './crisisResources';
@@ -43,7 +44,7 @@ export function SafetyPlanCard({
           <a className="btn call" href={telHref(plan.contactPhone)}>
             Call {plan.contactName}
           </a>
-          <p className="fine">{plan.contactPhone}</p>
+          <p className="fine">{phoneForReading(plan.contactPhone)}</p>
         </div>
       )}
       {plan.helps.length > 0 && (

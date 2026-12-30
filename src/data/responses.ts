@@ -102,6 +102,29 @@ export async function saveResponse(
 }
 
 /**
+ * Keeps what is being typed in the box of Act or Plan, before its button is pressed, so a reload or
+ * Back loses nothing and the safety phrase check can see it (H-30). Not an answer: the thought isn't
+ * done. Does nothing once it is, or once it has another way out: that is the newer word. Words that
+ * don't fit aren't cut: the box says so, and what was kept before them stays.
+ */
+export async function keepStepWords(
+  thoughtId: number,
+  words: string,
+  database: MindspaceDB = db,
+  now: () => number = Date.now,
+): Promise<void> {
+  const typed = normaliseDumpText(words);
+  if (typed.length > MAX_STEP_LENGTH) return;
+  const step = typed ? await sealField(database, 'thoughts.step', typed) : null;
+  const t = now();
+  await database.thoughts.update(thoughtId, (thought) => {
+    const { outcome, respondedAt } = thought;
+    if ((outcome !== 'act' && outcome !== 'plan') || respondedAt !== null) return;
+    Object.assign(thought, { step, stepDone: null, stepFor: step && outcome, updatedAt: t });
+  });
+}
+
+/**
  * Keeps what the person would tell a friend about a thought (PRD R31), or takes it away again (no
  * words). The thought isn't done: whether to let it go is still theirs to say. Only for a thought
  * that is still being released: another tab may have moved it, and its small step stays as it is.

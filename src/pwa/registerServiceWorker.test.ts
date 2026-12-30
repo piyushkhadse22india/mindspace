@@ -18,6 +18,7 @@ class FakeWorker extends FakeTarget {
 }
 
 class FakeRegistration extends FakeTarget {
+  active: FakeWorker | null = null;
   waiting: FakeWorker | null = null;
   installing: FakeWorker | null = null;
   update = vi.fn(() => Promise.resolve());
@@ -26,6 +27,7 @@ class FakeRegistration extends FakeTarget {
 function setup({ controlled, waiting }: { controlled: boolean; waiting?: FakeWorker }) {
   const registration = new FakeRegistration();
   if (waiting) registration.waiting = waiting;
+  if (controlled) registration.active = new FakeWorker();
   const container = Object.assign(new FakeTarget(), {
     controller: controlled ? {} : null,
     register: vi.fn(() => Promise.resolve(registration)),
@@ -45,7 +47,11 @@ describe('registerServiceWorker', () => {
     ).toBeNull();
   });
 
-  it('registers at the given scope and offers nothing on the first install', async () => {
+  // Safari's engine may hand the page to the new worker before it says that it is installed.
+  it.each([
+    ['', false],
+    [', even once it already runs the page', true],
+  ])('registers at the given scope and offers nothing on the first install%s', async (_, early) => {
     const { registration, container, reload } = setup({ controlled: false });
     await registerServiceWorker({
       swUrl: '/mindspace/sw.js',
@@ -57,6 +63,10 @@ describe('registerServiceWorker', () => {
     const worker = new FakeWorker();
     registration.installing = worker;
     registration.fire('updatefound');
+    if (early) {
+      container.controller = worker;
+      registration.active = worker;
+    }
     worker.state = 'installed';
     worker.fire('statechange');
     expect(getPendingUpdate()).toBeNull();

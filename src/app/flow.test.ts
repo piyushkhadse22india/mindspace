@@ -69,6 +69,38 @@ describe('flowReducer', () => {
     );
   });
 
+  it('keeps an open safety question until it is answered, whatever is opened from History (REV8-10)', () => {
+    const check: Flow = { screen: 'safety-check', dumpId: 4, night: true };
+    // "Put something down", and Back: neither is an answer.
+    expect(flowReducer(check, { type: 'start-again' })).toBe(check);
+    // Another entry, itself with nothing to ask about: asked first, then on to that one.
+    const next = flowReducer(check, {
+      type: 'resume',
+      dumpId: 9,
+      separated: true,
+      needsSafetyCheck: false,
+    });
+    expect(next).toEqual({
+      screen: 'safety-check',
+      dumpId: 9,
+      night: false,
+      resume: { separated: true },
+    });
+    expect(flowReducer(next, { type: 'safe-to-continue' })).toEqual({
+      screen: 'sort',
+      dumpId: 9,
+      at: null,
+    });
+  });
+
+  it('drops everything, a question too, once all is erased', () => {
+    const check: Flow = { screen: 'safety-check', dumpId: 4, night: false };
+    expect(flowReducer(check, { type: 'reset' })).toEqual(initialFlow);
+    expect(flowReducer({ screen: 'sort', dumpId: 4, at: null }, { type: 'reset' })).toEqual(
+      initialFlow,
+    );
+  });
+
   it('at night, saves for the morning instead of separating, after any safety check', () => {
     expect(
       flowReducer(initialFlow, { type: 'saved', dumpId: 7, needsSafetyCheck: false, night: true }),

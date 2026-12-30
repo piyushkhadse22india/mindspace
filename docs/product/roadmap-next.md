@@ -303,3 +303,8 @@ Status (2026-12-29): outside this list, at the owner's request: a place to play 
 [review](../design/first-user-review.md)). Then a [psychology audit](../design/psychology.md) of the whole
 journey, and what it led to: steps that follow through (R30), "Pretend it's mine" (R31) and an honest,
 warmer ending (R32).
+
+Status (2026-12-30): no new feature, but a round of trying to break the app
+([ADR 0018](../adr/0018-when-something-breaks.md), [review](../quality/reviews/when-something-breaks.md)).
+Everything on this list that we can build is built. What is left needs people: a clinician, five testers, a
+native Hindi speaker, and the owner's settings in the [readiness report](../quality/release-readiness.md).

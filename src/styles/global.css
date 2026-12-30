@@ -245,14 +245,14 @@ html.night {
   --ink: #ebe4d9;
   --ink-soft: #c4bcb0;
   --muted: #b3aca2;
-  --primary: #ebe4d9;
+  --primary: #d3cbbe;
   --on-primary: #0b1823;
-  --primary-ledge: #9a9286;
-  --amber: #f2c57e;
-  --amber-ledge: #a98446;
+  --primary-ledge: #8a8277;
+  --amber: #dcb06c;
+  --amber-ledge: #94733b;
   --danger: #d69cad;
   --danger-ledge: #8f5a6c;
-  --act: #f2c57e;
+  --act: #dcb06c;
   --act-tint: #2a3233;
   --plan-tint: #1d3146;
   --soothe-tint: #1b3440;
@@ -307,7 +307,9 @@ main {
   display: flex;
 }
 
-:focus-visible {
+:focus-visible,
+/* Safari gives focus to a part inside these, and then doesn't call it visible on the field. */
+input:is([type='time'], [type='datetime-local']):focus {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -947,6 +949,11 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
   font-style: italic;
 }
 
+/* Takes no room, nor a gap, while voice is off. */
+.interim:empty {
+  position: absolute;
+}
+
 /* ---------- Choice tiles (one-tap questions): chunky, light ink when chosen ---------- */
 .choice {
   display: grid;
@@ -1163,7 +1170,7 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
 }
 
 /* A slow, soft ring while listening. Never on Help now; off with reduced motion. */
-.mic-btn[aria-pressed='true'] {
+.mic-btn.on {
   animation: mic-ring 2.4s var(--ease-out) infinite;
 }
 
@@ -1186,6 +1193,8 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
   margin: 0;
   padding: 0;
   display: grid;
+  /* As wide as the page, however long a word or a link in a card is. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -1654,11 +1663,11 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
 /* Update prompt */
 .update-prompt {
   --control: var(--control-on-card);
-  position: fixed;
-  left: 50%;
+  /* In the page's own flow, at its end: whatever it lies over can be scrolled out from under it. */
+  position: sticky;
   bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - 32px));
+  width: min(560px, 100%);
+  margin: var(--space-4) auto 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

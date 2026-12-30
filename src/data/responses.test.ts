@@ -1,8 +1,9 @@
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
+import { MAX_STEP_LENGTH } from '../domain/feelings';
 import { db, MindspaceDB } from './db';
 import { saveDump } from './dumps';
-import { ResponseValidationError, saveKindWords, saveResponse } from './responses';
+import { keepStepWords, ResponseValidationError, saveKindWords, saveResponse } from './responses';
 import { changeOutcome } from './history';
 import { chooseOutcome, getThoughts, saveThoughts } from './thoughts';
 
@@ -133,6 +134,29 @@ describe('a plan’s first step and kind words (R30, R31)', () => {
     expect((await db.thoughts.get(id))?.step).toBeNull();
     await expect(saveKindWords(id, 'x'.repeat(201))).rejects.toThrow(ResponseValidationError);
     await expect(saveKindWords(999, 'Hello')).rejects.toThrow('No thought 999');
+  });
+
+  it('keeps a step as it is typed without calling it done, and never after that (H-30)', async () => {
+    const id = await oneThought();
+    const step = async () => (await db.thoughts.get(id))?.step;
+    await keepStepWords(id, 'Open the');
+    expect(await step()).toBeNull(); // No way out yet: nothing that it could belong to.
+    await chooseOutcome(id, 'act', true);
+    await keepStepWords(id, '  Open the ');
+    expect(await db.thoughts.get(id)).toMatchObject({
+      step: 'Open the',
+      stepFor: 'act',
+      stepDone: null,
+      respondedAt: null,
+    });
+    await keepStepWords(id, 'a'.repeat(MAX_STEP_LENGTH + 1));
+    expect(await step()).toBe('Open the');
+    await keepStepWords(id, ' ');
+    expect(await db.thoughts.get(id)).toMatchObject({ step: null, stepFor: null });
+
+    await saveResponse(id, { kind: 'act', step: 'Open the file', stepDone: false });
+    await keepStepWords(id, 'Open the fi');
+    expect(await step()).toBe('Open the file');
   });
 
   it('never puts kind words over a small step chosen in another tab (REV6-20)', async () => {

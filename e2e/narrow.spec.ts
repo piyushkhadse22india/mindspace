@@ -52,3 +52,49 @@ test('Help now stays fully on screen at 320 px across the app', async ({ page })
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await expectHelpOnScreen(page, 'your data');
 });
+
+test('one word or link without end never pushes a screen sideways', async ({ page }) => {
+  const long = `https://example.test/${'a'.repeat(900)}`;
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const fits = async (where: string) => {
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll('main button, main textarea, main input, main p, main li')]
+        .filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1)
+        .map((el) => `${el.tagName} ${(el.textContent || '').slice(0, 30)}`),
+    );
+    expect(wide, where).toEqual([]);
+    await expectHelpOnScreen(page, where);
+  };
+  /** Puts the long word into every field on the screen, and looks again. */
+  const fill = async (where: string) => {
+    const fields = page.getByRole('textbox');
+    await expect(fields.first(), where).toBeVisible();
+    for (const field of await fields.all()) await field.fill(long);
+    await fits(where);
+  };
+
+  await page.goto('./');
+  await button('Start').click();
+  await fill('unload');
+  await button('Put it down').click();
+  await fits('separate');
+  await button('Edit thought 1').click();
+  await fill('separate, editing');
+  await button('Done with thought 1').click();
+  await button('Looks right').click();
+  await expect(page.getByRole('radio', { name: 'Yes', exact: true })).toBeVisible();
+  await fits('sort');
+  await button('Show all').press('Enter');
+  await fits('sort, the whole thought');
+
+  await button('History').click();
+  await expect(page.getByRole('heading', { name: 'History', level: 1 })).toBeVisible();
+  await fits('history');
+  await page.locator('main details summary, main button[aria-expanded="false"]').first().click();
+  await fits('history, open');
+  await page
+    .getByRole('button', { name: /^Edit words/ })
+    .first()
+    .click();
+  await fill('history, editing words');
+});

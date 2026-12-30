@@ -1,11 +1,13 @@
-import { MAX_DUMP_LENGTH, normaliseDumpText, validateDumpText, type Dump } from '../domain/dump';
+import { entryWords, validateDumpText, type Dump } from '../domain/dump';
 import { clearDraftFallback, clearEditDrafts, clearSeparateDraft } from './drafts';
+import { forgetQuestion } from './openQuestion';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
 import { setAppearance } from '../lib/appearance';
 import { forgetLockAfterErase, getLockStatus, openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 import { DumpValidationError } from './dumps';
+import { soundThought } from './sound';
 import { getThoughts, isThoughtDone } from './thoughts';
 
 export interface HistoryEntry {
@@ -17,7 +19,8 @@ export interface HistoryEntry {
 export async function getHistory(database: MindspaceDB = db): Promise<HistoryEntry[]> {
   // Read everything first, then decrypt: keeps live-query tracking intact.
   const [sealedDumps, sealedThoughts] = await Promise.all([
-    database.dumps.orderBy('createdAt').reverse().toArray(),
+    // Not by the index on its date: an entry whose date is damaged isn't in there.
+    database.dumps.toArray(),
     database.thoughts.toArray(),
   ]);
   const [dumps, thoughts] = await Promise.all([
@@ -35,7 +38,8 @@ export async function getHistory(database: MindspaceDB = db): Promise<HistoryEnt
     .map((dump) => ({
       dump,
       thoughts: (byDump.get(dump.id) ?? []).sort((a, b) => a.position - b.position),
-    }));
+    }))
+    .sort((a, b) => b.dump.createdAt - a.dump.createdAt || b.dump.id - a.dump.id);
 }
 
 /**
@@ -71,7 +75,11 @@ export async function changeOutcome(
       updatedAt: now(),
     });
     const all = await database.thoughts.where('dumpId').equals(thought.dumpId).toArray();
-    if (all.every((t) => (t.id === thoughtId ? true : t.outcome !== null))) {
+    // Words begun in a step's box still wait for an answer, and perhaps for the safety question
+    // (H-30), so the entry stays among those to be sorted. So does one with a step not yet reached.
+    const settled = (t: Thought) =>
+      t.id === thoughtId ? t.respondedAt !== null || t.step === null : isThoughtDone(t);
+    if (all.every(settled)) {
       await database.dumps.update(thought.dumpId, { status: 'sorted' });
     }
   });
@@ -83,13 +91,6 @@ export class EntryChangedError extends Error {
     super('The entry changed while saving');
     this.name = 'EntryChangedError';
   }
-}
-
-/** An entry's words, from its thoughts. Cut to what an entry can hold, never through a character. */
-function entryWords(texts: readonly string[]): string {
-  const joined = texts.join('\n');
-  if (joined.length <= MAX_DUMP_LENGTH) return joined;
-  return normaliseDumpText(joined.slice(0, MAX_DUMP_LENGTH).replace(/[\uD800-\uDBFF]$/, ''));
 }
 
 /**
@@ -123,7 +124,9 @@ async function rewriteThought(
     // The words above were put together from what was read before: another tab may have moved on.
     const same =
       rows.length === before.length &&
-      before.every((b) => rows.some((r) => r.id === b.id && r.updatedAt === b.updatedAt));
+      before.every((b) =>
+        rows.some((r) => r.id === b.id && soundThought(r).updatedAt === b.updatedAt),
+      );
     if (!same) throw new EntryChangedError();
     if (sealed === null) {
       await database.thoughts.delete(thoughtId);
@@ -223,6 +226,7 @@ export async function deleteEverything(
   );
   // The copy written as a page closes lives outside the database (SEC2-9).
   clearDraftFallback();
+  forgetQuestion();
   setAppearance('dark');
   // The app lock record is gone with the settings, so forget the key here and in other tabs.
   forgetLockAfterErase();

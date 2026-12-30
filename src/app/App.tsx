@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { AppHeader } from '../components/AppHeader';
-import { pruneSeparateDraft } from '../data/drafts';
+import { CrashGuard } from '../components/CrashGuard';
+import { draftsNeedSafetyCheck, pruneSeparateDraft } from '../data/drafts';
 import { OFFER_AGAIN_AFTER_MS } from '../data/checkIns';
+import { forgetQuestion, keepQuestion, readQuestion } from '../data/openQuestion';
 import { getNightSetting, getWorryTime } from '../data/settings';
 import { findUnsortedDump, type OutcomeSummary, type UnsortedDump } from '../data/thoughts';
 import { isNight } from '../domain/night';
@@ -14,6 +16,7 @@ import { HelpScreen } from '../features/help/HelpScreen';
 import { HistoryScreen } from '../features/history/HistoryScreen';
 import { LookBackScreen } from '../features/lookback/LookBackScreen';
 import { PlayScreen } from '../features/play/PlayScreen';
+import { HelpOnly, ProblemScreen, StorageProblem } from '../features/problem/ProblemScreen';
 import { SafetyCheckScreen } from '../features/safety/SafetyCheckScreen';
 import { SeparateScreen } from '../features/separate/SeparateScreen';
 import { SortScreen } from '../features/sort/SortScreen';
@@ -28,9 +31,10 @@ import { withViewTransition } from '../lib/motion';
 import { UpdatePrompt } from '../pwa/UpdatePrompt';
 import {
   flowReducer,
-  initialFlow,
   isInSession,
   isPlainScreen,
+  questionIn,
+  startingFlow,
   type FlowEvent,
   type SortAt,
 } from './flow';
@@ -39,20 +43,34 @@ import { useRoute, type Route } from './useRoute';
 import { useUnkeptWords } from './useUnkeptWords';
 
 const CLOCK_TICK_MS = 60_000;
+/** How long storage may take to answer before the person is told that it doesn't. */
+export const STORAGE_WAIT_MS = 8_000;
+const reload = () => {
+  window.location.reload();
+};
 /** Marks the play screen's place in the browser's history when a screen of ours opened it. */
 const OPENED_HERE = { openedHere: true };
 
 export function App() {
-  const [flow, rawDispatch] = useReducer(flowReducer, initialFlow);
-  // Once the safety question has come up, the start of the app stays quiet (UX2-1). In memory only:
-  // that it came up is never stored.
-  const [quiet, setQuiet] = useState(false);
+  // A reload comes back to the safety question if it was on screen, never past it (H-28, H-30).
+  const [atStart] = useState(readQuestion);
+  const [flow, rawDispatch] = useReducer(flowReducer, atStart, startingFlow);
+  // Once the safety question has come up, the start of the app stays quiet (UX2-1), for as long as
+  // Mindspace stays open in this tab (src/data/openQuestion.ts).
+  const [quiet, setQuiet] = useState(atStart.cameUp);
   if (flow.screen === 'safety-check' && !quiet) setQuiet(true);
+  useEffect(() => {
+    if (quiet) keepQuestion(questionIn(flow));
+  }, [quiet, flow]);
   const { route: asked, navigate: rawNavigate } = useRoute();
   // `undefined` until looked up.
   const [unsorted, setUnsorted] = useState<UnsortedDump | null | undefined>(undefined);
+  const lockStatus = useLockStatus();
+  // Words waiting in any box count too: they bring the question as soon as they are put down.
+  const heavyDraft =
+    useLiveQuery(() => draftsNeedSafetyCheck().catch(() => false), [lockStatus]) === true;
   // No playing after that either, nor while an entry still has the question to come (H-29).
-  const noPlay = quiet || unsorted?.needsSafetyCheck === true;
+  const noPlay = quiet || heavyDraft || unsorted?.needsSafetyCheck === true;
   const route = asked === 'play' && noPlay ? 'flow' : asked;
   useEffect(() => {
     // Not left in the address either: a reload would open it again, over the question.
@@ -99,16 +117,33 @@ export function App() {
           });
         },
       };
-  const nightSetting = useLiveQuery(getNightSetting, []);
-  const worryTime = useLiveQuery(getWorryTime, []) ?? null;
-  const welcomed = useLiveQuery(hasBeenWelcomed, []);
+  // One of these that can't be read must never stop the whole app.
+  const nightSetting = useLiveQuery(() => getNightSetting().catch(() => 'auto' as const), []);
+  const worryTime = useLiveQuery(() => getWorryTime().catch(() => null), []) ?? null;
+  const welcomed = useLiveQuery(() => hasBeenWelcomed().catch(() => true), []);
   const [clock, setClock] = useState(() => new Date());
-  const lockStatus = useLockStatus();
   // When a session was last closed: no plan card straight after "You don't need to hold this".
   const [closedAt, setClosedAt] = useState<number | null>(null);
 
+  // Storage that fails, or never answers, is said out loud: an empty page tells nobody anything.
+  const [noStorage, setNoStorage] = useState(false);
   useEffect(() => {
-    initLock().catch(() => undefined);
+    const late = setTimeout(() => {
+      setNoStorage(true);
+    }, STORAGE_WAIT_MS);
+    initLock().then(
+      () => {
+        clearTimeout(late);
+        setNoStorage(false);
+      },
+      () => {
+        clearTimeout(late);
+        setNoStorage(true);
+      },
+    );
+    return () => {
+      clearTimeout(late);
+    };
   }, []);
   useAutoLock();
 
@@ -116,7 +151,8 @@ export function App() {
   useEffect(
     () =>
       onErasedElsewhere(() => {
-        rawDispatch({ type: 'start-again' });
+        forgetQuestion();
+        rawDispatch({ type: 'reset' });
         rawNavigate('flow');
       }),
     [rawNavigate],
@@ -151,11 +187,13 @@ export function App() {
     showLight(light);
   }, [light]);
 
-  // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen. Playing asks too:
-  // whether the safety question is still to come.
+  // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen. Playing asks too,
+  // and Settings, which offers it: whether the safety question is still to come.
+  const readable = lockStatus === 'disabled' || lockStatus === 'unlocked';
   useEffect(() => {
     const onUnload = flow.screen === 'unload' && route === 'flow';
-    if (!onUnload && route !== 'play') return;
+    // While locked it can't be read; once unlocked, it is looked up (again).
+    if (!readable || (!onUnload && route !== 'play' && route !== 'data')) return;
     let cancelled = false;
     if (onUnload) pruneSeparateDraft().catch(() => undefined);
     findUnsortedDump()
@@ -168,7 +206,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [flow.screen, route]);
+  }, [flow.screen, route, readable]);
 
   const onSorted = useCallback(
     (summary: OutcomeSummary) => {
@@ -193,7 +231,7 @@ export function App() {
   }, [dispatch]);
 
   // App lock (ADR 0009): nothing private renders until we know the lock state; Help now never waits.
-  const gated = route !== 'help' && lockStatus !== 'disabled' && lockStatus !== 'unlocked';
+  const gated = route !== 'help' && !readable;
 
   // The browser's Back steps back through a session instead of leaving the app (UX-2).
   useFlowHistory(!gated && welcomed === true && isInSession(flow), asked, back);
@@ -212,6 +250,8 @@ export function App() {
             navigate('help');
           }}
         />
+      ) : noStorage ? (
+        <StorageProblem onRetry={reload} />
       ) : (
         <section className="screen" aria-busy="true" />
       );
@@ -237,7 +277,7 @@ export function App() {
                   rawDispatch({ type: 'resume', ...entry });
                   rawNavigate('flow');
                 },
-                { animate: !entry.needsSafetyCheck },
+                { animate: !entry.needsSafetyCheck && !isPlainScreen(flow) },
               );
             }}
             onOpenData={() => {
@@ -252,10 +292,13 @@ export function App() {
               rawNavigate('flow');
             }}
             onPutDown={() => {
-              withViewTransition(() => {
-                rawDispatch({ type: 'start-again' });
-                rawNavigate('flow');
-              });
+              withViewTransition(
+                () => {
+                  rawDispatch({ type: 'start-again' });
+                  rawNavigate('flow');
+                },
+                { animate: !isPlainScreen(flow) },
+              );
             }}
           />
         );
@@ -275,7 +318,7 @@ export function App() {
             {...play}
             onErased={() => {
               // Whatever was open behind this screen is gone too.
-              rawDispatch({ type: 'start-again' });
+              rawDispatch({ type: 'reset' });
             }}
           />
         );
@@ -376,6 +419,9 @@ export function App() {
                     needsSafetyCheck: needsCheck,
                   });
                 }}
+                onGone={() => {
+                  dispatch({ type: 'start-again' });
+                }}
               />
             );
             break;
@@ -441,13 +487,41 @@ export function App() {
     }
 
   // Help now, the safety check and the close after it stay plain: no glow, no update prompt.
+  // An update can wait: it is no reason to interrupt anyone who is meeting the app or sorting.
+  const busy = welcomed !== true || (route === 'flow' && isInSession(flow));
   const plain = route === 'help' || (route === 'flow' && !gated && isPlainScreen(flow));
 
   return (
     <div className="app">
       <AppHeader route={route} onNavigate={navigate} plain={plain} />
-      <main id="main">{screen}</main>
-      <UpdatePrompt suppressed={plain} />
+      <main id="main">
+        <CrashGuard
+          screen={`${route}/${flow.screen}`}
+          fallback={(retry) =>
+            route === 'help' ? (
+              <HelpOnly
+                onBack={() => {
+                  navigate('flow');
+                }}
+              />
+            ) : (
+              <ProblemScreen
+                onRetry={retry}
+                onStart={() => {
+                  // An open question waits at the start, unless it is what can't be drawn.
+                  const stuck = route === 'flow' && flow.screen === 'safety-check';
+                  rawDispatch({ type: stuck ? 'reset' : 'start-again' });
+                  rawNavigate('flow');
+                  retry();
+                }}
+              />
+            )
+          }
+        >
+          {screen}
+        </CrashGuard>
+      </main>
+      <UpdatePrompt suppressed={plain || busy} />
     </div>
   );
 }

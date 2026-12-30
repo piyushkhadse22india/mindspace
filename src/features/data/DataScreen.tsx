@@ -27,6 +27,10 @@ import { SettingRow, useKeepRowOpen } from './SettingRow';
 import { WorryTimeSetting } from './WorryTimeSetting';
 import '../../styles/utility.css';
 
+/** A form on GitHub, opened only by a tap: Mindspace itself sends nothing (docs/privacy). */
+const REPORT_URL =
+  'https://github.com/piyushkhadse22india/mindspace/issues/new?template=problem.yml';
+
 const NIGHT_OPTIONS = [
   { value: 'auto', label: 'Automatic' },
   { value: 'off', label: 'Off' },
@@ -166,6 +170,13 @@ export function DataScreen({
       <p className="hint live-slot" role="status">
         {deleted}
       </p>
+      <p className="hint report">
+        Something not working?{' '}
+        <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
+          Report it on GitHub
+        </a>
+        . Reports are public, so leave out anything private.
+      </p>
     </section>
   );
 }
@@ -208,10 +219,14 @@ function BackupForm() {
     setBusy(true);
     setStatus(null);
     try {
-      const file = await exportBackup(pass);
+      const { file, leftOut } = await exportBackup(pass);
       const name = `mindspace-backup-${toDateTimeLocal(new Date()).slice(0, 10)}.json`;
       if (!downloadTextFile(name, file, 'application/json')) throw new Error('download');
-      setStatus({ ok: true, text: `Backup saved as ${name}.` });
+      const damaged =
+        leftOut === 0
+          ? ''
+          : ` ${String(leftOut)} damaged ${leftOut === 1 ? 'entry' : 'entries'} couldn’t be saved in full.`;
+      setStatus({ ok: true, text: `Backup saved as ${name}.${damaged}` });
       setPass('');
       setConfirm('');
     } catch {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CALENDAR_END,
   quickPicks,
   describePlannedTime,
   isValidPlannedTime,
@@ -40,6 +41,13 @@ describe('isValidPlannedTime', () => {
     expect(isValidPlannedTime(now - 120_000, now)).toBe(false);
     expect(isValidPlannedTime(Number.NaN, now)).toBe(false);
   });
+
+  it('refuses what a backup would refuse later, so no plan is ever left out of one (REV8-13)', () => {
+    const now = Date.UTC(2026, 11, 16);
+    expect(isValidPlannedTime(CALENDAR_END - 1, now)).toBe(true);
+    expect(isValidPlannedTime(CALENDAR_END, now)).toBe(false);
+    expect(isValidPlannedTime(Number.POSITIVE_INFINITY, now)).toBe(false);
+  });
 });
 
 describe('describePlannedTime', () => {
@@ -54,6 +62,13 @@ describe('describePlannedTime', () => {
     expect(describePlannedTime(local(2026, 12, 19, 10).getTime(), now, 'en-GB')).toBe(
       'Saturday 19 Dec at 10:00',
     );
+  });
+
+  it('names the year once the month alone could be the wrong one', () => {
+    expect(describePlannedTime(local(2027, 6, 19, 10).getTime(), now, 'en-GB')).not.toContain(
+      '2027',
+    );
+    expect(describePlannedTime(local(2028, 6, 19, 10).getTime(), now, 'en-GB')).toContain('2028');
   });
 });
 

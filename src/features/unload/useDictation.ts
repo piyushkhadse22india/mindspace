@@ -9,6 +9,7 @@ import {
 export function useDictation(onFinal: (text: string) => void) {
   const Ctor = useMemo(() => getRecognitionConstructor(), []);
   const [listening, setListening] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [interim, setInterim] = useState('');
   const [error, setError] = useState<DictationError | null>(null);
   const dictation = useRef<Dictation | null>(null);
@@ -36,6 +37,7 @@ export function useDictation(onFinal: (text: string) => void) {
         },
         onInterim: setInterim,
         onListeningChange: setListening,
+        onStartingChange: setStarting,
         onError: setError,
       },
       navigator.language || 'en-IN',
@@ -47,5 +49,5 @@ export function useDictation(onFinal: (text: string) => void) {
     dictation.current?.stop();
   }, []);
 
-  return { supported: Boolean(Ctor), listening, interim, error, start, stop };
+  return { supported: Boolean(Ctor), listening, starting, interim, error, start, stop };
 }
