@@ -12,14 +12,19 @@ export function useKeepAsTyped(
   thoughtId: number,
   words: string,
   keep: (thoughtId: number, words: string) => Promise<void>,
+  /** What storage holds when the box opens. Words that couldn't be kept last time are kept now. */
+  stored: string,
 ): void {
-  const box = useRef({ words, kept: words });
+  const box = useRef({ words, kept: stored });
 
   const write = useCallback(() => {
     const { words: latest, kept } = box.current;
     if (latest === kept) return;
     box.current.kept = latest;
-    keep(thoughtId, latest).catch(() => undefined);
+    keep(thoughtId, latest).catch(() => {
+      // Not kept after all (the lock closing in another tab, say): the next chance tries again.
+      if (box.current.kept === latest) box.current.kept = kept;
+    });
   }, [thoughtId, keep]);
 
   useEffect(() => {

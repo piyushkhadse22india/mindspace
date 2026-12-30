@@ -1,5 +1,6 @@
 import { MAX_DUMP_LENGTH, type Dump } from '../domain/dump';
 import { isFeeling, MAX_STEP_LENGTH } from '../domain/feelings';
+import { CALENDAR_END } from '../domain/plan';
 import { MAX_THOUGHTS } from '../domain/split';
 import type { Thought } from './db';
 
@@ -23,7 +24,7 @@ const nullable =
     v === null || check(v);
 const bool: Check = (v) => typeof v === 'boolean';
 /** A time a calendar can show (1970 to 2100): anything else would break the screens (SEC2-9). */
-const time: Check = (v) => finite(v) && (v as number) >= 0 && (v as number) < 4_102_444_800_000;
+const time: Check = (v) => finite(v) && (v as number) >= 0 && (v as number) < CALENDAR_END;
 /** A field newer than some backups: absent, null, or valid. */
 const optional =
   (check: Check): Check =>

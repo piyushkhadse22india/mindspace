@@ -59,7 +59,9 @@ export type FlowEvent =
   | { type: 'changed-in-history'; dumpId: number }
   | { type: 'sort-now'; dumpId: number }
   | { type: 'back' }
-  | { type: 'start-again' };
+  | { type: 'start-again' }
+  /** Everything was erased, or the question itself can't be drawn: nothing is left to go back to. */
+  | { type: 'reset' };
 
 export const initialFlow: Flow = { screen: 'unload' };
 
@@ -166,7 +168,8 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
     case 'resume':
       // Asked again on every return (H-10): the question may never have been answered (a reload,
       // or "Yes" and then Help now), and an earlier "I'm safe" says nothing about now.
-      return event.needsSafetyCheck
+      // A question still open (left for History) comes first too, then what the person went on to.
+      return event.needsSafetyCheck || state.screen === 'safety-check'
         ? {
             screen: 'safety-check',
             dumpId: event.dumpId,
@@ -182,6 +185,9 @@ export function flowReducer(state: Flow, event: FlowEvent): Flow {
     case 'back':
       return back(state);
     case 'start-again':
+      // Like Back: leaving it for History and starting something new doesn't answer it (H-28).
+      return state.screen === 'safety-check' ? state : initialFlow;
+    case 'reset':
       return initialFlow;
   }
 }

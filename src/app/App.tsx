@@ -4,7 +4,7 @@ import { AppHeader } from '../components/AppHeader';
 import { CrashGuard } from '../components/CrashGuard';
 import { draftsNeedSafetyCheck, pruneSeparateDraft } from '../data/drafts';
 import { OFFER_AGAIN_AFTER_MS } from '../data/checkIns';
-import { keepQuestion, readQuestion } from '../data/openQuestion';
+import { forgetQuestion, keepQuestion, readQuestion } from '../data/openQuestion';
 import { getNightSetting, getWorryTime } from '../data/settings';
 import { findUnsortedDump, type OutcomeSummary, type UnsortedDump } from '../data/thoughts';
 import { isNight } from '../domain/night';
@@ -151,7 +151,8 @@ export function App() {
   useEffect(
     () =>
       onErasedElsewhere(() => {
-        rawDispatch({ type: 'start-again' });
+        forgetQuestion();
+        rawDispatch({ type: 'reset' });
         rawNavigate('flow');
       }),
     [rawNavigate],
@@ -188,9 +189,11 @@ export function App() {
 
   // Offer to resume an earlier unsorted dump, quietly, only on the Unload screen. Playing asks too,
   // and Settings, which offers it: whether the safety question is still to come.
+  const readable = lockStatus === 'disabled' || lockStatus === 'unlocked';
   useEffect(() => {
     const onUnload = flow.screen === 'unload' && route === 'flow';
-    if (!onUnload && route !== 'play' && route !== 'data') return;
+    // While locked it can't be read; once unlocked, it is looked up (again).
+    if (!readable || (!onUnload && route !== 'play' && route !== 'data')) return;
     let cancelled = false;
     if (onUnload) pruneSeparateDraft().catch(() => undefined);
     findUnsortedDump()
@@ -203,7 +206,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [flow.screen, route]);
+  }, [flow.screen, route, readable]);
 
   const onSorted = useCallback(
     (summary: OutcomeSummary) => {
@@ -228,7 +231,7 @@ export function App() {
   }, [dispatch]);
 
   // App lock (ADR 0009): nothing private renders until we know the lock state; Help now never waits.
-  const gated = route !== 'help' && lockStatus !== 'disabled' && lockStatus !== 'unlocked';
+  const gated = route !== 'help' && !readable;
 
   // The browser's Back steps back through a session instead of leaving the app (UX-2).
   useFlowHistory(!gated && welcomed === true && isInSession(flow), asked, back);
@@ -274,7 +277,7 @@ export function App() {
                   rawDispatch({ type: 'resume', ...entry });
                   rawNavigate('flow');
                 },
-                { animate: !entry.needsSafetyCheck },
+                { animate: !entry.needsSafetyCheck && !isPlainScreen(flow) },
               );
             }}
             onOpenData={() => {
@@ -289,10 +292,13 @@ export function App() {
               rawNavigate('flow');
             }}
             onPutDown={() => {
-              withViewTransition(() => {
-                rawDispatch({ type: 'start-again' });
-                rawNavigate('flow');
-              });
+              withViewTransition(
+                () => {
+                  rawDispatch({ type: 'start-again' });
+                  rawNavigate('flow');
+                },
+                { animate: !isPlainScreen(flow) },
+              );
             }}
           />
         );
@@ -312,7 +318,7 @@ export function App() {
             {...play}
             onErased={() => {
               // Whatever was open behind this screen is gone too.
-              rawDispatch({ type: 'start-again' });
+              rawDispatch({ type: 'reset' });
             }}
           />
         );
@@ -413,6 +419,9 @@ export function App() {
                     needsSafetyCheck: needsCheck,
                   });
                 }}
+                onGone={() => {
+                  dispatch({ type: 'start-again' });
+                }}
               />
             );
             break;
@@ -478,6 +487,8 @@ export function App() {
     }
 
   // Help now, the safety check and the close after it stay plain: no glow, no update prompt.
+  // An update can wait: it is no reason to interrupt anyone who is meeting the app or sorting.
+  const busy = welcomed !== true || (route === 'flow' && isInSession(flow));
   const plain = route === 'help' || (route === 'flow' && !gated && isPlainScreen(flow));
 
   return (
@@ -497,7 +508,9 @@ export function App() {
               <ProblemScreen
                 onRetry={retry}
                 onStart={() => {
-                  rawDispatch({ type: 'start-again' });
+                  // An open question waits at the start, unless it is what can't be drawn.
+                  const stuck = route === 'flow' && flow.screen === 'safety-check';
+                  rawDispatch({ type: stuck ? 'reset' : 'start-again' });
                   rawNavigate('flow');
                   retry();
                 }}
@@ -508,7 +521,7 @@ export function App() {
           {screen}
         </CrashGuard>
       </main>
-      <UpdatePrompt suppressed={plain} />
+      <UpdatePrompt suppressed={plain || busy} />
     </div>
   );
 }

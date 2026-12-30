@@ -65,7 +65,8 @@ test('notice what’s around you: all five steps, accessible, offline, then show
     await expect(page.getByText(`Step ${String(i + 1)} of 5`)).toBeVisible();
     // Every control is at least 44 by 44 CSS pixels.
     const small = () =>
-      page.locator('.grounding button').evaluateAll((buttons) =>
+      // On a short phone the pebble gives up its place, and its button with it.
+      page.locator('.grounding button:visible').evaluateAll((buttons) =>
         buttons.flatMap((el) => {
           const { width, height } = el.getBoundingClientRect();
           return width >= 44 && height >= 44

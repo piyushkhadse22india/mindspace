@@ -2,21 +2,25 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetLockState } from '../data/appLock';
+import { enableAppLock, LOCK_CHANNEL, lockThisTab, resetLockState } from '../data/appLock';
 import { db } from '../data/db';
 import { saveDump } from '../data/dumps';
 import { getThoughts, saveThoughts } from '../data/thoughts';
 import { INDIA, telHref } from '../features/help/crisisResources';
+import * as safety from '../features/safety/SafetyCheckScreen';
 import * as unload from '../features/unload/UnloadScreen';
 import { WholePageProblem } from '../features/problem/ProblemScreen';
 import * as help from '../features/help/HelpScreen';
 import { SAFETY_WAIT_MS, DOUBLE_TAP_MS } from '../lib/useScreenStart';
+import { MIN_LOCK_ITERATIONS } from '../lib/appLockCrypto';
+import { setUpdateReady } from '../pwa/updates';
 import { App, STORAGE_WAIT_MS } from './App';
 
 /** Whatever breaks, there is a way on, and somebody to call (H-02, H-31). */
 const BOX = 'What’s on your mind?';
 const QUESTION = { name: 'Can I check something?' };
 const HEAVY = 'I want to die';
+const PASS = 'correct horse';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -273,5 +277,130 @@ describe('words left in the box of a step (H-30)', { timeout: 20_000 }, () => {
     await pause(500);
     expect(await first()).toMatchObject({ step: null, stepFor: null });
     expect((await first())?.respondedAt).not.toBeNull();
+  });
+
+  // The clock of the browser, not of the test: how soon the words are saved is what is held up here.
+  function slowStorage() {
+    const update = db.thoughts.update.bind(db.thoughts);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    vi.spyOn(db.thoughts, 'update').mockImplementation(((...args: Parameters<typeof update>) =>
+      held.then(() => update(...args))) as never);
+    return () => {
+      release();
+    };
+  }
+
+  it('the question never pulls anyone out of Help now: it waits behind it (REV8-4)', async () => {
+    const user = userEvent.setup();
+    await toBox(user, 'act', HEAVY);
+    const release = slowStorage();
+    await press(user, 'History');
+    await press(user, 'Help now');
+    await screen.findByRole('heading', { name: 'You don’t have to handle this alone' });
+    release();
+    await pause(700);
+    expect(
+      screen.getByRole('heading', { name: 'You don’t have to handle this alone' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('heading', QUESTION)).toBeNull();
+    await press(user, 'Back to Mindspace');
+    await screen.findByRole('heading', QUESTION);
+  });
+
+  it('with the app lock on, they are found again once it is unlocked (REV8-2)', async () => {
+    const user = userEvent.setup();
+    await enableAppLock(PASS, db, MIN_LOCK_ITERATIONS);
+    const unmount = await toBox(user, 'act', HEAVY);
+    await waitFor(async () => {
+      expect((await first())?.step).toBeTruthy();
+    });
+    // Sealed: what is stored doesn't show the words.
+    expect((await first())?.step).not.toContain(HEAVY);
+    unmount();
+    lockThisTab();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Mindspace is locked' });
+    await user.type(screen.getByLabelText('Passcode', { exact: true }), PASS);
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    const pickUp = await screen.findByRole('button', { name: 'Sort what you put down earlier' });
+    // Nothing playful beside words like these.
+    expect(screen.queryByRole('button', { name: /^Play/ })).toBeNull();
+    await pause();
+    await user.click(pickUp);
+    await screen.findByRole('heading', QUESTION);
+  });
+});
+
+describe('an open question and the rest of the app (REV8-10, REV8-14)', () => {
+  async function toQuestion(user: User) {
+    render(<App />);
+    await user.type(await screen.findByRole('textbox', { name: BOX }), HEAVY);
+    await press(user, 'Put it down');
+    await screen.findByRole('heading', QUESTION);
+  }
+
+  it('is still open after "Put something down" in History', async () => {
+    const user = userEvent.setup();
+    await toQuestion(user);
+    await press(user, 'History');
+    await press(user, 'Put something down');
+    await screen.findByRole('heading', QUESTION);
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('goes, with every trace, when all is erased in another tab', async () => {
+    const user = userEvent.setup();
+    await toQuestion(user);
+    expect(sessionStorage.getItem('mindspace.question')).not.toBeNull();
+    const other = new BroadcastChannel(LOCK_CHANNEL);
+    await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
+    other.postMessage('erased');
+    expect(await screen.findByRole('textbox', { name: BOX })).toHaveValue('');
+    expect(sessionStorage.getItem('mindspace.question')).toBeNull();
+    other.close();
+  });
+
+  it('that can’t be drawn itself still leaves a way to the start', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const broken = vi.spyOn(safety, 'SafetyCheckScreen').mockImplementation(() => {
+      throw new Error('broken');
+    });
+    render(<App />);
+    await user.type(await screen.findByRole('textbox', { name: BOX }), HEAVY);
+    await press(user, 'Put it down');
+    await screen.findByRole('heading', { name: 'This screen didn’t open' });
+    expectNumbers();
+    await press(user, 'Go to the start');
+    expect(await screen.findByRole('textbox', { name: BOX })).toBeInTheDocument();
+    broken.mockRestore();
+  });
+});
+
+describe('the update message', () => {
+  it('waits while someone is meeting the app or sorting', async () => {
+    const user = userEvent.setup();
+    const update = 'A new version of Mindspace is ready.';
+    render(<App />);
+    await screen.findByRole('textbox', { name: BOX });
+    act(() => {
+      setUpdateReady(vi.fn());
+    });
+    expect(screen.getByText(update)).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: BOX }), 'Rent is due soon.');
+    await press(user, 'Put it down');
+    await screen.findByRole('heading', { name: 'Here’s what you put down' });
+    expect(screen.queryByText(update)).toBeNull();
+    await press(user, 'Save without sorting');
+    await screen.findByRole('heading', { name: 'Saved.' });
+    expect(screen.queryByText(update)).toBeNull();
+    await press(user, 'History');
+    expect(await screen.findByText(update)).toBeInTheDocument();
+    act(() => {
+      setUpdateReady(null);
+    });
   });
 });

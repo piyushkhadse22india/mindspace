@@ -1,4 +1,4 @@
-import { MAX_DUMP_LENGTH, normaliseDumpText, type Dump } from '../domain/dump';
+import { entryWords, MAX_DUMP_LENGTH, normaliseDumpText, type Dump } from '../domain/dump';
 import { MAX_STEP_LENGTH } from '../domain/feelings';
 import { MAX_THOUGHTS } from '../domain/split';
 import {
@@ -28,12 +28,18 @@ export class BackupContentError extends Error {
   }
 }
 
+export interface Backup {
+  file: string;
+  /** Entries too damaged to be in it, or not in it completely. */
+  leftOut: number;
+}
+
 export async function exportBackup(
   passphrase: string,
   database: MindspaceDB = db,
   now: () => number = Date.now,
   iterations: number = DEFAULT_ITERATIONS,
-): Promise<string> {
+): Promise<Backup> {
   // Backups hold plain text inside their own passphrase encryption (ADR 0008).
   const [sealedDumps, sealedThoughts] = await Promise.all([
     database.dumps.toArray(),
@@ -43,14 +49,27 @@ export async function exportBackup(
     Promise.all(sealedDumps.map(openDump)),
     Promise.all(sealedThoughts.map(openThought)),
   ]);
-  // A damaged record is left out: restoring checks every one, and one that fails refuses the file.
+  // Its own words are lost, but its thoughts still hold them.
+  const withWords = dumps.map((dump) => {
+    if (dump.text) return dump;
+    const own = thoughts.filter((t) => t.dumpId === dump.id && t.text);
+    return { ...dump, text: entryWords(own.map((t) => t.text)) };
+  });
+  // What is still damaged is left out: restoring checks every record, and one that fails refuses the
+  // whole file. The person is told.
   const payload: Payload = {
     schemaVersion: SCHEMA_VERSION,
     exportedAt: now(),
-    dumps: dumps.filter((d): d is BackupDump => passes(() => readDump(d))),
+    dumps: withWords.filter((d): d is BackupDump => passes(() => readDump(d))),
     thoughts: thoughts.filter((t) => passes(() => readThought(t))),
   };
-  return encryptBackup(JSON.stringify(payload), passphrase, iterations);
+  const kept = new Set<unknown>([...payload.dumps, ...payload.thoughts]);
+  const incomplete = new Set([
+    ...withWords.filter((d) => !kept.has(d)).map((d) => d.id),
+    ...thoughts.filter((t) => !kept.has(t)).map((t) => t.dumpId),
+  ]);
+  const file = await encryptBackup(JSON.stringify(payload), passphrase, iterations);
+  return { file, leftOut: incomplete.size };
 }
 
 /* ---------- Strict validation of restored records ---------- */

@@ -38,6 +38,8 @@ interface Props {
   /** The first step in the box, kept in the flow so that Help now and Back find it again. */
   words: string;
   onWords: (words: string) => void;
+  /** What was kept of it when the step opened. */
+  stored: string;
   onDone: () => void;
   onSkip: () => void;
   /** The first step's words call for the safety question (H-30). */
@@ -45,6 +47,7 @@ interface Props {
 }
 
 const PASSED = 'Choose a time that hasn’t passed yet.';
+const TOO_FAR = 'Choose a time before the year 2100.';
 
 /** The planned time for a pick, from a given moment. */
 function timeFor(
@@ -64,6 +67,7 @@ export function PlanStep({
   partly,
   words: first,
   onWords,
+  stored,
   onDone,
   onSkip,
   onSafetyQuestion,
@@ -80,7 +84,7 @@ export function PlanStep({
   const worryTime = useLiveQuery(() => getWorryTime().catch(() => null), []) ?? null;
   const [addToCalendar, setAddToCalendar] = useState(false);
   const { error, fail } = useSaveError();
-  useKeepAsTyped(thoughtId, first, keepStepWords);
+  useKeepAsTyped(thoughtId, first, keepStepWords, stored);
   const customRef = useRef<HTMLInputElement>(null);
   const firstRef = useRef<HTMLDivElement>(null);
   // A double tap saves once and moves on once (QA-2).
@@ -187,6 +191,7 @@ export function PlanStep({
               type="datetime-local"
               value={custom}
               min={toDateTimeLocal(now)}
+              max="2099-12-31T23:59"
               aria-invalid={plannedFor !== null && !valid}
               aria-describedby={messageId}
               onChange={(e) => {
@@ -201,7 +206,13 @@ export function PlanStep({
           className={plannedFor !== null && !valid ? 'error' : 'planned-time'}
           aria-live="polite"
         >
-          {plannedFor === null ? '' : valid ? describePlannedTime(plannedFor, now) : PASSED}
+          {plannedFor === null
+            ? ''
+            : valid
+              ? describePlannedTime(plannedFor, now)
+              : plannedFor < now.getTime()
+                ? PASSED
+                : TOO_FAR}
         </p>
         {asksFirst && (
           <div className="first-step" ref={firstRef}>

@@ -219,10 +219,14 @@ function BackupForm() {
     setBusy(true);
     setStatus(null);
     try {
-      const file = await exportBackup(pass);
+      const { file, leftOut } = await exportBackup(pass);
       const name = `mindspace-backup-${toDateTimeLocal(new Date()).slice(0, 10)}.json`;
       if (!downloadTextFile(name, file, 'application/json')) throw new Error('download');
-      setStatus({ ok: true, text: `Backup saved as ${name}.` });
+      const damaged =
+        leftOut === 0
+          ? ''
+          : ` ${String(leftOut)} damaged ${leftOut === 1 ? 'entry' : 'entries'} couldn’t be saved in full.`;
+      setStatus({ ok: true, text: `Backup saved as ${name}.${damaged}` });
       setPass('');
       setConfirm('');
     } catch {

@@ -36,3 +36,10 @@ export function validateDumpText(raw: string): DumpValidation {
   if (text.length > MAX_DUMP_LENGTH) return { ok: false, reason: 'too-long' };
   return { ok: true, text };
 }
+
+/** An entry's words, from its thoughts. Cut to what an entry can hold, never through a character. */
+export function entryWords(texts: readonly string[]): string {
+  const joined = texts.join('\n');
+  if (joined.length <= MAX_DUMP_LENGTH) return joined;
+  return normaliseDumpText(joined.slice(0, MAX_DUMP_LENGTH).replace(/[\uD800-\uDBFF]$/, ''));
+}

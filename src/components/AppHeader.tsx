@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Route } from '../app/useRoute';
 import { useLockStatus } from '../features/lock/useLockStatus';
 import { GlowBackdrop } from './GlowBackdrop';
@@ -30,6 +30,28 @@ function useScrolled(): boolean {
 }
 
 /**
+ * Firefox leaves a control that is partly in view where it is, even behind the header. This brings
+ * the one just reached with Tab out from under it (WCAG 2.4.11).
+ */
+function useFocusBelow() {
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const onKeyUp = (event: KeyboardEvent) => {
+      const el = document.activeElement;
+      if (event.key !== 'Tab' || !el || !header.current || header.current.contains(el)) return;
+      if (getComputedStyle(header.current).position !== 'sticky') return;
+      if (el.getBoundingClientRect().top < header.current.getBoundingClientRect().bottom)
+        el.scrollIntoView({ block: 'nearest' });
+    };
+    document.addEventListener('keyup', onKeyUp);
+    return () => {
+      document.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
+  return header;
+}
+
+/**
  * Shown on every screen so Help now is always one tap away (hazard H-02). It stays in view while a
  * long page scrolls (SEC3-8); on Help now itself it scrolls away, as the helplines matter more.
  */
@@ -37,6 +59,7 @@ export function AppHeader({ route, onNavigate, plain = false }: Props) {
   // While locked, History would only show the lock screen again: a dead tap (UX-9).
   const locked = useLockStatus() === 'locked';
   const scrolled = useScrolled();
+  const header = useFocusBelow();
   // Settings and the look-back live under History, so it marks where you are there too (QA-17).
   const underHistory = route === 'data' || route === 'look-back';
   const historyCurrent = route === 'history' ? 'page' : underHistory ? 'true' : undefined;
@@ -46,6 +69,7 @@ export function AppHeader({ route, onNavigate, plain = false }: Props) {
           the header: inside its layer, the light would shine over the page's words (A11Y2-1). */}
       {!plain && route !== 'help' && <GlowBackdrop />}
       <header
+        ref={header}
         className={route === 'help' ? 'app-header' : 'app-header stays'}
         data-scrolled={scrolled || undefined}
       >

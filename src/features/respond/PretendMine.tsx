@@ -33,7 +33,7 @@ export function PretendMine({ thoughtId, thought, said, place, onPlace, onMove, 
   const { error, fail } = useSaveError('Couldn’t keep that just now. Please try again.');
   // A double tap saves once and moves on once (QA-2).
   const words = place.draft ?? said;
-  useKeepAsTyped(thoughtId, words, saveKindWords);
+  useKeepAsTyped(thoughtId, words, saveKindWords, said);
   const busy = useRef(false);
 
   if (place.stage === 'heard' && said) {

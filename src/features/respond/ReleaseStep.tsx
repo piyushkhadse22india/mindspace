@@ -82,7 +82,9 @@ export function ReleaseStep({
   if (left !== null && needsSafetyCheck(left))
     return <section className="screen" aria-busy="true" />;
 
-  if (place.stage !== 'leaf' && mayPretend) {
+  // An open box with words in it stays open, whatever changed around it (words in another tab, say):
+  // leaving it is what asks about them.
+  if (place.stage !== 'leaf' && (mayPretend || place.draft !== null)) {
     return (
       <PretendMine
         thoughtId={thoughtId}

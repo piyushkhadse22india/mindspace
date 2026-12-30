@@ -93,6 +93,8 @@ export function createDictation(
   // Browsers end recognition after a pause; restart until the person taps stop.
   let wanted = false;
   let active = false;
+  // Asked to start, and not ended yet: starting it again before that would fail.
+  let running = false;
   let starting: ReturnType<typeof setTimeout> | undefined;
 
   const started = () => {
@@ -134,13 +136,20 @@ export function createDictation(
     handlers.onError(error);
   };
 
+  const begin = () => {
+    rec.start();
+    running = true;
+  };
+
   rec.onend = () => {
     active = false;
+    running = false;
     handlers.onInterim('');
     if (wanted) {
-      // Ended before it had started, without a word why: once more, while there is still time.
+      // Ended before it had started, without a word why, or stopped and wanted again meanwhile:
+      // once more, while there is still time.
       try {
-        rec.start();
+        begin();
         return;
       } catch {
         wanted = false;
@@ -160,8 +169,10 @@ export function createDictation(
         handlers.onError('unavailable');
       }, START_TIMEOUT_MS);
       handlers.onStartingChange(true);
+      // Still ending from before: its end starts it again.
+      if (running) return;
       try {
-        rec.start();
+        begin();
       } catch {
         started();
         wanted = false;

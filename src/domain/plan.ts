@@ -73,9 +73,12 @@ function fixedPickTime(pick: FixedPick, now: Date): Date {
   }
 }
 
+/** The end of every calendar here, 2100 in UTC: later times are refused, also in a backup. */
+export const CALENDAR_END = 4_102_444_800_000;
+
 /** A plan must be in the future; a minute of grace covers slow taps. */
 export function isValidPlannedTime(time: number, now: number): boolean {
-  return Number.isFinite(time) && time > now - 60_000;
+  return time > now - 60_000 && time < CALENDAR_END;
 }
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -91,6 +94,8 @@ export function describePlannedTime(time: number, now: Date, locale?: string): s
     weekday: 'long',
     day: 'numeric',
     month: 'short',
+    // Far enough away that the month alone could be the wrong year's.
+    ...(days > 300 ? { year: 'numeric' } : {}),
   }).format(when);
   return `${date} at ${clock}`;
 }

@@ -22,7 +22,10 @@ const CHECK_IN_DETAILS: Record<CheckIn, string> = {
 
 /** What the words in `step` are: the way out they were written for, not the one it has now. */
 function describeStep(step: string, thought: Thought): string {
-  switch (stepBelongsTo(thought)) {
+  const belongsTo = stepBelongsTo(thought);
+  // Typed, but never saved with its button: not something they said they would do.
+  if (thought.respondedAt === null && belongsTo !== 'release') return `Began to write: ${step}`;
+  switch (belongsTo) {
     case 'plan':
       return `Start with: ${step}`;
     case 'release':

@@ -59,13 +59,18 @@ export async function registerServiceWorker({
     });
   };
 
-  if (registration.waiting && container.controller) offer(registration.waiting);
+  // Something newer than what is running already. On a first visit nothing is, and Safari's engine
+  // may have handed the page to the new worker before it says that it is installed, so whether the
+  // page has a controller doesn't tell the two apart.
+  const isUpdate = (worker: ServiceWorker) =>
+    registration.active !== null && registration.active !== worker;
+
+  if (registration.waiting && isUpdate(registration.waiting)) offer(registration.waiting);
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
     if (!worker) return;
     worker.addEventListener('statechange', () => {
-      // With no controller this is the first install, not an update.
-      if (worker.state === 'installed' && container.controller) offer(worker);
+      if (worker.state === 'installed' && isUpdate(worker)) offer(worker);
     });
   });
 

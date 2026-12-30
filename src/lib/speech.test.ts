@@ -156,6 +156,47 @@ describe('starting (QA-16)', () => {
   });
 });
 
+describe('stopped and started again at once (REV8-15)', () => {
+  /** Like Chrome: starting while the last one is still ending throws, and the end comes later. */
+  let rec: EndingRecognition;
+  class EndingRecognition extends FakeRecognition {
+    running = false;
+    constructor() {
+      super();
+      rec = this; // eslint-disable-line @typescript-eslint/no-this-alias -- to reach it from the tests
+    }
+    override start() {
+      if (this.running) throw new Error('already started');
+      this.running = true;
+      this.starts++;
+    }
+    override stop() {}
+    override abort() {}
+    end() {
+      this.running = false;
+      this.onend?.();
+    }
+  }
+
+  it.each(['before it listened', 'while it listened'])('listens, with no error: %s', (when) => {
+    const h = handlers();
+    const d = createDictation(EndingRecognition, h, 'en');
+    d.start();
+    if (when === 'while it listened') rec.onstart?.();
+    d.stop();
+    d.start();
+    expect(h.onError).not.toHaveBeenCalled();
+    // The button goes on saying what it said: starting, or listening.
+    if (when === 'before it listened') expect(h.onStartingChange).toHaveBeenLastCalledWith(true);
+    else expect(h.onListeningChange).toHaveBeenLastCalledWith(true);
+    rec.end();
+    rec.onstart?.();
+    expect(rec.starts).toBe(2);
+    expect(h.onListeningChange).toHaveBeenLastCalledWith(true);
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+});
+
 describe('mapRecognitionError', () => {
   it.each([
     ['no-speech', null],

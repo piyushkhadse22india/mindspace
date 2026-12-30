@@ -48,6 +48,49 @@ test.describe('the app never starts', () => {
     await expectAccessible(page);
   });
 
+  // A download that hangs is not one that fails: nothing on the page may wait for it (REV8-1).
+  for (const [what, files] of [
+    ['script', '**/assets/*.js'],
+    ['stylesheet', '**/*.css'],
+  ] as const) {
+    test(`it is drawn even while the ${what} hangs`, async ({ page, browserName }) => {
+      // Neither answered nor refused.
+      await page.route(files, () => undefined);
+      await page.goto('./', { waitUntil: 'commit' });
+      await expect(page.getByRole('heading', { name: 'Mindspace is still opening' })).toBeVisible({
+        timeout: 10_000,
+      });
+      await expectNumbers(page);
+      await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 34, 51)');
+      if (browserName === 'chromium') {
+        // Really on screen, not only in the page.
+        const painted = await page.evaluate(
+          () =>
+            new Promise<string[]>((resolve) => {
+              new PerformanceObserver((list) => {
+                resolve(list.getEntries().map((entry) => entry.name));
+              }).observe({ type: 'paint', buffered: true });
+              setTimeout(() => {
+                resolve([]);
+              }, 1000);
+            }),
+        );
+        expect(painted).toContain('first-contentful-paint');
+      }
+    });
+  }
+
+  test('it is light by day for someone who chose light', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('mindspace.appearance', 'light');
+    });
+    await page.route('**/assets/*.js', () => undefined);
+    await page.goto('./', { waitUntil: 'commit' });
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(232, 239, 245)');
+    await expect(page.locator('.boot')).toHaveCSS('visibility', 'visible', { timeout: 10_000 });
+    await expectAccessible(page);
+  });
+
   test('a normal start never shows it', async ({ page }) => {
     await page.goto('./');
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
@@ -84,6 +127,17 @@ test.describe('without JavaScript', () => {
     await expectNumbers(page);
     await context.close();
   });
+});
+
+test('a first visit never offers an update', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('textbox')).toBeVisible();
+  // Past the welcome, where it would be allowed to show.
+  await page.waitForTimeout(500);
+  await expect(page.getByText('A new version of Mindspace is ready.')).toHaveCount(0);
 });
 
 test('no storage: says so, shows the numbers, and Help now opens', async ({ page }) => {
@@ -177,4 +231,17 @@ test('the browser refuses to turn text into HTML or a script address', async ({
   });
   if (browserName === 'chromium') expect(refused).toBe(true);
   else expect(refused).not.toBe(false);
+  // Two small pieces are written into the page itself. Nothing else written there runs.
+  const ran = await page.evaluate(() => {
+    const script = document.createElement('script');
+    const words = 'window.ran = true';
+    try {
+      script.append(words);
+      document.head.append(script);
+    } catch {
+      return false;
+    }
+    return 'ran' in window;
+  });
+  expect(ran).toBe(false);
 });

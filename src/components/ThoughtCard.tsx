@@ -14,7 +14,13 @@ export function ThoughtCard({ text }: { text: string }) {
     const el = words.current;
     if (!el || open) return;
     const measure = () => {
-      setTrimmed(el.scrollHeight > el.clientHeight + 1);
+      // Against its height when open: an engine may drop the lines it trims altogether, and then
+      // the trimmed text has nothing left to scroll to.
+      const shown = el.clientHeight;
+      el.classList.add('open');
+      const whole = el.clientHeight;
+      el.classList.remove('open');
+      setTrimmed(whole > shown + 1);
     };
     measure();
     if (!('ResizeObserver' in window)) return;

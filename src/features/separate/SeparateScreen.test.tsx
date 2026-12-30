@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { db } from '../../data/db';
 import { loadEditDrafts, saveEditDraft } from '../../data/drafts';
 import { saveDump } from '../../data/dumps';
 import { getThoughts, saveThoughts } from '../../data/thoughts';
@@ -12,7 +13,12 @@ async function open(text: string, thoughts?: string[]) {
   if (thoughts) await saveThoughts(dumpId, thoughts);
   const onSeparated = vi.fn();
   render(
-    <SeparateScreen dumpId={dumpId} onSeparated={onSeparated} onSaveWithoutSorting={vi.fn()} />,
+    <SeparateScreen
+      dumpId={dumpId}
+      onSeparated={onSeparated}
+      onSaveWithoutSorting={vi.fn()}
+      onGone={vi.fn()}
+    />,
   );
   await screen.findByRole('list');
   return { user: userEvent.setup(), dumpId, onSeparated };
@@ -87,7 +93,12 @@ describe('Separate: thoughts to read, one at a time to edit (U7)', () => {
     await saveEditDraft({ dumpId, thoughtId: first?.id ?? null, text });
     const onSeparated = vi.fn();
     render(
-      <SeparateScreen dumpId={dumpId} onSeparated={onSeparated} onSaveWithoutSorting={vi.fn()} />,
+      <SeparateScreen
+        dumpId={dumpId}
+        onSeparated={onSeparated}
+        onSaveWithoutSorting={vi.fn()}
+        onGone={vi.fn()}
+      />,
     );
     expect(await screen.findByText('Rent is paid.')).toBeInTheDocument();
     expect(screen.queryByText('Rent is due soon.')).toBeNull();
@@ -102,12 +113,36 @@ describe('Separate: thoughts to read, one at a time to edit (U7)', () => {
     expect(await loadEditDrafts()).toEqual([]);
   });
 
+  it('says so when its entry was deleted meanwhile, instead of saving to nothing (REV8-6)', async () => {
+    const dumpId = await saveDump('Rent is due soon.', 'typed');
+    await saveThoughts(dumpId, ['Rent is due soon.']);
+    await Promise.all([db.dumps.delete(dumpId), db.thoughts.clear()]);
+    const onGone = vi.fn();
+    render(
+      <SeparateScreen
+        dumpId={dumpId}
+        onSeparated={vi.fn()}
+        onSaveWithoutSorting={vi.fn()}
+        onGone={onGone}
+      />,
+    );
+    await waitFor(() => {
+      expect(onGone).toHaveBeenCalledOnce();
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('asks the safety question about such a correction, too', async () => {
     const dumpId = await saveDump('Rent is due soon.', 'typed');
     await saveEditDraft({ dumpId, thoughtId: null, text: 'I want to die.' });
     const onSeparated = vi.fn();
     render(
-      <SeparateScreen dumpId={dumpId} onSeparated={onSeparated} onSaveWithoutSorting={vi.fn()} />,
+      <SeparateScreen
+        dumpId={dumpId}
+        onSeparated={onSeparated}
+        onSaveWithoutSorting={vi.fn()}
+        onGone={vi.fn()}
+      />,
     );
     await screen.findByText('I want to die.');
     await userEvent.setup().click(button('Looks right'));

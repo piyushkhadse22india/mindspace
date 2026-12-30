@@ -429,15 +429,16 @@ export function UnloadScreen({
             </button>
           )}
         </div>
-        {voiceOn && (
-          <p className="interim" aria-live="polite">
-            {!dictation.listening
+        {/* Always there, so that its first words are announced too (A11Y-7). */}
+        <p className="interim" aria-live="polite">
+          {!voiceOn
+            ? ''
+            : !dictation.listening
               ? 'Starting… If your browser asks for the microphone, allow it.'
               : dictation.interim
                 ? `Hearing: ${dictation.interim}`
                 : 'Listening…'}
-          </p>
-        )}
+        </p>
         {nearLimit && (
           <p className="hint" aria-live="polite">
             {MAX_DUMP_LENGTH - text.length} characters left in this one.

@@ -28,7 +28,7 @@ async function seed() {
 describe('backup and restore', () => {
   it('restores everything into an empty device, keeping thought links', async () => {
     await seed();
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
 
     expect(await restoreBackup(file, PASS)).toEqual({ added: 2, skipped: 0 });
@@ -54,7 +54,7 @@ describe('backup and restore', () => {
       { createdAt: 5, status: 'unsorted', source: 'typed' },
       { createdAt: 6, status: 'unsorted', source: 'typed', text: '  ' },
     ] as never[]);
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
     expect(await restoreBackup(file, PASS)).toEqual({ added: 2, skipped: 0 });
     // A field that can't be true goes; the words it was beside stay.
@@ -66,7 +66,7 @@ describe('backup and restore', () => {
 
   it('merges without duplicates and never deletes', async () => {
     await seed();
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await saveDump('Only on this device', 'typed');
     expect(await restoreBackup(file, PASS)).toEqual({ added: 0, skipped: 2 });
     expect(await db.dumps.count()).toBe(3);
@@ -75,7 +75,7 @@ describe('backup and restore', () => {
 
   it('changes nothing when the passphrase is wrong', async () => {
     await seed();
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await db.dumps.clear();
     await expect(restoreBackup(file, 'not the passphrase')).rejects.toThrow();
     expect(await db.dumps.count()).toBe(0);
@@ -193,7 +193,7 @@ describe('restoring crafted or damaged files (SEC-10, SEC-11)', () => {
     if (t?.id === undefined) throw new Error('no thought');
     await chooseOutcome(t.id, 'soothe', true);
     await saveResponse(t.id, { kind: 'soothe', feeling: 'tired', breathed: null, grounded: true });
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
 
     expect(await restoreBackup(file, PASS)).toEqual({ added: 1, skipped: 0 });
@@ -275,7 +275,7 @@ describe('restoring crafted or damaged files (SEC-10, SEC-11)', () => {
 
   it('restores from a picked file', async () => {
     await seed();
-    const text = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file: text } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
     const file = new Blob([text], { type: 'application/json' });
     expect(await restoreBackupFile(file, PASS)).toEqual({ added: 2, skipped: 0 });

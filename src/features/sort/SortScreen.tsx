@@ -252,7 +252,7 @@ export function SortScreen({
       // Skipping leaves words begun in the box unsaid, except those that bring the question (H-30).
       const typed = at.words ?? '';
       const asks = needsSafetyCheck(typed);
-      const keepWords = asks || needsSafetyCheck(ownStep(current).words ?? '');
+      const keepWords = asks || needsSafetyCheck(current.step ?? '');
       try {
         const goOn = await saveWords(
           typed,
@@ -303,6 +303,7 @@ export function SortScreen({
           );
         }}
         words={at.words ?? ownStep(current).words ?? ''}
+        stored={ownStep(current).words ?? ''}
         onWords={(words) => {
           patchLocal({ step: words || null, stepFor: words ? current.outcome : null });
           onPlace({ ...at, words });

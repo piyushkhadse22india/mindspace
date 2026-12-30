@@ -206,9 +206,9 @@ export async function skipStep(
 ): Promise<void> {
   const t = now();
   const updated = await database.thoughts.update(thoughtId, (thought) => {
-    const begun =
-      thought.respondedAt === null && (thought.outcome === 'act' || thought.outcome === 'plan');
-    if (begun && !keepWords && stepBelongsTo(thought) === thought.outcome) {
+    // Also those begun before the way out was changed in History.
+    const begun = thought.respondedAt === null && stepBelongsTo(thought) !== 'release';
+    if (begun && !keepWords) {
       Object.assign(thought, { step: null, stepDone: null, stepFor: null });
     }
     Object.assign(thought, { respondedAt: t, updatedAt: t });

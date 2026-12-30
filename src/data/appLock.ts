@@ -13,7 +13,7 @@ import {
 import { db, type Draft, type MindspaceDB, type Thought } from './db';
 import { LOCK_RECORD_KEY } from './lockGuard';
 import type { Dump } from '../domain/dump';
-import { soundThought, soundWords } from './sound';
+import { soundDump, soundThought, soundWords } from './sound';
 
 /**
  * App lock session (ADR 0009). Holds the unwrapped data key in memory only while unlocked,
@@ -372,7 +372,7 @@ export async function openField(field: SealedField, value: string): Promise<stri
 }
 
 export async function openDump<T extends Dump>(dump: T): Promise<T> {
-  return { ...dump, text: await openField('dumps.text', soundWords(dump.text)) };
+  return { ...soundDump(dump), text: await openField('dumps.text', soundWords(dump.text)) };
 }
 
 export async function openDraft(draft: Draft): Promise<Draft> {

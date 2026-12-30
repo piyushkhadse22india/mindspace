@@ -238,7 +238,7 @@ describe('check-ins in backups', () => {
     await recordCheckIn(b, 'rested', db, () => 12);
     await enableAppLock('correct horse', db, MIN_LOCK_ITERATIONS);
 
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     const payload = parsePayload(await decryptBackup(file, PASS));
     expect(payload.thoughts.map((t) => [t.text, t.checkIn, t.checkInAt])).toEqual(
       expect.arrayContaining([
@@ -259,7 +259,7 @@ describe('check-ins in backups', () => {
     const id = await plan('For six', 6);
     await plan('My own hour', 6);
     await reschedulePlan(id, T0 + 7 * HOUR, db, () => T0, { forWorryTime: true });
-    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    const { file } = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
     await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
     await restoreBackup(file, PASS);
     const marks = (await db.thoughts.toArray()).map((t) => [t.text, t.forWorryTime]);

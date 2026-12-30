@@ -24,6 +24,8 @@ interface Props {
   /** What is in the box of Act or Plan, and when that changes. */
   words: string;
   onWords: (words: string) => void;
+  /** What was kept of it when the step opened. */
+  stored: string;
   /** "A little": only a part of it is theirs to change. */
   partly: boolean;
   /** The step was saved. */
@@ -49,13 +51,14 @@ export function RespondStep({
   mayPretend,
   words,
   onWords,
+  stored,
   partly,
   onDone,
   onSkip,
   onSafetyQuestion,
 }: Props) {
   const props = { thoughtId, thought, onDone, onSkip };
-  const box = { partly, words, onWords, onSafetyQuestion };
+  const box = { partly, words, onWords, stored, onSafetyQuestion };
   switch (outcome) {
     case 'act':
       return <ActStep {...props} {...box} />;

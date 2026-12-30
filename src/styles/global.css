@@ -491,39 +491,6 @@ p {
   }
 }
 
-/* ---------- Before the app has started (index.html), or when it can't ---------- */
-.boot {
-  display: grid;
-  gap: var(--space-3);
-  max-width: 34rem;
-  margin: 0 auto;
-  /* Not a margin: that would push the whole page down until the app is drawn. */
-  padding: 20vh var(--space-5) 0;
-  /* The app is normally here long before this: only a start that failed is ever seen. */
-  animation: boot-in 0s 4s both !important;
-}
-
-.boot ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.boot a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
-  margin-right: var(--space-2);
-  color: var(--help-ink);
-  font-weight: var(--weight-heading);
-}
-
-@keyframes boot-in {
-  from {
-    visibility: hidden;
-  }
-}
-
 /* ---------- Layout primitives ---------- */
 .screen {
   flex: 1;
@@ -980,6 +947,11 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
 .interim {
   color: var(--muted);
   font-style: italic;
+}
+
+/* Takes no room, nor a gap, while voice is off. */
+.interim:empty {
+  position: absolute;
 }
 
 /* ---------- Choice tiles (one-tap questions): chunky, light ink when chosen ---------- */
@@ -1689,11 +1661,11 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
 /* Update prompt */
 .update-prompt {
   --control: var(--control-on-card);
-  position: fixed;
-  left: 50%;
+  /* In the page's own flow, at its end: whatever it lies over can be scrolled out from under it. */
+  position: sticky;
   bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - 32px));
+  width: min(560px, 100%);
+  margin: var(--space-4) auto 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

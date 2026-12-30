@@ -24,6 +24,8 @@ interface Props {
   /** `needsSafetyCheck`: a card now holds words that call for the safety question (SEC2-4). */
   onSeparated: (needsSafetyCheck: boolean) => void;
   onSaveWithoutSorting: (needsSafetyCheck: boolean) => void;
+  /** The entry is no longer there (deleted in History): words written here could never be saved. */
+  onGone: () => void;
 }
 
 let nextKey = 1;
@@ -33,7 +35,7 @@ const toCards = (texts: string[]): Card[] => texts.map((text) => ({ key: nextKey
  * Shows the dump as separate thoughts that the person can correct (spec M2). Each is a row to read;
  * its tools appear only when the row is opened with Edit, one row at a time (UI upgrade, U7).
  */
-export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Props) {
+export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting, onGone }: Props) {
   const headingRef = useScreenStart();
   const [cards, setCards] = useState<Card[] | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -45,14 +47,22 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
   // Said when Split has nowhere to split: before, the button simply did nothing.
   const [splitHint, setSplitHint] = useState('');
 
+  const gone = useRef(onGone);
+  useEffect(() => {
+    gone.current = onGone;
+  });
   useEffect(() => {
     const abort = new AbortController();
     void (async () => {
       try {
+        const dump = await getDump(dumpId);
+        if (!dump) {
+          if (!abort.signal.aborted) gone.current();
+          return;
+        }
         // Cards being edited come back exactly as they were left (QA-4).
         const draft = await loadSeparateDraft(dumpId).catch(() => null);
         const existing = draft ? [] : await getThoughts(dumpId);
-        const dump = draft || existing.length ? null : await getDump(dumpId);
         // A correction left unfinished in History shows here, instead of the words it was for.
         const edits = draft ? [] : (await loadEditDrafts()).filter((e) => e.dumpId === dumpId);
         const corrected = (thoughtId: number | null, text: string) =>
@@ -61,7 +71,7 @@ export function SeparateScreen({ dumpId, onSeparated, onSaveWithoutSorting }: Pr
           draft ??
           (existing.length
             ? existing.map((t) => corrected(t.id ?? null, t.text))
-            : splitIntoThoughts(corrected(null, dump?.text ?? '')));
+            : splitIntoThoughts(corrected(null, dump.text)));
         if (abort.signal.aborted) return;
         const loaded = toCards(texts.length ? texts : ['']);
         setCards(loaded);

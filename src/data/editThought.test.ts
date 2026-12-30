@@ -96,7 +96,7 @@ describe('deleting one thought (PRD R24)', () => {
     await deleteThought(at(ids, 0));
     expect(await words()).toEqual([['Rent is due.', 'Rent is due.']]);
     const backup = await decryptBackup(
-      await exportBackup('long enough pass', db, Date.now, 100_000),
+      (await exportBackup('long enough pass', db, Date.now, 100_000)).file,
       'long enough pass',
     );
     expect(backup).not.toContain('private');
