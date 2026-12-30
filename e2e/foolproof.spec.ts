@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
  * on the way (H-28, H-30). On the built app, with its real policy.
  */
 const QUESTION = { name: 'Can I check something?' };
+type Shift = PerformanceEntry & { value: number };
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
@@ -51,6 +52,20 @@ test.describe('the app never starts', () => {
     await page.goto('./');
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(page.locator('.boot')).toHaveCount(0);
+    // Nor moves the page while it is hidden (measured where the browser can).
+    const moved = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let sum = 0;
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) sum += (entry as unknown as Shift).value;
+          }).observe({ type: 'layout-shift', buffered: true });
+          setTimeout(() => {
+            resolve(sum);
+          }, 300);
+        }),
+    );
+    expect(moved).toBeLessThan(0.02);
   });
 });
 
@@ -73,7 +88,9 @@ test.describe('without JavaScript', () => {
 
 test('no storage: says so, shows the numbers, and Help now opens', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(window, 'indexedDB', { value: undefined });
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    };
   });
   await page.goto('./');
   await expect(

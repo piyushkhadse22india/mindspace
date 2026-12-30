@@ -143,6 +143,7 @@ test('Help now opens at its top from any scrolled page', async ({ page }) => {
 
 test('with the keyboard open, the docked buttons never cover the field being typed in', async ({
   page,
+  browserName,
 }) => {
   /** The line being typed is on screen, and no part of the field is behind the buttons. */
   const uncovered = (selector: string) =>
@@ -162,6 +163,8 @@ test('with the keyboard open, the docked buttons never cover the field being typ
   expect(await uncovered('.respond .text-input'), 'Act').toBe(true);
   await page.setViewportSize({ width: 360, height: 640 });
 
+  // With no letters typed, Firefox only brings the field up for a real on-screen keyboard.
+  if (browserName === 'firefox') return;
   await page.goBack();
   await page.getByRole('button', { name: 'Choose another way' }).click();
   await page.getByRole('button', { name: /^Plan/ }).click();
@@ -203,7 +206,8 @@ for (const width of [320, 360, 380]) {
             text.top >= box.top &&
             text.bottom <= box.bottom &&
             box.right <= document.documentElement.clientWidth;
-          const oneLine = range.getClientRects().length === 1;
+          // By height: Safari's engine reports the words of one line one by one.
+          const oneLine = text.height < 1.5 * parseFloat(getComputedStyle(el).lineHeight);
           return whole && oneLine && box.height >= 44 ? [] : [el.textContent];
         }),
       );
@@ -259,7 +263,9 @@ for (const [width, height] of [
 
 test('text follows the size chosen in the browser, and Help now stays on screen', async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test choose the text size');
   const client = await page.context().newCDPSession(page);
   await client.send('Page.enable');
   await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });

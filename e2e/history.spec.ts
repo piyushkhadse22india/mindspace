@@ -72,13 +72,15 @@ test.describe('Help now stays in view on a long page (H-02, SEC3-8)', () => {
     await toBottom(page);
     for (let i = 0; i < 16; i++) {
       await page.keyboard.press('Shift+Tab');
-      const clear = await page.evaluate(() => {
-        const header = document.querySelector('.app-header');
-        const el = document.activeElement;
-        if (!header || !el || header.contains(el)) return true;
-        return el.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1;
-      });
-      expect(clear, `stop ${String(i + 1)}`).toBe(true);
+      const clear = () =>
+        page.evaluate(() => {
+          const header = document.querySelector('.app-header');
+          const el = document.activeElement;
+          if (!header || !el || header.contains(el)) return true;
+          return el.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1;
+        });
+      // Firefox glides there instead of jumping.
+      await expect.poll(clear, { message: `stop ${String(i + 1)}` }).toBe(true);
     }
   });
 

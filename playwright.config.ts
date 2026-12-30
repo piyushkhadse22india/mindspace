@@ -18,7 +18,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? 'github' : 'list',
+  // Drawn without a graphics card on a small machine, Safari's engine is several times slower.
+  timeout: engine ? 60_000 : 30_000,
+  expect: { timeout: engine ? 10_000 : 5_000 },
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}/mindspace/`,
     trace: 'off',

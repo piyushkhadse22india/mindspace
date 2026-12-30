@@ -50,7 +50,7 @@ jobs:
       - run: npm run test:e2e
 
   engines:
-    name: End-to-end in ${{ matrix.engine }}
+    name: End-to-end in ${{ matrix.engine }} (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -58,8 +58,10 @@ jobs:
       matrix:
         # Safari's engine, which every browser on an iPhone uses, and Firefox's.
         engine: [webkit, firefox]
+        part: [1/3, 2/3, 3/3]
     env:
       PW_ENGINE: ${{ matrix.engine }}
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,4 +72,11 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps "$PW_ENGINE"
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard="$PART"
+      # What was on the screen when a test failed. Test words only: nobody's data is in it.
+      - if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: failed-${{ matrix.engine }}-${{ strategy.job-index }}
+          path: test-results/
+          retention-days: 7

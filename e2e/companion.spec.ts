@@ -140,8 +140,9 @@ test.describe('strokes', () => {
   test('by finger: a sideways stroke leans; an up and down one scrolls the page', async ({
     page,
     hasTouch,
+    browserName,
   }) => {
-    test.skip(!hasTouch, 'needs a touch screen');
+    test.skip(!hasTouch || browserName !== 'chromium', 'needs a finger that can be moved');
     await start(page);
     const scrolled = () => page.evaluate(() => window.scrollY);
     await page.evaluate(() => {

@@ -64,11 +64,16 @@ test('notice what’s around you: all five steps, accessible, offline, then show
     await expect(heading).toBeFocused();
     await expect(page.getByText(`Step ${String(i + 1)} of 5`)).toBeVisible();
     // Every control is at least 44 by 44 CSS pixels.
-    for (const button of await page.locator('.grounding button').all()) {
-      const box = await button.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    }
+    const small = () =>
+      page.locator('.grounding button').evaluateAll((buttons) =>
+        buttons.flatMap((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          return width >= 44 && height >= 44
+            ? []
+            : [`${el.textContent} ${String(width)} by ${String(height)}`];
+        }),
+      );
+    await expect.poll(small).toEqual([]);
     await page.getByRole('button', { name: 'Thing 1' }).click();
     await expect(page.getByRole('button', { name: 'Thing 1' })).toHaveAttribute(
       'aria-pressed',

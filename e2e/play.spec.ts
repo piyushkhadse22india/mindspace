@@ -111,7 +111,8 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
-test('text at 200%: every word whole, nothing sideways', async ({ page }) => {
+test('text at 200%: every word whole, nothing sideways', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test choose the text size');
   const client = await page.context().newCDPSession(page);
   await client.send('Page.enable');
   await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });

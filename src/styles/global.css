@@ -307,7 +307,9 @@ main {
   display: flex;
 }
 
-:focus-visible {
+:focus-visible,
+/* Safari gives focus to a part inside these, and then doesn't call it visible on the field. */
+input:is([type='time'], [type='datetime-local']):focus {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -494,8 +496,9 @@ p {
   display: grid;
   gap: var(--space-3);
   max-width: 34rem;
-  margin: 20vh auto 0;
-  padding: 0 var(--space-5);
+  margin: 0 auto;
+  /* Not a margin: that would push the whole page down until the app is drawn. */
+  padding: 20vh var(--space-5) 0;
   /* The app is normally here long before this: only a start that failed is ever seen. */
   animation: boot-in 0s 4s both !important;
 }
