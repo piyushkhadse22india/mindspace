@@ -7,7 +7,7 @@
 | M3        | Respond             | Act, Plan, Soothe, Release, closing flow (R9)                                   | Session completes in under 4 minutes in testing      |
 | M4        | Keep                | History search, encrypted backup, night mode (R10–R12)                          | Backup round-trip test                               |
 | M5 ✅     | Protect             | Safety plan, app lock and encryption at rest, PWA install and offline (R13–R15) | Clinical review of safety copy; threat model updated |
-| M6        | Learn               | Moderated test with 5 overthinkers                                              | HEART targets in the PRD                             |
+| M6        | Learn               | Moderated test with 5 overthinkers, after a clinician's review                  | HEART targets in the PRD                             |
 
 Later, once M6 shows value: loop detection on device, opt-in AI thought splitting (text only,
 provider that doesn't train on inputs), on-device transcription, Hindi.

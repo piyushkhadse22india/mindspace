@@ -1,11 +1,13 @@
-# Release readiness: ready for usability testing
+# Release readiness: ready to prepare the usability test
 
 Project manager's assessment, 2026-12-30. Live at
 https://piyushkhadse22india.github.io/mindspace/.
 
-**Verdict:** ready for the M6 moderated usability test with up to five adult testers, using the kit in
-[`docs/research/`](../research/README.md). **Not yet ready for public launch**: the owner actions below
-come first, especially clinical review and the move to an isolated origin.
+**Verdict:** the app and the kit in [`docs/research/`](../research/README.md) are ready for the M6
+moderated usability test with up to five adult testers. **The first session waits for a clinician**, who
+reads the safety parts first; the [release checklist](../product/release-checklist.md) always said so,
+and this report left it out until 2026-12-30. **Not yet ready for public launch**: the owner actions
+below come first.
 
 ## What is in this release
 
@@ -100,12 +102,14 @@ Three findings mattered most; the [report](reviews/r17-r21.md) lists all 47.
 - **Session length:** a four-thought session took about 5 minutes against the 2–4 minute target
   before the review fixes removed taps and waits; re-measure in M6.
 
-## Owner actions before public launch
+## Owner actions
+
+The clinical review comes before the usability test, the rest before public launch.
 
 1. **Own origin (SEC-1, high):** move hosting to an isolated origin such as free Cloudflare Pages
    (`*.pages.dev`), which also sends the security headers in G-01. The build is ready
    ([ADR 0015](../adr/0015-own-origin.md)).
-2. **Clinical review** of Help now, the safety check and safety plan wording, the hazard log (H-01 to
+2. **Clinical review, before the first test session**, of Help now, the safety check and safety plan wording, the hazard log (H-01 to
    H-31) and the companion's tone.
 3. **Branch protection** on `main` requiring CI (SEC-4), and two-factor login.
 4. **Dependency graph** on, so the dependency-review check can run.

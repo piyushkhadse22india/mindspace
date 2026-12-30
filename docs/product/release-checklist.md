@@ -25,7 +25,9 @@ account or settings changes no one else can make.
       in the hazard log's change log.
 - [ ] Crisis numbers re-verified against official sources: Tele-MANAS 14416 / 1-800-891-4416, emergency 112. Update "Last verified" in `src/features/help/crisisResources.ts`. Date: \_\_\_\_\_
 - [ ] Help now reachable in one tap from every screen, including the lock screen and night mode (tested by hand)
-- [ ] Moderators have read the safety protocol in `docs/research/test-plan.md`
+- [ ] Moderators have read the safety protocol in `docs/research/test-plan.md` and done the
+      suicide-awareness course it names
+- [ ] A pilot session run with made-up worries; it doesn't count as one of the five
 
 ### Privacy
 
