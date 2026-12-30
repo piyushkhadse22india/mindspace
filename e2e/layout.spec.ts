@@ -227,6 +227,8 @@ test('a long thought is trimmed, so the question stays on screen, and opens in f
   await page.getByRole('button', { name: 'Looks right' }).click();
   const no = page.getByRole('radio', { name: 'No', exact: true });
   await expect(no).toBeInViewport();
+  // Past the moment in which a new screen takes no taps.
+  await expect(page.locator('html[data-tap-wait]')).toHaveCount(0);
   const more = page.getByRole('button', { name: 'Show all' });
   await more.press('Enter');
   await expect(no).not.toBeInViewport();

@@ -82,7 +82,8 @@ async function expectReadable(page: Page, where: string) {
       document.documentElement.classList.toggle('night', name === 'night');
       document.documentElement.classList.toggle('light', name === 'light');
     }, theme);
-    expect(await lowContrast(page), `${where}, ${theme}`).toEqual([]);
+    // Asked again for a moment: a slow machine may still be drawing the page.
+    await expect.poll(() => lowContrast(page), { message: `${where}, ${theme}` }).toEqual([]);
   }
   await page.evaluate(() => {
     document.documentElement.classList.remove('night', 'light');

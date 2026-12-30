@@ -46,6 +46,18 @@ describe('the start of the page', () => {
     expect(html).not.toContain('blocking');
   });
 
+  it('notes a stylesheet that failed before the app was there to hear it', () => {
+    new Script(BOOT_SCRIPT).runInNewContext({ localStorage, matchMedia: vi.fn(), document, Date });
+    const [link, image] = [document.createElement('link'), document.createElement('img')];
+    link.rel = 'stylesheet';
+    document.body.append(link, image);
+    for (const el of [link, image]) el.dispatchEvent(new Event('error'));
+    expect(link.dataset.failed).toBe('');
+    expect(image.dataset.failed).toBeUndefined();
+    link.remove();
+    image.remove();
+  });
+
   it('has the colours of the app', () => {
     const light = 'html.light:not(.night) {';
     expect(BOOT_STYLE).toContain(`\nbody { background: ${token(':root {', 'bg') ?? '?'}; }`);

@@ -141,6 +141,8 @@ describe('before the app starts, or when it can’t', () => {
     const boot = /<div id="app">\s*<div class="boot">([\s\S]*?)<\/div>\s*<\/div>/.exec(html)?.[1];
     const links = [...(boot ?? '').matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)];
     const [mental] = INDIA.lines;
+    // Safari draws nothing, and never counts to four, without something like a picture (REV8-1).
+    expect(boot).toContain('<svg width="40" height="40" aria-hidden="true"');
     expect(links.map(([, href, words]) => [words, href])).toEqual([
       [`Call ${mental?.display ?? ''}`, telHref(mental?.dial ?? '')],
       [`Call ${INDIA.emergency.display}`, telHref(INDIA.emergency.dial)],

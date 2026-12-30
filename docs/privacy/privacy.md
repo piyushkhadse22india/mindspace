@@ -37,7 +37,8 @@ backup made before the change still holds the old words, and restoring it can br
 The answer to the safety question is never stored. That it came up is remembered in this tab's session
 storage until the tab or the app is closed: while it waits for an answer, which entry it is about, so a
 reload can't skip it; after that, only that it came up, to keep the start screen quiet. It never holds any
-words. The app lock doesn't encrypt it, and a browser that reopens a closed tab can bring it back.
+words. The app lock doesn't encrypt it, and a browser that reopens or copies a
+tab brings it along. Delete everything clears it, in other open tabs too.
 
 "Report it on GitHub" in Settings opens a page on github.com, and only when it is tapped. Mindspace adds
 nothing to it. What is written there is public and falls under GitHub's own privacy terms.

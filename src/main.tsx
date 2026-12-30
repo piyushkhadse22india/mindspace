@@ -10,6 +10,7 @@ import '@fontsource-variable/nunito';
 import { isNight } from './domain/night';
 import { showLight, wantsLight } from './lib/appearance';
 import { loadHapticsPreference } from './lib/haptics';
+import { whenStyled } from './lib/whenStyled';
 import './styles/global.css';
 
 // Before anything is drawn, so a light page never opens dark first, nor a bright one at night.
@@ -21,13 +22,15 @@ readLaunchCapture();
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app element');
 
-createRoot(root).render(
-  <StrictMode>
-    <CrashGuard fallback={() => <WholePageProblem />}>
-      <App />
-    </CrashGuard>
-  </StrictMode>,
-);
+whenStyled(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <CrashGuard fallback={() => <WholePageProblem />}>
+        <App />
+      </CrashGuard>
+    </StrictMode>,
+  );
+});
 
 // Offline support only in the built app: the dev server must always serve fresh code.
 if (import.meta.env.PROD) {

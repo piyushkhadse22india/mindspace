@@ -19,6 +19,7 @@ body { background: ${THEME_COLOR.dark}; }
   color: #eef3f7; font: 1.0625rem/1.5 'Nunito Variable', system-ui, sans-serif;
   animation: boot-in 0s 4s both !important;
 }
+.boot svg { position: absolute; visibility: visible; }
 .boot :is(h1, p, ul) { margin: 0; padding: 0; list-style: none; }
 .boot h1 { font-size: 1.75rem; line-height: 1.2; }
 .boot a {
@@ -30,7 +31,10 @@ html.light .boot a { color: #a93a1c; }
 @keyframes boot-in { from { visibility: hidden; } }
 `;
 
-/** The same rule as src/lib/appearance.ts and src/main.tsx, which take over once they are here. */
+/**
+ * Light or dark, by the same rule as src/lib/appearance.ts and src/main.tsx, which take over once they
+ * are here. And a note of any stylesheet that fails before they are (src/lib/whenStyled.ts).
+ */
 export const BOOT_SCRIPT = `
 (function () {
   try {
@@ -40,6 +44,9 @@ export const BOOT_SCRIPT = `
     if (light && hour < ${String(NIGHT_STARTS_HOUR)} && hour >= ${String(NIGHT_ENDS_HOUR)})
       document.documentElement.classList.add('light');
   } catch (e) {}
+  document.addEventListener('error', function (e) {
+    if (e.target.rel === 'stylesheet') e.target.setAttribute('data-failed', '');
+  }, true);
 })();
 `;
 
@@ -56,7 +63,7 @@ export function bootPlugin(): Plugin {
       order: 'post',
       handler(html) {
         // Below the start-up message, so that a stylesheet that hangs can't keep it from being drawn.
-        // The app itself still waits for it: a module never runs before the styles above it.
+        // The app itself still waits for it (src/lib/whenStyled.ts).
         const sheets = html.match(STYLESHEET) ?? [];
         return {
           html: html

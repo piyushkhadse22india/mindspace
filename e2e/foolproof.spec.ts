@@ -80,6 +80,28 @@ test.describe('the app never starts', () => {
     });
   }
 
+  test('styles that fail don’t keep the app away', async ({ page }) => {
+    await page.route('**/*.css', (route) => route.abort());
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByRole('textbox')).toBeVisible();
+    await page.getByRole('button', { name: 'Help now' }).click();
+    await expect(page.getByRole('link', { name: 'Call 14416' })).toBeVisible();
+  });
+
+  test('styles that come late are waited for: the app is never shown bare', async ({ page }) => {
+    await page.route('**/*.css', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await page.goto('./', { waitUntil: 'commit' });
+    const start = page.getByRole('button', { name: 'Start' });
+    await page.locator('.boot').waitFor({ state: 'attached' });
+    await start.waitFor({ state: 'attached' });
+    // From its very first moment.
+    await expect(page.locator('.app')).toHaveCSS('display', 'flex', { timeout: 1 });
+  });
+
   test('it is light by day for someone who chose light', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('mindspace.appearance', 'light');

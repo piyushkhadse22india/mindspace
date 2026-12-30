@@ -76,7 +76,7 @@ Closed on 2026-12-30. QA-14, QA-15, A11Y-12, A11Y-15, A11Y-19, UX-16 and UX-20 h
 | UX-27          | The wordmark is lowercase as a logo; in a sentence the name is Mindspace (`docs/design/direction-d.md`)                |
 | UX-28          | The App lock text is shorter, and says on its own line that a forgotten passcode can't be recovered                    |
 | SEC-16         | Trusted Types are enforced; one policy, for the address of the offline worker                                          |
-| SEC-17         | Installs run no package code; every deployment keeps an SBOM                                                           |
+| SEC-17         | Installs run no package code; every deployment keeps an SBOM for 90 days                                               |
 | UX-30          | Stays, see below                                                                                                       |
 
 ## Accepted or documented, not changed now

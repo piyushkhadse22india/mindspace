@@ -43,11 +43,11 @@ npm run dev
 
 Then open http://localhost:5173/mindspace/.
 
-| Command                 | What it does                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| `npm run check`         | Format check, lint, typecheck, unit tests, production build                            |
-| `npm run test:coverage` | Unit and component tests with coverage thresholds                                      |
-| `npm run test:e2e`      | Browser tests on the production build: flows, accessibility, CSP, no external requests |
+| Command                 | What it does                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`         | Format check, lint, typecheck, unit tests, production build                                                                                 |
+| `npm run test:coverage` | Unit and component tests with coverage thresholds                                                                                           |
+| `npm run test:e2e`      | Browser tests on the production build: flows, accessibility, CSP, no external requests. CI also runs them in Safari's and Firefox's engines |
 
 ## How it's built
 

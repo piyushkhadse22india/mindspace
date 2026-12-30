@@ -1,6 +1,6 @@
 # Release readiness: ready for usability testing
 
-Project manager's assessment, 2026-12-29. Live at
+Project manager's assessment, 2026-12-30. Live at
 https://piyushkhadse22india.github.io/mindspace/.
 
 **Verdict:** ready for the M6 moderated usability test with up to five adult testers, using the kit in
@@ -37,6 +37,13 @@ PRD requirements R1–R32, with automated tests:
 
 All reviews were done by AI agents. No clinician, security professional or person using a screen
 reader has reviewed the app yet.
+
+### What the round against failures changed
+
+1. **Safety:** one damaged record, or storage that failed, could leave an empty page without Help now. Whatever
+   breaks now leaves the header, the helplines and a way on ([ADR 0018](../adr/0018-when-something-breaks.md)).
+2. **Safety:** a reload could go past the safety question. It is now asked again until it is answered.
+3. **Nothing lost:** words begun in a step survive a reload, and damaged entries keep what can be read.
 
 ### What the R30–R32 review changed
 
@@ -79,9 +86,10 @@ Three findings mattered most; the [report](reviews/r17-r21.md) lists all 47.
 
 ## Known and accepted
 
-- **After an edit in History, a reload drops the safety question** if it is on screen at that moment
-  (REV4-8, hazard H-28). For the clinical reviewer to decide.
-- **P2 polish** left over from the review is listed in the [triage](release-review.md).
+- **That the safety question came up is remembered in the tab** until it is closed (ADR 0018, hazard H-28),
+  which closes REV4-8. For the clinical reviewer to confirm.
+- **The safety question says "Your words are saved"** also when saving failed or they were too long to keep
+  (hazard H-30). Its wording changes only with a clinician.
 - **Privacy limits** (in the threat model): feeling words and response metadata stay in clear under
   the app lock; plaintext written before the lock was turned on may persist in browser files; backup
   export while unlocked doesn't re-ask the passcode; text shared in while locked is lost if the app
@@ -97,7 +105,7 @@ Three findings mattered most; the [report](reviews/r17-r21.md) lists all 47.
    (`*.pages.dev`), which also sends the security headers in G-01. The build is ready
    ([ADR 0015](../adr/0015-own-origin.md)).
 2. **Clinical review** of Help now, the safety check and safety plan wording, the hazard log (H-01 to
-   H-28) and the companion's tone.
+   H-31) and the companion's tone.
 3. **Branch protection** on `main` requiring CI (SEC-4), and two-factor login.
 4. **Dependency graph** on, so the dependency-review check can run.
 5. **Real screen-reader passes** with TalkBack (Android) and VoiceOver (iPhone).
