@@ -51,11 +51,11 @@ async function renderSort(texts?: string[]) {
 }
 
 describe('Sort (Direction D)', () => {
-  it('shows progress as a labelled progress bar', async () => {
+  it('says where the person is once, and the bar has nothing done yet', async () => {
     await renderSort();
-    const bar = screen.getByRole('progressbar', { name: 'Thought 1 of 2' });
-    expect(bar).toHaveAttribute('aria-valuenow', '1');
-    expect(bar).toHaveAttribute('aria-valuemax', '2');
+    expect(screen.getAllByText(/Thought 1 of 2/)).toHaveLength(1);
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(document.querySelector('.progress-fill')).toHaveStyle({ width: '6%' });
   });
 
   it.each([

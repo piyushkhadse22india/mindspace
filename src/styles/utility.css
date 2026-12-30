@@ -327,6 +327,26 @@
   transform: none;
 }
 
+/* ---------- A screen that didn't open ---------- */
+.screen.problem {
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.screen.problem .help-numbers {
+  font-size: var(--text-base);
+}
+
+.screen.problem .help-numbers a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  color: var(--help-ink);
+  font-weight: var(--weight-heading);
+}
+
 /* ---------- Lock screen ---------- */
 .screen.lock {
   gap: var(--space-4);

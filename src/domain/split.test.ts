@@ -93,6 +93,17 @@ describe('splitAt and joinThoughts', () => {
     expect(splitAt('abc', 3)).toBeNull();
   });
 
+  it.each([
+    ['inside a word, before it', 'Call the bank today', 11, 'Call the', 'Bank today'],
+    ['inside the last word', 'Call the bank', 12, 'Call the', 'Bank'],
+    ['inside the first word, after it', 'Call the bank', 2, 'Call', 'The bank'],
+    ['at the end of a word', 'Call the bank', 4, 'Call', 'The bank'],
+    ['at the start of a word', 'Call the bank', 5, 'Call', 'The bank'],
+    ['in text written without spaces', '明日の会議が心配', 4, '明日の会', '議が心配'],
+  ])('never cuts a word in two (QA-9): %s', (_, text, at, left, right) => {
+    expect(splitAt(text, at)).toEqual([left, right]);
+  });
+
   it('joins with one space and tolerates empty sides', () => {
     expect(joinThoughts(' a ', ' b ')).toBe('a b');
     expect(joinThoughts('', 'b')).toBe('b');

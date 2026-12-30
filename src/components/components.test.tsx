@@ -109,12 +109,16 @@ describe('simple components', () => {
 });
 
 describe('ProgressBar', () => {
-  it('announces its label and clamps the value', () => {
-    render(<ProgressBar value={5} max={3} label="Thought 3 of 3" />);
-    const bar = screen.getByRole('progressbar', { name: 'Thought 3 of 3' });
-    expect(bar).toHaveAttribute('aria-valuenow', '3');
-    expect(bar).toHaveAttribute('aria-valuemax', '3');
-    expect(bar.firstElementChild).toHaveStyle({ width: '100%' });
+  it.each([
+    [0, 4, '6%'],
+    [3, 4, '75%'],
+    [5, 3, '100%'],
+    [0, 0, '6%'],
+  ])('%i of %i done fills %s, for the eye only (UX-26, A11Y-17)', (done, total, width) => {
+    const { container } = render(<ProgressBar done={done} total={total} />);
+    const bar = container.firstElementChild;
+    expect(bar).toHaveAttribute('aria-hidden', 'true');
+    expect(bar?.firstElementChild).toHaveStyle({ width });
   });
 });
 

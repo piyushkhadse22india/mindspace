@@ -46,6 +46,24 @@ describe('backup and restore', () => {
     expect(thoughts[0]?.plannedFor).toBeGreaterThan(Date.now());
   });
 
+  it('leaves a damaged record out, so the rest can always be restored', async () => {
+    await seed();
+    const [damaged] = await getThoughts((await db.dumps.toCollection().first())?.id ?? 0);
+    await db.thoughts.update(damaged?.id ?? 0, { outcome: 'nonsense' as never });
+    await db.dumps.bulkAdd([
+      { createdAt: 5, status: 'unsorted', source: 'typed' },
+      { createdAt: 6, status: 'unsorted', source: 'typed', text: '  ' },
+    ] as never[]);
+    const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);
+    await Promise.all([db.dumps.clear(), db.thoughts.clear()]);
+    expect(await restoreBackup(file, PASS)).toEqual({ added: 2, skipped: 0 });
+    // A field that can't be true goes; the words it was beside stay.
+    expect((await db.thoughts.toArray()).map((t) => [t.text, t.outcome])).toEqual([
+      ['Slides for Monday.', null],
+      ['Rent is due.', null],
+    ]);
+  });
+
   it('merges without duplicates and never deletes', async () => {
     await seed();
     const file = await exportBackup(PASS, db, Date.now, MIN_ITERATIONS);

@@ -4,11 +4,13 @@ import { db } from './db';
 import {
   clearSeparateDraft,
   DRAFT_FALLBACK_KEY,
+  draftsNeedSafetyCheck,
   loadDraft,
   loadSeparateDraft,
   pruneSeparateDraft,
   saveDraft,
   saveDraftNow,
+  saveEditDraft,
   saveSeparateDraft,
 } from './drafts';
 import { saveDump } from './dumps';
@@ -117,5 +119,33 @@ describe('Separate working cards (QA-4)', () => {
     await db.dumps.delete(gone);
     await pruneSeparateDraft();
     expect(await db.drafts.get('separate')).toBeUndefined();
+  });
+});
+
+describe('words that will bring the safety question (H-29)', () => {
+  const heavy = 'I want to die';
+
+  it('are found in whichever box they wait', async () => {
+    expect(await draftsNeedSafetyCheck()).toBe(false);
+    await saveDraft('Rent is due', false);
+    expect(await draftsNeedSafetyCheck()).toBe(false);
+    await saveDraft(heavy, false);
+    expect(await draftsNeedSafetyCheck()).toBe(true);
+    await db.drafts.clear();
+
+    const dumpId = await saveDump('bad day', 'typed');
+    await saveSeparateDraft(dumpId, ['bad day', heavy]);
+    expect(await draftsNeedSafetyCheck()).toBe(true);
+    await db.drafts.clear();
+
+    await saveEditDraft({ dumpId, thoughtId: null, text: heavy });
+    expect(await draftsNeedSafetyCheck()).toBe(true);
+  });
+
+  it('are still found beside a draft that can’t be read', async () => {
+    await db.drafts.put({ id: 'separate', text: 'not json', usedVoice: false, updatedAt: 1 });
+    expect(await draftsNeedSafetyCheck()).toBe(false);
+    await saveDraft(heavy, false);
+    expect(await draftsNeedSafetyCheck()).toBe(true);
   });
 });

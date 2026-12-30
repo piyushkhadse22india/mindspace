@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { saveKindWords } from '../data/responses';
+import { keepStepWords, saveKindWords } from '../data/responses';
 import { normaliseDumpText } from '../domain/dump';
 import { needsSafetyCheck } from '../domain/safety';
 import { saveWords } from '../features/respond/saveWords';
@@ -11,6 +11,9 @@ import type { Route } from './useRoute';
  * its own buttons or Back is ReleaseStep's business. This is for leaving by the header or the address, to
  * History or Settings, from where that thought may never be opened again (REV7-1): the words are kept,
  * past the same safety phrase check.
+ *
+ * What is typed in the box of Act or Plan is kept with its thought as it is typed (useKeepAsTyped), so
+ * there it is only about the question: it is asked on the way back to the card, too.
  *
  * Help now is not such a way out: it comes back to the box, and nothing ever stands in front of it.
  *
@@ -70,5 +73,26 @@ export function useUnkeptWords(
     };
   }, [words]);
 
-  return words !== null && needsSafetyCheck(words);
+  const place = flow.screen === 'sort' ? flow.at : null;
+  const leftBox = away || (!locked && route === 'flow' && place?.view === 'card');
+  const heavy = leftBox && needsSafetyCheck(place?.words ?? '');
+  useEffect(() => {
+    const { flow: from } = latest.current;
+    if (!heavy || from.screen !== 'sort' || !from.at) return;
+    const { dumpId } = from;
+    const { thoughtId, words: typed = '' } = from.at;
+    void saveWords(
+      typed,
+      async () => {
+        if (thoughtId !== undefined) await keepStepWords(thoughtId, typed);
+      },
+      () => {
+        const { dispatch: send, navigate: go } = latest.current;
+        send({ type: 'resume', dumpId, separated: true, needsSafetyCheck: true });
+        go('flow');
+      },
+    );
+  }, [heavy]);
+
+  return heavy || (words !== null && needsSafetyCheck(words));
 }

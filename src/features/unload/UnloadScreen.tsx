@@ -69,7 +69,7 @@ export function UnloadScreen({
   const headingRef = useScreenStart();
   const hintId = useId();
   const questionId = useId();
-  const companionName = useLiveQuery(getCompanionName, []);
+  const companionName = useLiveQuery(() => getCompanionName().catch(() => null), []);
   const greeting = quiet ? null : unloadGreeting(companionName ?? null, night);
   const [text, setText] = useState('');
   const [typed, setTyped] = useState(false);
@@ -107,6 +107,7 @@ export function UnloadScreen({
     setUsedVoice(true);
   }, []);
   const dictation = useDictation(onFinal);
+  const voiceOn = dictation.listening || dictation.starting;
 
   // What the stored draft holds, as far as this page knows. Only words that differ from it are ever
   // written, so a page left open (another tab, or one brought back by the browser's Back) can't
@@ -428,9 +429,13 @@ export function UnloadScreen({
             </button>
           )}
         </div>
-        {dictation.listening && (
+        {voiceOn && (
           <p className="interim" aria-live="polite">
-            {dictation.interim ? `Hearing: ${dictation.interim}` : 'Listening…'}
+            {!dictation.listening
+              ? 'Starting… If your browser asks for the microphone, allow it.'
+              : dictation.interim
+                ? `Hearing: ${dictation.interim}`
+                : 'Listening…'}
           </p>
         )}
         {nearLimit && (
@@ -464,15 +469,15 @@ export function UnloadScreen({
             <button
               ref={micRef}
               type="button"
-              className="btn accent mic-btn"
-              aria-pressed={dictation.listening}
-              aria-label={dictation.listening ? 'Stop voice' : 'Speak'}
+              // Its name says what it does now, so it isn't a toggle button as well (A11Y-16).
+              className={voiceOn ? 'btn accent mic-btn on' : 'btn accent mic-btn'}
+              aria-label={voiceOn ? 'Stop voice' : 'Speak'}
               onClick={() => {
-                if (dictation.listening) dictation.stop();
+                if (voiceOn) dictation.stop();
                 else void startVoice();
               }}
             >
-              {dictation.listening ? (
+              {voiceOn ? (
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor" />
                 </svg>

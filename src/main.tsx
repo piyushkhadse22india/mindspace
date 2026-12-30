@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
+import { CrashGuard } from './components/CrashGuard';
+import { WholePageProblem } from './features/problem/ProblemScreen';
 import { readLaunchCapture } from './app/launchCapture';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 // Nunito ships from our own origin (ADR 0011): no font request leaves the app.
@@ -21,7 +23,9 @@ if (!root) throw new Error('Missing #app element');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <CrashGuard fallback={() => <WholePageProblem />}>
+      <App />
+    </CrashGuard>
   </StrictMode>,
 );
 

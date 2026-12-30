@@ -1,4 +1,5 @@
 import type { OutcomeSummary } from '../data/thoughts';
+import type { OpenQuestion, QuestionState } from '../data/openQuestion';
 import { releaseBack, type ReleasePlace } from '../domain/release';
 import { sootheBack, type SoothePlace } from '../domain/soothe';
 
@@ -12,6 +13,11 @@ export interface SortAt {
   soothe?: SoothePlace;
   /** Which part of the Release step is open; absent on its first screen. */
   release?: ReleasePlace;
+  /**
+   * What was typed in the box of Act or Plan and hasn't been saved with its button. Here so that Help
+   * now comes back to it, and so that leaving it asks the safety question when it should (H-30).
+   */
+  words?: string;
 }
 
 /** The main path through the app (specs M2, M4). Other views (History, Help) sit outside it. */
@@ -24,9 +30,9 @@ export type Flow =
       night: boolean;
       resume?: { separated: boolean };
       /** Asked on the way out ("Save without sorting"): once safe, close instead of sorting. */
-      closing?: boolean;
+      closing?: true;
       /** Asked about words just changed in History: once safe, History opens again (R24). */
-      fromHistory?: boolean;
+      fromHistory?: true;
     }
   | { screen: 'separate'; dumpId: number }
   /** `at` is null until Sort has read the thoughts and found the first open one. */
@@ -56,6 +62,24 @@ export type FlowEvent =
   | { type: 'start-again' };
 
 export const initialFlow: Flow = { screen: 'unload' };
+
+/** Where Mindspace opens: at the safety question, if it was on screen when the page was reloaded. */
+export function startingFlow({ open }: QuestionState): Flow {
+  return open ? { screen: 'safety-check', ...open } : initialFlow;
+}
+
+/** The question as it is on screen now, to be kept over a reload; null on any other screen. */
+export function questionIn(flow: Flow): OpenQuestion | null {
+  if (flow.screen !== 'safety-check') return null;
+  const { dumpId, night, resume, closing, fromHistory } = flow;
+  return {
+    dumpId,
+    night,
+    ...(resume && { resume }),
+    ...(closing && { closing }),
+    ...(fromHistory && { fromHistory }),
+  };
+}
 
 /** At night, sorting waits for the morning (spec M4). */
 const afterSaving = (dumpId: number, night: boolean): Flow =>

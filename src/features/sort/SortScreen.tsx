@@ -6,6 +6,7 @@ import { ProgressBar } from '../../components/ProgressBar';
 import { ThoughtCard } from '../../components/ThoughtCard';
 import { TouchCompanion } from '../../components/TouchCompanion';
 import type { Thought } from '../../data/db';
+import { keepStepWords } from '../../data/responses';
 import {
   chooseOutcome,
   getThoughts,
@@ -38,6 +39,7 @@ import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
 import { useWayOutLight } from '../../lib/wayOutLight';
 import type { SortAt } from '../../app/flow';
 import { RespondStep } from '../respond/RespondStep';
+import { saveWords } from '../respond/saveWords';
 import '../../styles/flow.css';
 
 const INFLUENCE = [
@@ -247,8 +249,20 @@ export function SortScreen({
     });
   const stepSkipped = () =>
     once(async () => {
+      // Skipping leaves words begun in the box unsaid, except those that bring the question (H-30).
+      const typed = at.words ?? '';
+      const asks = needsSafetyCheck(typed);
+      const keepWords = asks || needsSafetyCheck(ownStep(current).words ?? '');
       try {
-        await skipStep(id);
+        const goOn = await saveWords(
+          typed,
+          async () => {
+            if (asks) await keepStepWords(id, typed);
+            await skipStep(id, { keepWords });
+          },
+          onSafetyQuestion,
+        );
+        if (!goOn) return;
       } catch {
         setError('Couldn’t save that. Please try again.');
         return;
@@ -288,12 +302,18 @@ export function SortScreen({
               ) ?? null,
           );
         }}
+        words={at.words ?? ownStep(current).words ?? ''}
+        onWords={(words) => {
+          patchLocal({ step: words || null, stepFor: words ? current.outcome : null });
+          onPlace({ ...at, words });
+        }}
         // Not for a strong feeling either: thinking about it differently is harder then (R31).
         mayPretend={
           mayPretend &&
           current.intensity !== 'strong' &&
           !needsSafetyCheck(current.text) &&
-          !needsSafetyCheck(said)
+          // With words in the box it stays open: leaving it is what asks about them.
+          !(release.draft === null && needsSafetyCheck(said))
         }
         partly={current.influence === 'a-little'}
         onSafetyQuestion={onSafetyQuestion}
@@ -432,11 +452,7 @@ function SortCard({
 
   return (
     <section className="screen sort" aria-labelledby="sort-title">
-      <ProgressBar
-        value={position}
-        max={total}
-        label={`Thought ${String(position)} of ${String(total)}`}
-      />
+      <ProgressBar done={position - 1} total={total} />
       <div className="sort-head">
         <h1 id="sort-title" className="sort-title" ref={headingRef} tabIndex={-1}>
           Thought {position} of {total}

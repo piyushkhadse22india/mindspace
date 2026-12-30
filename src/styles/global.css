@@ -245,14 +245,14 @@ html.night {
   --ink: #ebe4d9;
   --ink-soft: #c4bcb0;
   --muted: #b3aca2;
-  --primary: #ebe4d9;
+  --primary: #d3cbbe;
   --on-primary: #0b1823;
-  --primary-ledge: #9a9286;
-  --amber: #f2c57e;
-  --amber-ledge: #a98446;
+  --primary-ledge: #8a8277;
+  --amber: #dcb06c;
+  --amber-ledge: #94733b;
   --danger: #d69cad;
   --danger-ledge: #8f5a6c;
-  --act: #f2c57e;
+  --act: #dcb06c;
   --act-tint: #2a3233;
   --plan-tint: #1d3146;
   --soothe-tint: #1b3440;
@@ -486,6 +486,28 @@ p {
   .nav .nav-btn,
   .nav .help-btn {
     padding: 0 var(--space-2);
+  }
+}
+
+/* ---------- Before the app has started (index.html), or when it can't ---------- */
+.boot {
+  max-width: 34rem;
+  margin: 20vh auto 0;
+  padding: 0 var(--space-5);
+  /* The app is normally here long before this: only a start that failed is ever seen. */
+  animation: boot-in 0s 4s both !important;
+}
+
+.boot a {
+  display: inline-block;
+  padding-block: var(--space-2);
+  color: var(--help-ink);
+  font-weight: var(--weight-heading);
+}
+
+@keyframes boot-in {
+  from {
+    visibility: hidden;
   }
 }
 
@@ -1163,7 +1185,7 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
 }
 
 /* A slow, soft ring while listening. Never on Help now; off with reduced motion. */
-.mic-btn[aria-pressed='true'] {
+.mic-btn.on {
   animation: mic-ring 2.4s var(--ease-out) infinite;
 }
 

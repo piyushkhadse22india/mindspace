@@ -29,6 +29,7 @@ function Harness(props: HarnessProps) {
   const [soothe, setSoothe] = useState(SOOTHE_START);
   const [release, setRelease] = useState(RELEASE_START);
   const [said, setSaid] = useState('');
+  const [words, setWords] = useState('');
   return (
     <>
       <RespondStep
@@ -36,6 +37,8 @@ function Harness(props: HarnessProps) {
         partly={false}
         onSafetyQuestion={vi.fn()}
         {...props}
+        words={words}
+        onWords={setWords}
         soothe={soothe}
         onSoothe={setSoothe}
         release={release}
@@ -804,7 +807,7 @@ describe('what is in the box and what was said (REV6-1, REV6-2)', () => {
     await setup('release');
     await press(user, 'What would you tell a friend?');
     await write(user, 'Be kind');
-    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    vi.spyOn(db.thoughts, 'update').mockRejectedValue(new Error('disk'));
     await press(user, 'Back to the leaf');
     expect(await screen.findByRole('alert')).toHaveTextContent(/It’s still in the box/);
     await press(user, 'What would you tell a friend?');
@@ -816,9 +819,10 @@ describe('what is in the box and what was said (REV6-1, REV6-2)', () => {
     await setup('release');
     await press(user, 'What would you tell a friend?');
     await write(user, 'Be kind');
-    vi.spyOn(db.thoughts, 'update').mockRejectedValueOnce(new Error('disk'));
+    const disk = vi.spyOn(db.thoughts, 'update').mockRejectedValue(new Error('disk'));
     await press(user, 'Back to the leaf');
     await screen.findByRole('alert');
+    disk.mockRestore();
     await press(user, 'Release it');
     await screen.findByRole('button', { name: 'Continue' });
     expect(screen.queryByText(/still in the box/)).toBeNull();

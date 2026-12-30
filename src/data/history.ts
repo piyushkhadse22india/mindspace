@@ -1,5 +1,6 @@
 import { MAX_DUMP_LENGTH, normaliseDumpText, validateDumpText, type Dump } from '../domain/dump';
 import { clearDraftFallback, clearEditDrafts, clearSeparateDraft } from './drafts';
+import { forgetQuestion } from './openQuestion';
 import type { Outcome } from '../domain/routing';
 import { isSafetyPlan } from '../domain/safetyPlan';
 import { setAppearance } from '../lib/appearance';
@@ -223,6 +224,7 @@ export async function deleteEverything(
   );
   // The copy written as a page closes lives outside the database (SEC2-9).
   clearDraftFallback();
+  forgetQuestion();
   setAppearance('dark');
   // The app lock record is gone with the settings, so forget the key here and in other tabs.
   forgetLockAfterErase();

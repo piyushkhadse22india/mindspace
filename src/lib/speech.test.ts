@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   appendDictated,
   createDictation,
   getRecognitionConstructor,
   mapRecognitionError,
+  START_TIMEOUT_MS,
   type Recognition,
 } from './speech';
 
@@ -40,6 +41,7 @@ function handlers() {
     onFinal: vi.fn<(t: string) => void>(),
     onInterim: vi.fn<(t: string) => void>(),
     onListeningChange: vi.fn<(l: boolean) => void>(),
+    onStartingChange: vi.fn<(s: boolean) => void>(),
     onError: vi.fn(),
   };
 }
@@ -92,6 +94,65 @@ describe('createDictation', () => {
     expect(h.onError).toHaveBeenCalledWith('not-allowed');
     rec.onend?.();
     expect(rec.starts).toBe(1);
+  });
+});
+
+describe('starting (QA-16)', () => {
+  /** A browser that asks for the microphone first, or never answers at all. */
+  let last: SlowRecognition;
+  class SlowRecognition extends FakeRecognition {
+    aborts = 0;
+    constructor() {
+      super();
+      last = this; // eslint-disable-line @typescript-eslint/no-this-alias -- to reach it from the tests
+    }
+    override start() {
+      this.starts++;
+    }
+    override abort() {
+      this.aborts++;
+      this.onend?.();
+    }
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('says that it is starting until it listens', () => {
+    vi.useFakeTimers();
+    const h = handlers();
+    createDictation(SlowRecognition, h, 'en').start();
+    expect(h.onStartingChange).toHaveBeenLastCalledWith(true);
+    expect(h.onListeningChange).not.toHaveBeenCalled();
+    last.onstart?.();
+    expect(h.onStartingChange).toHaveBeenLastCalledWith(false);
+    expect(h.onListeningChange).toHaveBeenLastCalledWith(true);
+    vi.advanceTimersByTime(START_TIMEOUT_MS * 2);
+    expect(h.onError).not.toHaveBeenCalled();
+  });
+
+  it('gives up on a browser that never answers, and says so', () => {
+    vi.useFakeTimers();
+    const h = handlers();
+    createDictation(SlowRecognition, h, 'en').start();
+    vi.advanceTimersByTime(START_TIMEOUT_MS);
+    expect(h.onStartingChange).toHaveBeenLastCalledWith(false);
+    expect(h.onError).toHaveBeenCalledExactlyOnceWith('unavailable');
+    expect(last.aborts).toBe(1);
+  });
+
+  it('never listens once it was stopped, even if the microphone is allowed after that', () => {
+    vi.useFakeTimers();
+    const h = handlers();
+    const d = createDictation(SlowRecognition, h, 'en');
+    d.start();
+    d.stop();
+    last.onstart?.();
+    expect(last.aborts).toBe(1);
+    expect(h.onListeningChange).not.toHaveBeenCalledWith(true);
+    vi.advanceTimersByTime(START_TIMEOUT_MS * 2);
+    expect(h.onError).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,5 @@
 import { MAX_DUMP_LENGTH } from '../domain/dump';
+import { needsSafetyCheck } from '../domain/safety';
 import { getLockStatus, openDraft, sealField } from './appLock';
 import { db, type Draft, type MindspaceDB } from './db';
 
@@ -323,4 +324,33 @@ export function moveEditDrafts(
     });
     await writeEditDrafts(left, database, Date.now);
   });
+}
+
+/* ---------- Words that will bring the safety question (H-29) ---------- */
+
+/** The words in a draft, whichever box they are for. */
+function wordsIn({ id, text }: Draft): string[] {
+  if (id === 'current') return [text];
+  const value: unknown = JSON.parse(text);
+  if (Array.isArray(value)) return value.filter(isEditDraft).map((e) => e.text);
+  const texts = typeof value === 'object' && value !== null && 'texts' in value ? value.texts : [];
+  return Array.isArray(texts) ? texts.filter((t) => typeof t === 'string') : [];
+}
+
+/**
+ * Whether something written but not put down or saved yet calls for the safety question. It is asked
+ * when the person does so; until then nothing playful is offered beside it. While locked it finds
+ * nothing, and nothing playful is on screen then either.
+ */
+export async function draftsNeedSafetyCheck(database: MindspaceDB = db): Promise<boolean> {
+  // Read first, then decrypt: keeps a live query's tracking intact.
+  const rows = await database.drafts.toArray();
+  const words = await Promise.all(
+    rows.map((row) =>
+      openDraft(row)
+        .then(wordsIn)
+        .catch(() => []),
+    ),
+  );
+  return words.flat().some(needsSafetyCheck);
 }

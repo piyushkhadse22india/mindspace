@@ -13,8 +13,20 @@
     <title>Mindspace</title>
   </head>
   <body>
-    <div id="app"></div>
-    <noscript>Mindspace needs JavaScript turned on.</noscript>
+    <!-- Drawn over as soon as the app starts. Seen only when it doesn't (.boot in global.css), so that a
+         broken download or an old browser still shows someone to call. The numbers are those in
+         src/features/help/crisisResources.ts (a test compares them). -->
+    <div id="app">
+      <div class="boot">
+        <h1>Mindspace is still opening</h1>
+        <p>If nothing happens, reload the page or update your browser.</p>
+        <p>
+          Need to talk to someone now? Call <a href="tel:14416">14416</a> (Tele-MANAS), or
+          <a href="tel:112">112</a> in an emergency.
+        </p>
+        <noscript><p>Mindspace needs JavaScript turned on.</p></noscript>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

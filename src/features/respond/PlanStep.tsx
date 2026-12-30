@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
-import { saveResponse } from '../../data/responses';
+import { keepStepWords, saveResponse } from '../../data/responses';
 import { getWorryTime } from '../../data/settings';
 import { buildCalendarFile } from '../../domain/calendar';
 import {
@@ -18,6 +18,7 @@ import { intoView } from '../../lib/intoView';
 import { saveWords } from './saveWords';
 import { SkipStep, StepLayout, useSaveError } from './StepLayout';
 import { isTooLong, TooLong } from './TooLong';
+import { useKeepAsTyped } from './useKeepAsTyped';
 
 type Pick = QuickPick | 'custom';
 
@@ -34,6 +35,9 @@ interface Props {
   thought: string;
   /** They can change only a part of it ("A little"): the plan is about that part (PRD R30). */
   partly: boolean;
+  /** The first step in the box, kept in the flow so that Help now and Back find it again. */
+  words: string;
+  onWords: (words: string) => void;
   onDone: () => void;
   onSkip: () => void;
   /** The first step's words call for the safety question (H-30). */
@@ -54,7 +58,16 @@ function timeFor(
   return quickPickTime(pick, now, worryTime)?.getTime() ?? null;
 }
 
-export function PlanStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQuestion }: Props) {
+export function PlanStep({
+  thoughtId,
+  thought,
+  partly,
+  words: first,
+  onWords,
+  onDone,
+  onSkip,
+  onSafetyQuestion,
+}: Props) {
   const customId = useId();
   const messageId = useId();
   const firstId = useId();
@@ -63,11 +76,11 @@ export function PlanStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQ
   const [now, setNow] = useState(() => new Date());
   const [pick, setPick] = useState<Pick | null>(null);
   const [custom, setCustom] = useState('');
-  const [first, setFirst] = useState('');
   // Offered first to people who have set one (PRD R26).
   const worryTime = useLiveQuery(() => getWorryTime().catch(() => null), []) ?? null;
   const [addToCalendar, setAddToCalendar] = useState(false);
   const { error, fail } = useSaveError();
+  useKeepAsTyped(thoughtId, first, keepStepWords);
   const customRef = useRef<HTMLInputElement>(null);
   const firstRef = useRef<HTMLDivElement>(null);
   // A double tap saves once and moves on once (QA-2).
@@ -205,7 +218,7 @@ export function PlanStep({ thoughtId, thought, partly, onDone, onSkip, onSafetyQ
               placeholder="e.g. opening the letter"
               autoComplete="off"
               onChange={(e) => {
-                setFirst(e.target.value);
+                onWords(e.target.value);
               }}
             />
             <TooLong id={longId} words={first} />

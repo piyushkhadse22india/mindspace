@@ -2,7 +2,7 @@ import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { db, MindspaceDB } from './db';
 import { saveDump } from './dumps';
-import { saveResponse } from './responses';
+import { keepStepWords, saveKindWords, saveResponse } from './responses';
 import {
   chooseOutcome,
   findUnsortedDump,
@@ -128,6 +128,28 @@ describe('answers and outcomes', () => {
       soothe: 1,
       release: 1,
     });
+  });
+
+  it('skipping leaves words begun in the box unsaid, unless they are to be kept (H-30)', async () => {
+    const { thoughts } = await dumpWithThoughts(['one', 'two', 'three']);
+    const [one, two, three] = thoughts.map((t) => t.id ?? 0);
+    if (!one || !two || !three) throw new Error('no thoughts');
+    for (const id of [one, two]) {
+      await chooseOutcome(id, 'act', true);
+      await keepStepWords(id, 'Open the fi');
+    }
+    await chooseOutcome(three, 'release', true);
+    await saveKindWords(three, 'It will pass');
+    await skipStep(one);
+    await skipStep(two, { keepWords: true });
+    await skipStep(three);
+    const steps = (await db.thoughts.toArray()).map((t) => [t.step, t.stepFor ?? null]);
+    // Words said to a friend were kept with their own button: skipping the leaf leaves them.
+    expect(steps).toEqual([
+      [null, null],
+      ['Open the fi', 'act'],
+      ['It will pass', 'release'],
+    ]);
   });
 
   it('choosing again clears the earlier step, so an old plan never lingers', async () => {
