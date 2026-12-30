@@ -12,7 +12,7 @@ import { APPEARANCE_KEY, THEME_COLOR } from '../lib/appearance';
 
 /** Colours from global.css (a test compares them). The app is normally here long before four seconds. */
 export const BOOT_STYLE = `
-body { background: ${THEME_COLOR.dark}; }
+body { margin: 0; background: ${THEME_COLOR.dark}; }
 :where(html.light) body { background: ${THEME_COLOR.light}; }
 .boot {
   display: grid; gap: 12px; max-width: 34rem; margin: 0 auto; padding: 20vh 24px 0;

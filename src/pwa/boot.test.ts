@@ -60,7 +60,9 @@ describe('the start of the page', () => {
 
   it('has the colours of the app', () => {
     const light = 'html.light:not(.night) {';
-    expect(BOOT_STYLE).toContain(`\nbody { background: ${token(':root {', 'bg') ?? '?'}; }`);
+    expect(BOOT_STYLE).toContain(
+      `\nbody { margin: 0; background: ${token(':root {', 'bg') ?? '?'}; }`,
+    );
     expect(BOOT_STYLE).toContain(
       `:where(html.light) body { background: ${token(light, 'bg') ?? '?'}; }`,
     );
