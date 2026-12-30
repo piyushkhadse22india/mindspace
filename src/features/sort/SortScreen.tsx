@@ -39,7 +39,7 @@ import { useScreenStart, useTapWait } from '../../lib/useScreenStart';
 import { useWayOutLight } from '../../lib/wayOutLight';
 import type { SortAt } from '../../app/flow';
 import { RespondStep } from '../respond/RespondStep';
-import { saveWords } from '../respond/saveWords';
+import { saveWords, wordsLanded } from '../respond/saveWords';
 import '../../styles/flow.css';
 
 const INFLUENCE = [
@@ -118,7 +118,9 @@ export function SortScreen({
 
   useEffect(() => {
     let cancelled = false;
-    getThoughts(dumpId)
+    // Back from the safety question before slow storage was done: what is still on its way counts.
+    wordsLanded()
+      .then(() => getThoughts(dumpId))
       .then((list) => {
         if (!cancelled) setThoughts(list);
       })
@@ -303,7 +305,6 @@ export function SortScreen({
           );
         }}
         words={at.words ?? ownStep(current).words ?? ''}
-        stored={ownStep(current).words ?? ''}
         onWords={(words) => {
           patchLocal({ step: words || null, stepFor: words ? current.outcome : null });
           onPlace({ ...at, words });

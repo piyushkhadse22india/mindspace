@@ -2,7 +2,7 @@ import { normaliseDumpText, MAX_DUMP_LENGTH } from '../domain/dump';
 import { entryNeedsSafetyCheck } from '../domain/safety';
 import type { Influence, Intensity, Outcome, Timing } from '../domain/routing';
 import { MAX_THOUGHTS } from '../domain/split';
-import { ownStep, stepBelongsTo } from '../domain/step';
+import { onlyBegun, ownStep, stepBelongsTo } from '../domain/step';
 import { openDump, openThought, sealField } from './appLock';
 import { db, type MindspaceDB, type Thought } from './db';
 import { moveEditDrafts } from './drafts';
@@ -235,7 +235,7 @@ export type OutcomeSummary = Record<Outcome, number>;
 function wasActedOn(t: Thought): boolean {
   switch (t.outcome) {
     case 'act':
-      return ownStep(t).words !== null;
+      return ownStep(t).words !== null && !onlyBegun(t);
     case 'plan':
       return t.plannedFor !== null;
     case 'soothe':

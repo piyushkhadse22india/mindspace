@@ -5,7 +5,8 @@ import { resetLockState } from '../data/appLock';
 import { db } from '../data/db';
 import { saveDump } from '../data/dumps';
 import { getOpenSteps } from '../data/openSteps';
-import { saveKindWords, saveResponse } from '../data/responses';
+import { changeOutcome } from '../data/history';
+import { keepStepWords, saveKindWords, saveResponse } from '../data/responses';
 import { chooseOutcome, getThoughts, saveThoughts } from '../data/thoughts';
 import { DOUBLE_TAP_MS, SAFETY_WAIT_MS } from '../lib/useScreenStart';
 import { App } from './App';
@@ -200,6 +201,22 @@ describe('Pretend it’s mine is for a feeling that is manageable', () => {
 });
 
 describe('words keep the meaning they were written with (REV6-3)', () => {
+  it('words only begun never become a step, whatever is done instead (REV8-20)', async () => {
+    const user = userEvent.setup();
+    const dumpId = await saveDump('Dad', 'typed');
+    await saveThoughts(dumpId, ['Dad']);
+    const id = (await getThoughts(dumpId))[0]?.id ?? 0;
+    await chooseOutcome(id, 'act', true);
+    await keepStepWords(id, 'Open the fi');
+    await changeOutcome(id, 'soothe');
+    await saveResponse(id, { kind: 'soothe', feeling: 'sad', breathed: null, grounded: null });
+    render(<App />);
+    window.location.hash = '#history';
+    await user.click(await screen.findByRole('button', { name: /^Dad/ }));
+    expect(await screen.findByText('Began to write: Open the fi')).toBeInTheDocument();
+    expect(screen.queryByText(/^Step:/)).toBeNull();
+  });
+
   it('when the thought is moved to another way out in History', async () => {
     const user = userEvent.setup();
     const dumpId = await saveDump('Dad', 'typed');

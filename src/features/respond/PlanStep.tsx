@@ -38,8 +38,6 @@ interface Props {
   /** The first step in the box, kept in the flow so that Help now and Back find it again. */
   words: string;
   onWords: (words: string) => void;
-  /** What was kept of it when the step opened. */
-  stored: string;
   onDone: () => void;
   onSkip: () => void;
   /** The first step's words call for the safety question (H-30). */
@@ -67,7 +65,6 @@ export function PlanStep({
   partly,
   words: first,
   onWords,
-  stored,
   onDone,
   onSkip,
   onSafetyQuestion,
@@ -84,7 +81,7 @@ export function PlanStep({
   const worryTime = useLiveQuery(() => getWorryTime().catch(() => null), []) ?? null;
   const [addToCalendar, setAddToCalendar] = useState(false);
   const { error, fail } = useSaveError();
-  useKeepAsTyped(thoughtId, first, keepStepWords, stored);
+  useKeepAsTyped(thoughtId, first, keepStepWords);
   const customRef = useRef<HTMLInputElement>(null);
   const firstRef = useRef<HTMLDivElement>(null);
   // A double tap saves once and moves on once (QA-2).

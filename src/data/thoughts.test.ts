@@ -150,6 +150,8 @@ describe('answers and outcomes', () => {
       ['Open the fi', 'act'],
       ['It will pass', 'release'],
     ]);
+    // Begun, not done: the close never counts them as a small step.
+    expect(summarise(await db.thoughts.toArray()).act).toBe(0);
   });
 
   it('choosing again clears the earlier step, so an old plan never lingers', async () => {

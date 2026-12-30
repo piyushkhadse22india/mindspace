@@ -23,6 +23,18 @@ written down.
 | REV8-15 | Low      | Voice stopped and started again at once showed an error                                                                               | It listens                                                                                        |
 | REV8-16 | Low      | How long the SBOM is kept, and two sentences in the documents, weren't as described                                                   | Corrected                                                                                         |
 
+## Second look at the fixes
+
+The same reviewer tried every fix again before merge. All fifteen hold, and it found no way for the safety question to
+be lost, repeated without end, or a trap. It did find four new points, all fixed with tests:
+
+| #       | Severity | Finding                                                                                                 | What was done                                                      |
+| ------- | -------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| REV8-17 | Medium   | A stylesheet that a browser extension adds could keep the app from ever starting                        | Only the app's own is waited for, and never longer than 15 seconds |
+| REV8-18 | Low      | A tab left open on a step wrote its older words over newer ones from another tab, without a key pressed | Words are written again only if that failed before                 |
+| REV8-19 | Low      | With very slow storage, a finished step could be asked for again after the question                     | Sorting goes on once what was saved has landed                     |
+| REV8-20 | Low      | Half a sentence typed in Act showed as a step in History once the thought was soothed instead           | It says "Began to write", whatever is done instead                 |
+
 ## Found by Safari's and Firefox's engines, and by random use
 
 The browser tests now also run in both engines, and a script pressed and typed at random. Beside faults in the

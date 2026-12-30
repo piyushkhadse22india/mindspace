@@ -48,7 +48,6 @@ function Harness({ changes = false, ...props }: HarnessProps) {
         {...(changed ? { mayPretend: false } : {})}
         words={words}
         onWords={setWords}
-        stored=""
         soothe={soothe}
         onSoothe={setSoothe}
         release={release}

@@ -312,6 +312,25 @@ describe('words left in the box of a step (H-30)', { timeout: 20_000 }, () => {
     await screen.findByRole('heading', QUESTION);
   });
 
+  it.each(['Skip this step', 'Save my step'])(
+    'a step saved late isn’t asked for again after the question (REV8-19): %s',
+    async (button) => {
+      const user = userEvent.setup();
+      await toBox(user, 'act', HEAVY);
+      await waitFor(async () => {
+        expect((await first())?.step).toBe(HEAVY);
+      });
+      const release = slowStorage();
+      await press(user, button);
+      await answerNo(user);
+      await pause(200);
+      expect(screen.queryByRole('textbox')).toBeNull();
+      release();
+      expect(await screen.findByRole('heading', { name: 'Thought 2 of 2' })).toBeInTheDocument();
+      expect((await first())?.respondedAt).not.toBeNull();
+    },
+  );
+
   it('with the app lock on, they are found again once it is unlocked (REV8-2)', async () => {
     const user = userEvent.setup();
     await enableAppLock(PASS, db, MIN_LOCK_ITERATIONS);

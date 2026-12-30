@@ -13,8 +13,6 @@ interface Props {
   /** What is in the box, kept in the flow so that Help now and Back find it again. */
   words: string;
   onWords: (words: string) => void;
-  /** What was kept of it when the step opened. */
-  stored: string;
   onDone: () => void;
   onSkip: () => void;
   /** The step's words call for the safety question (H-30). */
@@ -27,7 +25,6 @@ export function ActStep({
   partly,
   words: step,
   onWords,
-  stored,
   onDone,
   onSkip,
   onSafetyQuestion,
@@ -36,7 +33,7 @@ export function ActStep({
   const longId = useId();
   const [done, setDone] = useState(false);
   const { error, fail } = useSaveError();
-  useKeepAsTyped(thoughtId, step, keepStepWords, stored);
+  useKeepAsTyped(thoughtId, step, keepStepWords);
   // A double tap saves once and moves on once (QA-2).
   const busy = useRef(false);
 
