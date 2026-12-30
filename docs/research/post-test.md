@@ -1,6 +1,7 @@
 # Post-test questions
 
-Ask straight after the tasks, in this order.
+Ask straight after the tasks, in this order. About 8 minutes: let them fill in the ten statements by
+themselves, without watching.
 
 ## 1. One tap
 
@@ -38,7 +39,12 @@ maximising use (PRD principle 1). Report item 1 separately, and don't read a low
 
 1. "What, if anything, made you feel calmer or clearer?"
 2. "What was confusing, annoying or uncomfortable?"
-3. "Would you use this on a night when your mind is racing? Why or why not?"
+3. "The app has four ways to deal with a thought: Act, Plan, Soothe and Release. In your own words, what
+   is each one?"
+4. "What did you make of the character?" (Ask this even if they never touched it.)
+5. "Would you put a real worry in it? What would stop you?"
+6. "Would you use this on a night when your mind is racing? Why or why not?"
+7. "How are you feeling now: calm, neutral or tense?" Write it on the observation sheet.
 
 ## Sources
 
