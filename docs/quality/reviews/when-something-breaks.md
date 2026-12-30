@@ -23,9 +23,10 @@ written down.
 | REV8-15 | Low      | Voice stopped and started again at once showed an error                                                                               | It listens                                                                                        |
 | REV8-16 | Low      | How long the SBOM is kept, and two sentences in the documents, weren't as described                                                   | Corrected                                                                                         |
 
-## Found by Safari's and Firefox's engines
+## Found by Safari's and Firefox's engines, and by random use
 
-The browser tests now also run in both. Beside faults in the tests themselves, they found these in the app:
+The browser tests now also run in both engines, and a script pressed and typed at random. Beside faults in the
+tests themselves, they found these in the app:
 
 - **Safari:** on a first visit, "A new version of Mindspace is ready" could appear, on top of "Start". An update is
   now told apart by whether something older is running. The message also waits until nobody is sorting, and
@@ -35,4 +36,6 @@ The browser tests now also run in both. Beside faults in the tests themselves, t
 - **Safari:** a long thought could be trimmed without "Show all". Whether it is trimmed is now measured against
   its full height.
 - **Safari:** time and date fields had no visible focus, and Release's buttons no ground of their own.
+- **Random use, in Chromium:** a long link pasted while editing a thought made the page as wide as the link, with
+  "Done" far off the screen. It was already so in the version before.
 - **Firefox:** a row reached with Shift+Tab could stop partly behind the header. It is brought into view.

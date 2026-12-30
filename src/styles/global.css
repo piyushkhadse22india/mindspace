@@ -1193,6 +1193,8 @@ html[data-tap-wait] .app-header :is(.brand, .nav-btn) {
   margin: 0;
   padding: 0;
   display: grid;
+  /* As wide as the page, however long a word or a link in a card is. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
