@@ -27,6 +27,10 @@ import { SettingRow, useKeepRowOpen } from './SettingRow';
 import { WorryTimeSetting } from './WorryTimeSetting';
 import '../../styles/utility.css';
 
+/** A form on GitHub, opened only by a tap: Mindspace itself sends nothing (docs/privacy). */
+const REPORT_URL =
+  'https://github.com/piyushkhadse22india/mindspace/issues/new?template=problem.yml';
+
 const NIGHT_OPTIONS = [
   { value: 'auto', label: 'Automatic' },
   { value: 'off', label: 'Off' },
@@ -165,6 +169,13 @@ export function DataScreen({
       {/* Outside the row, which closes; mounted before it has anything to say (WCAG 4.1.3). */}
       <p className="hint live-slot" role="status">
         {deleted}
+      </p>
+      <p className="hint report">
+        Something not working?{' '}
+        <a href={REPORT_URL} target="_blank" rel="noopener noreferrer">
+          Report it on GitHub
+        </a>
+        . Reports are public, so leave out anything private.
       </p>
     </section>
   );

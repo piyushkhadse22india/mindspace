@@ -163,6 +163,7 @@ test('ships a strict Content Security Policy', async ({ page }) => {
   expect(csp).toContain("script-src 'self'");
   expect(csp).not.toContain('unsafe-inline');
   expect(csp).not.toContain('unsafe-eval');
+  expect(csp).toContain("require-trusted-types-for 'script'");
 });
 
 test.describe('dark mode', () => {

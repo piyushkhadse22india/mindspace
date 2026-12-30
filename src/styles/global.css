@@ -491,6 +491,8 @@ p {
 
 /* ---------- Before the app has started (index.html), or when it can't ---------- */
 .boot {
+  display: grid;
+  gap: var(--space-3);
   max-width: 34rem;
   margin: 20vh auto 0;
   padding: 0 var(--space-5);
@@ -498,9 +500,17 @@ p {
   animation: boot-in 0s 4s both !important;
 }
 
+.boot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .boot a {
-  display: inline-block;
-  padding-block: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-right: var(--space-2);
   color: var(--help-ink);
   font-weight: var(--weight-heading);
 }

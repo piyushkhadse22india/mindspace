@@ -44,19 +44,18 @@ export function HelpLines(): ReactNode {
   );
 }
 
-/** The same numbers in one line, for a screen that is about something else. */
+/** The same numbers, small, for a screen that is about something else. */
 export function HelpNumbers() {
-  const [line] = INDIA.lines;
-  const { emergency } = INDIA;
   return (
-    <p className="fine help-numbers">
-      Need to talk to someone now? Call{' '}
-      {line && (
-        <>
-          <a href={telHref(line.dial)}>{line.display}</a> ({line.name}), or{' '}
-        </>
-      )}
-      <a href={telHref(emergency.dial)}>{emergency.display}</a> in an emergency.
-    </p>
+    <div className="help-numbers">
+      <p>Need to talk to someone now?</p>
+      <ul>
+        {[...INDIA.lines, INDIA.emergency].map((line) => (
+          <li key={line.id}>
+            <a href={telHref(line.dial)}>Call {line.display}</a> {line.name}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

@@ -26,7 +26,11 @@ export const CONTENT_SECURITY_POLICY = [
   "base-uri 'none'",
   "form-action 'none'",
   "object-src 'none'",
-  'upgrade-insecure-requests',
+  // Text can never become HTML or script (SEC-16). The one policy is for the offline worker's address.
+  "require-trusted-types-for 'script'",
+  'trusted-types mindspace-worker',
+  // Safari's engine applies this to http://localhost too, where the browser tests run.
+  ...(process.env.PW_ENGINE === 'webkit' ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
 function contentSecurityPolicy(): Plugin {

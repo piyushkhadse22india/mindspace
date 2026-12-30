@@ -23,3 +23,4 @@ points to it.
 | [0015](0015-own-origin.md)                  | Ready for an origin of its own, with real security headers | Accepted |
 | [0016](0016-play-with-the-companion.md)     | A place to play with the companion                         | Accepted |
 | [0017](0017-words-in-a-step.md)             | One field for the words of any step                        | Accepted |
+| [0018](0018-when-something-breaks.md)       | What is left when something breaks                         | Accepted |

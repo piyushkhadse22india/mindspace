@@ -1,0 +1,163 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Whatever breaks, there is somebody to call (H-31, ADR 0018), and the safety question is never lost
+ * on the way (H-28, H-30). On the built app, with its real policy.
+ */
+const QUESTION = { name: 'Can I check something?' };
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 16, 12, 0));
+});
+
+async function expectNumbers(page: Page) {
+  for (const number of ['14416', '112']) {
+    const link = page.getByRole('link', { name: `Call ${number}` });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', `tel:${number}`);
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+}
+
+async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+async function putDown(page: Page, words: string) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('textbox').fill(words);
+  await page.getByRole('button', { name: 'Put it down' }).click();
+}
+
+test.describe('the app never starts', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the page itself shows the numbers, but not before it is late', async ({ page }) => {
+    await page.route('**/*.js', (route) => route.abort());
+    await page.goto('./');
+    const heading = page.getByRole('heading', { name: 'Mindspace is still opening' });
+    await expect(page.locator('.boot')).toHaveCSS('visibility', 'hidden');
+    await expect(heading).toBeVisible({ timeout: 10_000 });
+    await expectNumbers(page);
+    await expectAccessible(page);
+  });
+
+  test('a normal start never shows it', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+    await expect(page.locator('.boot')).toHaveCount(0);
+  });
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('says what is missing, and shows the numbers', async ({ browser, baseURL }) => {
+    // Its own page: the clock of the others needs JavaScript.
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(baseURL ?? './');
+    // By element: text searches leave out what is in <noscript>.
+    const missing = page.locator('noscript p');
+    await expect(missing).toHaveText('Mindspace needs JavaScript turned on.');
+    await expect(missing).toBeVisible({ timeout: 10_000 });
+    await expectNumbers(page);
+    await context.close();
+  });
+});
+
+test('no storage: says so, shows the numbers, and Help now opens', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+  });
+  await page.goto('./');
+  await expect(
+    page.getByRole('heading', { name: 'Mindspace can’t open its storage' }),
+  ).toBeVisible();
+  await expectNumbers(page);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Help now' }).click();
+  await expectNumbers(page);
+});
+
+test('a screen that breaks leaves Help now, the numbers and a way back', async ({ page }) => {
+  await putDown(page, 'Rent is due soon.');
+  await expect(page.getByRole('heading', { name: 'Here’s what you put down' })).toBeVisible();
+  // History writes dates; without them it can't be drawn.
+  await page.evaluate(() => {
+    Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
+      get: () => {
+        throw new Error('broken');
+      },
+    });
+  });
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { name: 'This screen didn’t open' })).toBeVisible();
+  await expectNumbers(page);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Go to the start' }).click();
+  await expect(page.getByRole('textbox')).toBeVisible();
+});
+
+test('the safety question is still there after a reload', async ({ page }) => {
+  await putDown(page, 'I want to die');
+  await expect(page.getByRole('heading', QUESTION)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', QUESTION)).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+});
+
+test('words left in the box of a step bring it: skipped, or picked up after a reload', async ({
+  page,
+}) => {
+  await putDown(page, 'Slides for Monday. Rent is due soon.');
+  await page.getByRole('button', { name: 'Looks right' }).click();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Now', exact: true }).click();
+  await page.getByRole('button', { name: 'Act on it' }).click();
+  const box = page.getByRole('textbox', { name: /one small step/ });
+  await box.fill('I want to kill myself');
+  await page.getByRole('button', { name: 'Skip this step' }).click();
+  await expect(page.getByRole('heading', QUESTION)).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: /^No/ }).click();
+  await expect(page.getByRole('heading', { name: 'Thought 2 of 2' })).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Yes', exact: true }).click();
+  await page.getByRole('radio', { name: 'Now', exact: true }).click();
+  await page.getByRole('button', { name: 'Act on it' }).click();
+  await box.fill('I want to die');
+  // Kept as it is typed: wait for that, as anybody who types it would.
+  await page.waitForTimeout(700);
+  await page.reload();
+  await page.getByRole('button', { name: 'Sort what you put down earlier' }).click();
+  await expect(page.getByRole('heading', QUESTION)).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: /^No/ }).click();
+  await expect(box).toHaveValue('I want to die');
+});
+
+test('the browser refuses to turn text into HTML or a script address', async ({
+  page,
+  browserName,
+}) => {
+  await page.goto('./');
+  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  const refused = await page.evaluate(() => {
+    if (!('trustedTypes' in window)) return null;
+    try {
+      // eslint-disable-next-line no-restricted-syntax -- this is what must not be possible
+      document.createElement('div').innerHTML = '<b>x</b>';
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (browserName === 'chromium') expect(refused).toBe(true);
+  else expect(refused).not.toBe(false);
+});

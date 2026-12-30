@@ -61,8 +61,23 @@ only human-style review finds.
 
 ## P2: polish if time allows, otherwise next round
 
-QA-9 (split at word boundary), QA-13, QA-14 (dark splash/status bar), QA-15, QA-16; A11Y-12 (wordmark), A11Y-13,
-A11Y-15–19; UX-16, UX-19, UX-20, UX-26, UX-27, UX-28, UX-30; SEC-16, SEC-17 cheap hardening.
+Closed on 2026-12-30. QA-14, QA-15, A11Y-12, A11Y-15, A11Y-19, UX-16 and UX-20 had been fixed along the way.
+
+| Finding        | Result                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| QA-9           | A split never cuts a word in two                                                                                       |
+| QA-13          | A saved phone number is spaced for reading; what is dialled is unchanged                                               |
+| QA-16          | Voice says that it is starting, gives up after 20 s with a message, and never listens once it was stopped              |
+| A11Y-13        | A button that can't be used yet has a visible edge. No reason is given in words: each sits right under its empty field |
+| A11Y-16        | The mic button's name says what it does; it isn't a toggle as well                                                     |
+| A11Y-17, UX-26 | The bar fills with what is done, and is for the eye only: the heading says it once in words                            |
+| A11Y-18        | The 112 link in the first line of Help now is as easy to hit as a button                                               |
+| UX-19          | Night has a dimmer amber and main button. Help now keeps its full colour on purpose                                    |
+| UX-27          | The wordmark is lowercase as a logo; in a sentence the name is Mindspace (`docs/design/direction-d.md`)                |
+| UX-28          | The App lock text is shorter, and says on its own line that a forgotten passcode can't be recovered                    |
+| SEC-16         | Trusted Types are enforced; one policy, for the address of the offline worker                                          |
+| SEC-17         | Installs run no package code; every deployment keeps an SBOM                                                           |
+| UX-30          | Stays, see below                                                                                                       |
 
 ## Accepted or documented, not changed now
 

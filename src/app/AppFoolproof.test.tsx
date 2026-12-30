@@ -138,8 +138,8 @@ describe('before the app starts, or when it can’t', () => {
     const links = [...(boot ?? '').matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)];
     const [mental] = INDIA.lines;
     expect(links.map(([, href, words]) => [words, href])).toEqual([
-      [mental?.display, telHref(mental?.dial ?? '')],
-      [INDIA.emergency.display, telHref(INDIA.emergency.dial)],
+      [`Call ${mental?.display ?? ''}`, telHref(mental?.dial ?? '')],
+      [`Call ${INDIA.emergency.display}`, telHref(INDIA.emergency.dial)],
     ]);
   });
 });

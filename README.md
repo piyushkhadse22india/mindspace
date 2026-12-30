@@ -23,6 +23,12 @@ reviewer agents, not yet by a clinician. See the
 [roadmap](docs/product/roadmap.md) and the [release checklist](docs/product/release-checklist.md).
 Public launch waits on the owner actions listed in the readiness report.
 
+## Something not working?
+
+[Tell us here](https://github.com/piyushkhadse22india/mindspace/issues/new?template=problem.yml).
+Reports are public, so leave out anything private, above all what you wrote in Mindspace. For a
+security problem, see [SECURITY.md](SECURITY.md).
+
 ## Run it locally
 
 Needs Node 22.12 or newer.

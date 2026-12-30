@@ -207,6 +207,9 @@
 }
 
 .screen.help .urgent a {
+  /* As easy to hit as a button (A11Y-18), without moving the lines apart. */
+  padding: 0.7rem 0.5rem;
+  margin-inline: -0.5rem;
   color: var(--help-ink);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
@@ -333,16 +336,22 @@
   gap: var(--space-4);
 }
 
-.screen.problem .help-numbers {
-  font-size: var(--text-base);
+.help-numbers {
+  margin-top: var(--space-3);
+  color: var(--ink-soft);
 }
 
-.screen.problem .help-numbers a {
+.help-numbers ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-numbers a {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: var(--target-min);
   min-height: var(--target-min);
+  margin-right: var(--space-2);
   color: var(--help-ink);
   font-weight: var(--weight-heading);
 }
