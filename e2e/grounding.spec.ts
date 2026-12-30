@@ -179,5 +179,11 @@ test('contrast themes: a marked dot is told apart by its fill, not only its shad
       });
   expect((await dot(1)).edge).toBe('2px solid');
   expect((await dot(2)).edge).toBe('2px solid');
-  expect((await dot(1)).backgroundColor).not.toBe((await dot(2)).backgroundColor);
+  await expect(page.getByRole('button', { name: 'Thing 1' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  // It fades in, so not at once.
+  const plain = (await dot(2)).backgroundColor;
+  await expect.poll(async () => (await dot(1)).backgroundColor).not.toBe(plain);
 });
